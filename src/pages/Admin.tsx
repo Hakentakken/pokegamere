@@ -22,11 +22,12 @@ export default function Admin() {
   const [activeTab, setActiveTab] = useState("hack");
   const [discoveryNotice, setDiscoveryNotice] = useState("");
 
-  const notifyGameSaved = async () => {
-    setDiscoveryNotice("Game saved. Sending discovery notification...");
+  const notifyGameSaved = async (removed = false) => {
+    setDiscoveryNotice(removed ? "Game removed. Refreshing the site..." : "Game saved. Refreshing the site...");
     try {
       const { data } = await supabase.auth.getSession();
-      setDiscoveryNotice(await notifyDiscovery(data.session?.access_token));
+      const notice = await notifyDiscovery(data.session?.access_token);
+      setDiscoveryNotice(removed ? notice.replace('Game saved.', 'Game removed.') : notice);
     } catch {
       setDiscoveryNotice("Game saved. Discovery notification is unavailable; the automatic sitemap still includes your game.");
     }
@@ -120,8 +121,10 @@ export default function Admin() {
   // ❌ DELETE
   const deleteItem = async (table: string, id: number) => {
     if (!confirm("Delete this item?")) return;
-    await supabase.from(table).delete().eq("id", id);
-    fetchAll();
+    const { error } = await supabase.from(table).delete().eq("id", id);
+    if (error) { alert(error.message); return; }
+    void fetchAll();
+    if (table === 'hacks') void notifyGameSaved(true);
   };
 
   // 🔧 PARSE LIST COLUMNS — shared codec (src/lib/imageList.ts) understands real
@@ -375,7 +378,13 @@ export default function Admin() {
   return (
     <PageWrapper>
       <div className="mx-auto max-w-6xl px-6 py-10">
-        {discoveryNotice && <p role="status" className="mb-6 rounded-lg border border-brand/30 bg-brand/5 p-4 text-sm text-neutral-300">{discoveryNotice}</p>}
+        {discoveryNotice && <div role="status" className="mb-6 rounded-lg border border-brand/30 bg-brand/5 p-4 text-sm text-neutral-300">
+          <p>{discoveryNotice}</p>
+          {(discoveryNotice.includes('could not') || discoveryNotice.includes('is unavailable; the automatic sitemap')) &&
+            <button type="button" className="mt-3 underline underline-offset-4" onClick={() => void notifyGameSaved(discoveryNotice.startsWith('Game removed.'))}>
+              Retry site refresh
+            </button>}
+        </div>}
 
         {/* HEADER */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">

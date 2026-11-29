@@ -10,6 +10,10 @@ lerna-debug.log*
 node_modules
 dist
 server-dist
+worker-dist
+.wrangler/
+.dev.vars
+.dev.vars.*
 dist-ssr
 *.local
 

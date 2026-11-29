@@ -5,9 +5,11 @@ export const HACK_FIELDS = 'id,title,created_at,author,description,base_game,pla
 const inFlight = new Map<string, ReturnType<typeof readCatalogue>>();
 const transientStatuses = new Set([408, 429, 500, 502, 503, 504]);
 
-export async function fetchCatalogue(fields = HACK_FIELDS) {
-  const origin = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+export type CatalogueConfig = { origin?: string; key?: string };
+
+export async function fetchCatalogue(fields = HACK_FIELDS, config?: CatalogueConfig) {
+  const origin = config ? config.origin : process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = config ? config.key : process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!origin || !key) throw new Error('Missing SUPABASE_URL / SUPABASE_ANON_KEY');
   // Share only overlapping reads with identical public credentials/projections.
   // Settled results are removed so edits and publication remain immediately visible.

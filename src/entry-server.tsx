@@ -5,6 +5,13 @@ import { CatalogueContext, catalogueIndex, type PublicHack } from './lib/catalog
 import { SeoContext, SITE_URL, type SeoOptions } from './lib/seo';
 import { findIdBySlug } from './lib/slug';
 
+// These are the same public, RLS-filtered credentials already in the browser
+// bundle. Export them for the Worker, without requiring paid bindings or secrets.
+export const publicBackend = {
+  origin: import.meta.env.VITE_SUPABASE_URL as string,
+  key: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+};
+
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 export const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 

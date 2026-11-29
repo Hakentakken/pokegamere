@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pokesmith",
+  "account_id": "d0ed30e3eef2d88aa85e4e884adf30a3",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "pokesmith.com", "custom_domain": true },
+    { "pattern": "www.pokesmith.com", "custom_domain": true }
+  ],
+  "preview_urls": false,
+  "send_metrics": false,
+  "keep_vars": true,
+  "minify": true,
+  "define": { "process.env.NODE_ENV": "\"production\"" },
+  "version_metadata": { "binding": "DEPLOYMENT" },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/", "/index.html", "/sitemap-hacks.xml", "/feed.xml", "/api/*", "/_render/*"]
+  },
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": false }],
+  "observability": { "enabled": false }
+}

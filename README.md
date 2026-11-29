@@ -1,6 +1,100 @@
 # PokeSmith (pokegamere)
 
-React 19 + TypeScript + Vite + Tailwind CSS, backed by **Supabase** (auth, database, storage). Public pages use server-rendered HTML on Vercel and React hydration for navigation and interaction.
+React 19 + TypeScript + Vite + Tailwind CSS, backed by **Supabase** (auth, database, storage). Public pages use server-rendered HTML on Cloudflare Workers and React hydration for navigation and interaction.
+
+## Cloudflare Workers migration (Free plan only)
+
+`wrangler.jsonc` and `worker/index.ts` provide a Cloudflare deployment of the
+existing React renderer. The Vercel configuration remains available during the
+cutover. Supabase data, authentication and storage stay in the existing project.
+
+```bash
+npm run build:cloudflare   # build, pre-render, Worker type-check and deployment dry run
+npm run check:cloudflare   # local workerd integration tests with a mock database
+npm run preview:cloudflare # local Worker with the real public catalogue
+npm run cloudflare:login   # authorize the CLI without billing permissions
+npm run deploy:cloudflare # rebuild, verify and publish the current catalogue
+```
+
+Before the first upload, confirm **Workers Free** in the selected Cloudflare
+account. The zone's Free plan and the Workers Free plan are separate: check the
+Workers subscription, not only the domain plan. Do not enable Workers Paid, add
+payment details, activate a trial or provision paid bindings. The configuration
+uses only Workers and Static Assets; it does not create KV, R2, D1, Queues,
+Containers or other services. A Wrangler file cannot force a paid account onto
+the free plan, so this account check is required before deployment.
+
+After the build and checks, run `npx wrangler deploy --no-autoconfig`. The configured
+Worker is `pokesmith`, at `https://pokesmith.pokegamere.workers.dev`, with Custom
+Domains for `pokesmith.com` and `www.pokesmith.com`. The apex redirects to `www`
+while preserving paths and queries. The Cloudflare zone uses the Free Website
+plan, with `kristina.ns.cloudflare.com` and `nicolas.ns.cloudflare.com` assigned
+at Namecheap. Google site verification and existing mail DNS records are retained.
+Always Use HTTPS is enabled, and Browser Cache TTL is set to Respect Existing
+Headers so public pages use the application's five-minute edge cache without a
+four-hour browser override. On November 29, 2026, all 101 sitemap URLs passed the
+availability audit on the custom domain; HTTPS and apex redirects were verified.
+
+`build:cloudflare` pre-renders every current public route into internal Static
+Assets. Before reusing a catalogue page, the Worker hashes a fresh, public
+database read and compares it with the build snapshot. Matching data skips React
+rendering; changed data or new routes use the live renderer and five-minute cache.
+Snapshots are never substituted for failed database reads. This keeps publication,
+edits, deletes and legacy redirects working without serving stale build data.
+Automatic builds after catalogue updates refresh this CPU-saving fast path:
+the live-rendering fallback can exceed the Free plan's 10 ms CPU allowance.
+The internal `/_render/*` asset URLs return 404 to direct requests.
+
+### Automatic catalogue refreshes
+
+Workers Builds connects `Hakentakken/pokegamere`, production branch `main`.
+Use build command `npm run build:cloudflare:ci` and deploy command
+`npx wrangler deploy --no-autoconfig`, with root `/` and preview builds disabled.
+Build variables need `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the same public
+client configuration used locally) and `NODE_VERSION=22`. No service-role key is
+needed. Keep Workers Free; no payment details or plan upgrade are required.
+
+Create a Deploy Hook for `main` and store its URL in the Worker secret
+`CLOUDFLARE_DEPLOY_HOOK`. Store the administrator's login email in the Worker
+secret `ADMIN_EMAIL`. Never commit the hook or expose it through a `VITE_*`
+variable. Wrangler preserves these secrets across subsequent deployments.
+
+The admin page requests a refresh after a successful game insert, update or
+delete. The server verifies the session with Supabase and requires a confirmed
+email matching `ADMIN_EMAIL` before triggering the fixed private hook. Discovery
+and deployment run independently; their failure cannot undo a successful save.
+The admin notice confirms when the build was accepted, not when deployment has
+finished. A failed refresh shows a retry button; do not upload the game again.
+Direct changes made outside the admin page need a manual build or an equivalent
+webhook. Code pushes to `main` also rebuild automatically.
+
+Workers Builds Free includes **3,000 build minutes per month**. At twenty game
+uploads, five minutes per build would use 100 minutes. Edits, deletes, code
+pushes and retries also consume minutes. The separate runtime limit still depends
+on visitor traffic, not on monthly upload count. See
+[Builds limits and pricing](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
+`npm run deploy:cloudflare` remains a manual recovery option.
+
+Static assets are served before the Worker and their requests are free and
+unlimited. The homepage, live sitemap, feed and API routes explicitly run the
+Worker first; other application URLs fall through to the renderer. This retains
+SEO HTML, canonical URLs, legacy redirects, genuine 404s, authenticated discovery
+notifications and noindexed admin/login pages. Public HTML and sitemap responses
+use the free Cache API for five minutes; the feed and authenticated requests are
+not cached. Cache hits still count as Worker requests.
+
+Workers Free currently allows 100,000 dynamic requests per account per day and
+10 ms CPU per invocation. Exceeding a free limit can cause errors or interruption;
+it does not authorize upgrading. Local workerd checks verify behavior, **not**
+production CPU allowance. If rendering exceeds the free CPU limit, optimize or
+pre-render before moving the production domain; do not solve it with a paid plan.
+See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+and [asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
+
+The Worker uses the same public Supabase URL/anon key already compiled into the
+browser bundle. Optional `SUPABASE_URL` / `SUPABASE_ANON_KEY` Worker bindings can
+override the server connection. Never configure a service-role key. `.env`,
+`.dev.vars`, `.wrangler/` and all generated bundles are ignored by Git.
 
 ## Search visibility and publishing
 

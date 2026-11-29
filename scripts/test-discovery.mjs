@@ -10,7 +10,7 @@ const savedFetch = globalThis.fetch;
 const savedEnv = { ...process.env };
 try {
   await writeFile(path.join(sandbox, 'package.json'), '{"type":"module"}');
-  for (const source of ['src/lib/slug.ts', 'src/lib/notifyDiscovery.ts', 'src/data/catalogueDescriptions.ts', 'src/lib/catalogueContent.ts', 'server/catalogue.ts', 'server/discovery.ts', 'api/feed.ts', 'api/notify-discovery.ts']) {
+  for (const source of ['src/lib/slug.ts', 'src/lib/notifyDiscovery.ts', 'src/data/catalogueDescriptions.ts', 'src/lib/catalogueContent.ts', 'server/catalogue.ts', 'server/discovery.ts', 'api/feed.ts', 'api/notify-discovery.ts', 'worker/notify.ts']) {
     const target = path.join(sandbox, source.replace(/\.ts$/, '.js'));
     await mkdir(path.dirname(target), { recursive: true });
     const { outputText } = ts.transpileModule(await readFile(source, 'utf8'), {
@@ -112,6 +112,53 @@ try {
   globalThis.fetch = async () => { throw new Error('Offline'); };
   assert.match(await notifyDiscovery('user-token'), /Game saved.*do not need to upload it again/);
   assert.match(await notifyDiscovery(undefined), /Game saved/);
+  const { notifyPublication } = await load('worker/notify.js');
+  const config = { origin: 'https://example.invalid', key: 'public-key' };
+  const publishing = { ADMIN_EMAIL: 'admin@example.com', CLOUDFLARE_DEPLOY_HOOK: 'https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/test-secret-hook' };
+  let user = { id: 'editor', email: 'admin@example.com', email_confirmed_at: '2026-01-01', is_anonymous: false };
+  let buildStatus = 200, discoveryStatus = 204, buildCalls = 0;
+  const publishingFetch = async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.hostname === 'example.invalid') return Response.json(user);
+    assert.equal(options.headers?.Authorization, undefined, 'Do not forward user credentials');
+    assert.equal(options.method, 'POST');
+    if (url.hostname === 'pubsubhubbub.appspot.com') return new Response(null, { status: discoveryStatus });
+    assert.equal(url.href, publishing.CLOUDFLARE_DEPLOY_HOOK);
+    assert.equal(options.redirect, 'error');
+    buildCalls++;
+    return Response.json({ success: buildStatus === 200, result: { build_uuid: 'test-build' } }, { status: buildStatus });
+  };
+  const publishRequest = () => new Request('https://www.pokesmith.com/api/notify-discovery', {
+    method: 'POST', headers: { Authorization: 'Bearer user-token' },
+    body: JSON.stringify({ hook: 'https://attacker.invalid/', email: 'admin@example.com' }),
+  });
+  for (const changed of [{ email: 'visitor@example.com' }, { email_confirmed_at: '' }, { is_anonymous: true }]) {
+    const saved = user; user = { ...user, ...changed };
+    assert([401, 403].includes((await notifyPublication(publishRequest(), config, publishing, publishingFetch)).status));
+    user = saved;
+  }
+  assert.equal(buildCalls, 0, 'Visitors and unverified users cannot consume build minutes');
+  assert.equal((await notifyPublication(publishRequest(), config, { CLOUDFLARE_DEPLOY_HOOK: publishing.CLOUDFLARE_DEPLOY_HOOK }, publishingFetch)).status, 503);
+  let publication = await notifyPublication(publishRequest(), config, publishing, publishingFetch);
+  assert.equal(publication.status, 202);
+  assert.equal(publication.headers.get('Cache-Control'), 'no-store');
+  let result = await publication.json();
+  assert.equal(result.refresh, 'queued'); assert.equal(result.notified, true);
+  assert(!JSON.stringify(result).includes('test-secret-hook'));
+  discoveryStatus = 503;
+  result = await (await notifyPublication(publishRequest(), config, publishing, publishingFetch)).json();
+  assert.equal(result.refresh, 'queued'); assert.equal(result.notified, false);
+  buildStatus = 429; discoveryStatus = 204;
+  result = await (await notifyPublication(publishRequest(), config, publishing, publishingFetch)).json();
+  assert.equal(result.refresh, 'failed'); assert.equal(result.notified, true);
+  const previousCalls = buildCalls;
+  result = await (await notifyPublication(publishRequest(), config, { ...publishing, CLOUDFLARE_DEPLOY_HOOK: 'https://attacker.invalid/' }, publishingFetch)).json();
+  assert.equal(result.refresh, 'failed'); assert.equal(buildCalls, previousCalls);
+  globalThis.fetch = async () => Response.json({ refresh: 'queued', notified: false }, { status: 202 });
+  assert.match(await notifyDiscovery('user-token'), /Automatic site refresh started/);
+  globalThis.fetch = async () => Response.json({ refresh: 'failed', notified: true }, { status: 202 });
+  assert.match(await notifyDiscovery('user-token'), /Retry the refresh below/);
+  console.log('PASS: admin-only automatic builds, verified email, private fixed hook, independent discovery/build failures and retry messaging.');
   console.log('PASS: paginated live feed, canonical slugs, XML escaping, no stale cache, verified auth, fixed notification target, failure isolation and client save messaging.');
 } finally {
   globalThis.fetch = savedFetch;
