@@ -1,0 +1,7 @@
+{
+  "id": "ff86c3f5-e4a2-46e9-a44a-e8cf5aa4b64d",
+  "title": "Max Stats — 1st Pokémon",
+  "game": "Emerald-based ROM Hacks",
+  "code": "420242DA 03E7\n00000007 0002",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Sets the stats of the first Pokémon in the party to maximum values."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "39a6a3ea-581e-418c-9faf-e3c1171f946f",
+  "title": "Wild Pokémon Level Modifier",
+  "game": "Emerald-based ROM Hacks",
+  "code": "B749822B CE9BFAC1\nA86CDBA5 19BA49B3\n[LEVEL CODE]",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. The master code is included above. Replace [LEVEL CODE] with the desired wild Pokémon level code. This allows wild Pokémon to be encountered at specific levels."
+}

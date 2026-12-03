@@ -1,0 +1,7 @@
+{
+  "id": "35973191-d310-414b-bccc-119f4fc9c08d",
+  "title": "Wild Pokémon Max IV",
+  "game": "FireRed-based ROM Hacks",
+  "code": "000014D1 000A\n1003DAE6 0007\n33007CF1 001F",
+  "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. Wild Pokémon will have maximum IVs. The master code should be entered separately. This cheat is intended for the FireRed 1.0 memory layout."
+}

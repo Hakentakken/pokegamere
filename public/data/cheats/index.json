@@ -1,0 +1,380 @@
+[
+  {
+    "id": "fabe5612-38fb-451b-aeb2-99f6507fd3fb",
+    "title": "Get All 3 Hoenn Starters",
+    "game": "Emerald-based ROM Hacks",
+    "code": "D8BAE4D9 4864DCE5\nA86CDBA5 19BA49B3\nBF2729CF FF00080C\n7F8B0FE4 BA84BEB4\nA8AF08CF 3BEC2145",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald to obtain Torchic, Mudkip and Treecko. Compatibility depends on the individual ROM hack."
+  },
+  {
+    "id": "f465ac29-4a12-49aa-9f5a-a9d9f9b194f0",
+    "title": "Teleport to Major Locations",
+    "game": "Emerald-based ROM Hacks",
+    "code": "6266061B C8C9D80F\n6178C413 3E2FF736\n16830A6F EEFE51C8\n734D21AC ABA1D48F\n4CF78722 99D85A9F\nB49EB935 5B46BF8B\n93DF5785 8CD8CE27\nB6D1DB88 5987C390\nEF6C4684 7B994DBB\n872D5923 BC0EB4CF\n1DE2E5F2 55690815\nF89BD08B ED8D449E\n8F7BB880 613514DE\n26FE9036 CFBAF75B\n05DF8009 6EB6EEA8\n7F7F34B1 DC5CFBD6\n453A42B4 BE47C4F9\n9697749C BF836364",
+    "description": "GameShark/Action Replay teleport cheats commonly used on Pokémon ROM hacks based on Emerald. The listed codes teleport the player to various major locations including the player's house, Ever Grande City, Petalburg, Slateport, Mauville, Rustboro, Fortree, Lilycove, Mossdeep, Sootopolis, Littleroot, Oldale, Dewford, Lavaridge, Fallarbor, Verdanturf and Pacifidlog. Use carefully because teleporting into inaccessible or unfinished areas can cause glitches."
+  },
+  {
+    "id": "39a6a3ea-581e-418c-9faf-e3c1171f946f",
+    "title": "Wild Pokémon Level Modifier",
+    "game": "Emerald-based ROM Hacks",
+    "code": "B749822B CE9BFAC1\nA86CDBA5 19BA49B3\n[LEVEL CODE]",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. The master code is included above. Replace [LEVEL CODE] with the desired wild Pokémon level code. This allows wild Pokémon to be encountered at specific levels."
+  },
+  {
+    "id": "8ba282a4-5695-4c15-90b6-ed401ce3b9f1",
+    "title": "Battle Frontier Battle Points",
+    "game": "Emerald-based ROM Hacks",
+    "code": "9266FA6C 97BD\n905B5ED3 5F81\nB76A68E5 FAB1\n10C6FC61 E2C9\nF64140A2 76A5\n10C6FC61 E2C9\n8F5DDCA7 42ED\n10C6FC61 E2C9\n79D9F5A5 D6FF",
+    "description": "GameShark/Action Replay cheat for Pokémon ROM hacks based on Emerald. Gives Battle Frontier Battle Points. Compatibility depends on the individual ROM hack and whether the Battle Frontier system remains close to the original Emerald structure."
+  },
+  {
+    "id": "b5445880-a54c-481a-a2e8-ef203fc0704f",
+    "title": "Catch Trainer's Pokémon",
+    "game": "Emerald-based ROM Hacks",
+    "code": "B6C5368A 08BE8FF4\nB8D95CFE 06ED6EA1\nE151C402 8A229A83\n8E883EFF 92E9660D",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Allows the player to catch a Pokémon belonging to an opposing Trainer. Press L + R before throwing the Poké Ball. Save your game before experimenting because this type of cheat can cause Bad Eggs or other problems."
+  },
+  {
+    "id": "9be4449a-8503-404e-bc23-6bf55a61f228",
+    "title": "Wild Pokémon 31 IVs",
+    "game": "Emerald-based ROM Hacks",
+    "code": "E25F4B56 B9166862",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Wild Pokémon will spawn with 31 IVs in all stats. Tested reports confirm this for Pokémon Emerald USA on VBA. Compatibility with individual ROM hacks may vary."
+  },
+  {
+    "id": "8218db39-2a16-45e3-991c-011ba39c3932",
+    "title": "Wild Pokémon Gender Modifier — Male",
+    "game": "Emerald-based ROM Hacks",
+    "code": "7F06853C D823D089\n7980105E FC3721D0",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Forces wild Pokémon encounters to be male."
+  },
+  {
+    "id": "99541cee-aad7-4851-bf32-a189a3fdb5a4",
+    "title": "Wild Pokémon Gender Modifier — Female",
+    "game": "Emerald-based ROM Hacks",
+    "code": "7F06853C D823D089\n0A694B5A 43A6964F",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Forces wild Pokémon encounters to be female."
+  },
+  {
+    "id": "93518f75-aec0-4aa2-9476-3772ffe1548e",
+    "title": "Wild Pokémon Nature Modifier",
+    "game": "Emerald-based ROM Hacks",
+    "code": "6658C989 89518A0F\nYYYYYYYY YYYYYYYY",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Replace the second line with the desired Nature code. Activate the cheat before entering a wild battle. Turn the cheat off after obtaining the desired Pokémon."
+  },
+  {
+    "id": "c8f7e18c-464e-46ca-a51b-a8abff2cd59b",
+    "title": "Wild Pokémon Modifier",
+    "game": "Emerald-based ROM Hacks",
+    "code": "D8BAE4D9 4864DCE5\nA86CDBA5 19BA49B3\nB749822B CE9BFAC1\nA86CDBA5 19BA49B3\nYYYYYYYY YYYYYYYY",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Activate the master code first, then use the modifier code with the desired Pokémon's encounter code. Replace the final line with the Pokémon code you want. Compatibility depends on the individual ROM hack and its memory layout."
+  },
+  {
+    "id": "02f2feab-2079-4b3b-a4b5-a449c746419f",
+    "title": "Complete Pokédex",
+    "game": "FireRed-based ROM Hacks",
+    "code": "4202462C FFFF\n0000003C 0002\n42025BA0 FFFF\n0000001A 0002\n42028FC0 FFFF\n0000001A 0002",
+    "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. Completes the Pokédex. Save your game before using this cheat because large save-data changes can cause problems in some ROM hacks."
+  },
+  {
+    "id": "0f4d6a60-cf8e-4015-b293-ad5e369a4019",
+    "title": "Infinite Game Corner Coins",
+    "game": "FireRed-based ROM Hacks",
+    "code": "82002DB0 270F",
+    "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. While active, using the Game Corner slot machines awards 9,999 coins. Disable the cheat after reaching the desired amount."
+  },
+  {
+    "id": "0f981191-dbe4-478f-8dcf-7599379de505",
+    "title": "Bike Over Water",
+    "game": "FireRed-based ROM Hacks",
+    "code": "72036E3C 0100\n32036E43 0000",
+    "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. Allows the player to ride a bicycle across water without using Surf. Compatibility depends on the individual ROM hack."
+  },
+  {
+    "id": "d18c15bd-1eb0-453d-9707-7c9d7da4bc17",
+    "title": "Run From Trainer Battles",
+    "game": "FireRed-based ROM Hacks",
+    "code": "4D83B1BF E0F5F507\n8E883EFF 92E9660D\nB6C5368A 08BE8FF4\n90B4977C C0151DC2",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on FireRed. Allows the player to run from Trainer battles. During battle, press L + R and select RUN. Compatibility depends on the individual ROM hack."
+  },
+  {
+    "id": "bd508a2d-fcfc-4a1b-a2f0-4cbadda36e40",
+    "title": "Max Stats — 1st Pokémon",
+    "game": "FireRed-based ROM Hacks",
+    "code": "420242DA 03E7\n00000007 0002",
+    "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. Sets the stats of the first Pokémon in the party to maximum values. Compatibility depends on the individual ROM hack."
+  },
+  {
+    "id": "35973191-d310-414b-bccc-119f4fc9c08d",
+    "title": "Wild Pokémon Max IV",
+    "game": "FireRed-based ROM Hacks",
+    "code": "000014D1 000A\n1003DAE6 0007\n33007CF1 001F",
+    "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. Wild Pokémon will have maximum IVs. The master code should be entered separately. This cheat is intended for the FireRed 1.0 memory layout."
+  },
+  {
+    "id": "29e1662c-4f06-48ec-b617-dc83e4d78965",
+    "title": "Wild Pokémon Gender Modifier — Male",
+    "game": "FireRed-based ROM Hacks",
+    "code": "EB34F751 A96B854D\n141BB87C 83D7018F",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on FireRed. Forces wild Pokémon encounters to be male. Compatibility depends on the individual ROM hack."
+  },
+  {
+    "id": "a46d259b-02f8-4628-9091-a50b2345657a",
+    "title": "Wild Pokémon Gender Modifier — Female",
+    "game": "FireRed-based ROM Hacks",
+    "code": "EB34F751 A96B854D\n78DA95DF 44018CB4",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on FireRed. Forces wild Pokémon encounters to be female. Compatibility depends on the individual ROM hack."
+  },
+  {
+    "id": "6166790c-1e3e-4247-9b5b-7f2224a5a1c1",
+    "title": "Wild Pokémon Nature Modifier",
+    "game": "FireRed-based ROM Hacks",
+    "code": "AA3BB0ED 41CD5D95\nYYYYYYYY YYYYYYYY",
+    "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on FireRed. Replace the second line with the desired Nature code. Activate the cheat before entering a wild battle. Compatibility depends on the individual ROM hack and its memory layout."
+  },
+  {
+    "id": "4fc534fe-7aa6-4978-b4f0-e92e944367bc",
+    "title": "Wild Pokémon Modifier",
+    "game": "FireRed-based ROM Hacks",
+    "code": "000014D1 000A\n1003DAE6 0007\n83007CEE YYYY",
+    "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. The master code must be entered as a separate cheat first. Replace YYYY with the ID of the Pokémon you want to encounter in the wild. This version is intended for the FireRed 1.0 memory layout, so compatibility depends on the individual ROM hack."
+  },
+  {
+    "id": "ff86c3f5-e4a2-46e9-a44a-e8cf5aa4b64d",
+    "title": "Max Stats — 1st Pokémon",
+    "game": "Emerald-based ROM Hacks",
+    "code": "420242DA 03E7\n00000007 0002",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Sets the stats of the first Pokémon in the party to maximum values."
+  },
+  {
+    "id": "ec4396b6-28ee-4537-ab63-4e990a99dddd",
+    "title": "All TMs & HMs",
+    "game": "Emerald-based ROM Hacks",
+    "code": "C6511EC5 0F15C8E0\n4689920D 5CFF6FFE\n8631B929 014933DF\n10257B84 3365249C\nAEA23F29 64EDD481\n166577A1 EB80A832",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives the player all Technical Machines and Hidden Machines."
+  },
+  {
+    "id": "b9dd105a-262a-47f0-9f94-c939a5d90005",
+    "title": "All Poké Balls",
+    "game": "Emerald-based ROM Hacks",
+    "code": "085938BB 99FF313D\n2DAFD739 5D796510",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives the player all types of Poké Balls."
+  },
+  {
+    "id": "893032da-f84b-4c17-9f53-2e763ca90421",
+    "title": "Infinite PP",
+    "game": "Emerald-based ROM Hacks",
+    "code": "6E249471 5369\n17D4F397 12D9",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Prevents the player's moves from running out of PP."
+  },
+  {
+    "id": "248a0cb6-6a85-4d55-98c5-7254ae9c1a76",
+    "title": "1-Hit Kill",
+    "game": "Emerald-based ROM Hacks",
+    "code": "95EDFBBA A5A72A78\nC833D1A0 02FA7205",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Causes the player's attacks to instantly defeat opposing Pokémon."
+  },
+  {
+    "id": "07b8ec0c-8db6-4866-9d8d-d091093081d4",
+    "title": "Infinite EXP",
+    "game": "Emerald-based ROM Hacks",
+    "code": "82000060 270F\n82022D48 270F\n82022F7C 270F\n8202309C 270F\n820241F0 270F",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives 9,999 EXP after battles. Disable it when finished to prevent unwanted level increases."
+  },
+  {
+    "id": "13133af0-7c40-4927-a1a0-804e8719fd14",
+    "title": "100% Catch Rate",
+    "game": "Emerald-based ROM Hacks",
+    "code": "3EF8A5F0 07A0EFBC\nAA7C07D3 0D67D1F8\nCD080EFC B9010916\n65DA389A 09D8882C",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives a 100% capture rate for wild Pokémon."
+  },
+  {
+    "id": "3748ac00-c950-4820-8248-13f7d8db741e",
+    "title": "Shiny Pokémon",
+    "game": "Emerald-based ROM Hacks",
+    "code": "F3A9A86D 4E2629B4\n18452A7D DDE55BCC",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Makes wild Pokémon encounters shiny."
+  },
+  {
+    "id": "811efb71-b661-4470-a39f-ca86be18b72d",
+    "title": "No Random Battles",
+    "game": "Emerald-based ROM Hacks",
+    "code": "B505DB41 6E39EA4E",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Prevents random wild Pokémon encounters while exploring."
+  },
+  {
+    "id": "17e3e839-34e0-412b-8fe3-42bb4ce487e8",
+    "title": "Walk Through Walls",
+    "game": "Emerald-based ROM Hacks",
+    "code": "7881A409 E2026E0C\n8E883EFF 92E9660D",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Allows the player to walk through walls and other normally solid obstacles. Disable it after use because entering inaccessible areas can cause glitches or freezes."
+  },
+  {
+    "id": "5d80927a-49df-402d-824a-b4a6a6d5a2db",
+    "title": "Unlimited Master Balls",
+    "game": "Emerald-based ROM Hacks",
+    "code": "958D8046 A7151D70\n8BB602F7 8CEB681A",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Allows the player to obtain unlimited Master Balls through the relevant item/shop function."
+  },
+  {
+    "id": "455878f5-2a82-4fc7-9aa5-8b19af10c6c6",
+    "title": "Infinite Money",
+    "game": "Emerald-based ROM Hacks",
+    "code": "D8BAE4D9 4864DCE5\nA86CDBA5 19BA49B3\nA57E2EDE A5AFF3E4\n1C7B3231 B494738C\nC051CCF6 975E8DA1",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives the player effectively unlimited money."
+  },
+  {
+    "id": "4666de69-083b-44b4-a194-282bfd519d5c",
+    "title": "Unlimited Rare Candy",
+    "game": "Emerald-based ROM Hacks",
+    "code": "BFF956FA 2F9EC50D",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Provides unlimited Rare Candies through the PC."
+  },
+  {
+    "id": "1b93c384-17f3-44a9-b983-4e98e09a31de",
+    "title": "Master Ball",
+    "game": "Emerald-based ROM Hacks",
+    "code": "82005274 0001",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Changes the relevant item slot to a Master Ball."
+  },
+  {
+    "id": "036a2e8e-2ffb-4c5c-a834-16384ea052a4",
+    "title": "Rare Candy",
+    "game": "Emerald-based ROM Hacks",
+    "code": "82005274 0044",
+    "description": "Commonly used on Pokémon ROM hacks based on Emerald. Changes the relevant item slot to Rare Candy. Withdraw the item and disable the cheat afterwards."
+  },
+  {
+    "id": "62150139-a688-42eb-985c-97de4eaee52a",
+    "title": "Master Code",
+    "game": "Emerald-based ROM Hacks",
+    "code": "D8BAE4D9 4864DCE5\nA86CDBA5 19BA49B3",
+    "description": "GameShark/Action Replay master code commonly used with Pokémon ROM hacks based on Emerald. Some GameShark/Action Replay cheats require this code to be active first."
+  },
+  {
+    "id": "1f87f3fd-bbb2-4c91-9003-222469bcee9b",
+    "title": "Instant Male Egg",
+    "game": "FireRed-based ROM Hacks",
+    "code": "43546BC2 6EBD",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Forces the Day Care to produce a male Egg."
+  },
+  {
+    "id": "1c48b05a-4992-4fe0-949c-c2cd672cb53f",
+    "title": "Instant Female Egg",
+    "game": "FireRed-based ROM Hacks",
+    "code": "EB7DDB51 EA7C",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Forces the Day Care to produce a female Egg."
+  },
+  {
+    "id": "36e57235-93e8-4ee0-83cf-61e5af2e9426",
+    "title": "Infinite Safari Time",
+    "game": "FireRed-based ROM Hacks",
+    "code": "663F08E4 4889",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Gives unlimited Safari Zone time."
+  },
+  {
+    "id": "0abde29f-eac8-44bd-9943-8f50ccfd56a8",
+    "title": "Infinite Safari Balls",
+    "game": "FireRed-based ROM Hacks",
+    "code": "4B294D4A E337",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Provides an unlimited number of Safari Balls while in the Safari Zone."
+  },
+  {
+    "id": "22218900-4d1f-46e4-9e9d-210405ed5916",
+    "title": "Any Pokémon Can Learn Any TM/HM",
+    "game": "FireRed-based ROM Hacks",
+    "code": "F8B5C57E B90F1DE1\n65DA389A 09D8882C",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Allows Pokémon to learn TMs and HMs they normally cannot learn."
+  },
+  {
+    "id": "db3f7033-c762-4fae-be23-d49f05a67c2b",
+    "title": "Pokémon Always Obey",
+    "game": "FireRed-based ROM Hacks",
+    "code": "315BC385 F329F1D1\nAD86124F 2823D8DA",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Makes Pokémon obey the player's commands regardless of their usual obedience restrictions."
+  },
+  {
+    "id": "0611eb3e-8157-4770-afa3-445f95404bde",
+    "title": "Quick Egg Hatch",
+    "game": "FireRed-based ROM Hacks",
+    "code": "7751F03E E95F8D08\nD2BF38B5 7E300C38",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Greatly speeds up Pokémon Egg hatching."
+  },
+  {
+    "id": "d41d8f3c-b752-4fa2-8c01-ef81865f85fb",
+    "title": "All 8 Badges",
+    "game": "FireRed-based ROM Hacks",
+    "code": "40082238 E7971F5C",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Gives the player all eight Gym Badges."
+  },
+  {
+    "id": "1ade242c-c4f3-4bc7-bcea-f5a7cebdd937",
+    "title": "Infinite PP",
+    "game": "FireRed-based ROM Hacks",
+    "code": "6E249471 5369\n17D4F397 12D9",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Prevents the player's moves from running out of PP."
+  },
+  {
+    "id": "65228974-9e85-4b40-9971-fd33babedb18",
+    "title": "One-Hit KO",
+    "game": "FireRed-based ROM Hacks",
+    "code": "95EDFBBA A5A72A78\nC833D1A0 02FA7205",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Causes the player's attacks to instantly defeat opposing Pokémon."
+  },
+  {
+    "id": "40d4968e-9c13-4885-aa3a-a89cbd914546",
+    "title": "100% Catch Rate",
+    "game": "FireRed-based ROM Hacks",
+    "code": "87ACF659 707466DC\n8BB602F7 8CEB681A",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Greatly improves the catch rate of wild Pokémon."
+  },
+  {
+    "id": "853a6d82-283d-4d6f-b529-f8b93ee1e653",
+    "title": "Shiny Pokémon Encounters",
+    "game": "FireRed-based ROM Hacks",
+    "code": "C34A5E26 58D1FACD\nF935E412 9CD138A2\n4270C392 40AA6F6F\nAE649533 0ABCCE2C",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Makes wild Pokémon encounters shiny. Use with caution and disable the cheat after obtaining the desired Pokémon."
+  },
+  {
+    "id": "47679d92-f188-4f41-ae0c-39097d1b003a",
+    "title": "No Random Battles",
+    "game": "FireRed-based ROM Hacks",
+    "code": "D41DD0CA 33A629E5\n8E883EFF 92E9660D",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Prevents random wild Pokémon encounters while exploring."
+  },
+  {
+    "id": "37a63806-e933-4495-9135-148738c66872",
+    "title": "Walk Through Walls",
+    "game": "FireRed-based ROM Hacks",
+    "code": "509197D3 542975F4\n78DA95DF 44018CB4",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Allows the player to walk through walls and other normally solid obstacles. Use carefully because entering inaccessible areas can cause glitches or freezes."
+  },
+  {
+    "id": "ba4abaea-24dc-430b-88df-4c068494cdcc",
+    "title": "All Items Cost $1",
+    "game": "FireRed-based ROM Hacks",
+    "code": "3C25A344 FD8F451C\nAD86124F 2823D8DA",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Makes Poké Mart items cost only $1. Compatibility depends on the individual ROM hack and its memory layout."
+  },
+  {
+    "id": "fb9971df-36d1-440f-9c74-8641c9d59899",
+    "title": "Infinite Money",
+    "game": "FireRed-based ROM Hacks",
+    "code": "29C78059 96542194",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Gives the player 999,999 money. Compatibility depends on the individual ROM hack and its memory layout."
+  },
+  {
+    "id": "9b0b3b2b-b049-4e1c-b9f0-877a29a07b09",
+    "title": "Master Ball",
+    "game": "FireRed-based ROM Hacks",
+    "code": "82025840 0001",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Places Master Balls in the first PC item slot. Withdraw the Master Balls and disable the cheat afterwards. Compatibility depends on the individual ROM hack and how much its memory layout has been modified."
+  },
+  {
+    "id": "38ffe544-662e-4df3-a9e7-451c1e311e84",
+    "title": "Rare Candy",
+    "game": "FireRed-based ROM Hacks",
+    "code": "82025840 0044",
+    "description": "Commonly used on Pokémon ROM hacks based on FireRed. Places Rare Candies in the first PC item slot. Withdraw the Rare Candies and disable the cheat afterwards. Compatibility depends on the individual ROM hack and how much its memory layout has been modified."
+  }
+]

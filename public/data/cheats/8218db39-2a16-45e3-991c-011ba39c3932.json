@@ -1,0 +1,7 @@
+{
+  "id": "8218db39-2a16-45e3-991c-011ba39c3932",
+  "title": "Wild Pokémon Gender Modifier — Male",
+  "game": "Emerald-based ROM Hacks",
+  "code": "7F06853C D823D089\n7980105E FC3721D0",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Forces wild Pokémon encounters to be male."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "4fc534fe-7aa6-4978-b4f0-e92e944367bc",
+  "title": "Wild Pokémon Modifier",
+  "game": "FireRed-based ROM Hacks",
+  "code": "000014D1 000A\n1003DAE6 0007\n83007CEE YYYY",
+  "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. The master code must be entered as a separate cheat first. Replace YYYY with the ID of the Pokémon you want to encounter in the wild. This version is intended for the FireRed 1.0 memory layout, so compatibility depends on the individual ROM hack."
+}

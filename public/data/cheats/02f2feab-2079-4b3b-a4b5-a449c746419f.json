@@ -1,0 +1,7 @@
+{
+  "id": "02f2feab-2079-4b3b-a4b5-a449c746419f",
+  "title": "Complete Pokédex",
+  "game": "FireRed-based ROM Hacks",
+  "code": "4202462C FFFF\n0000003C 0002\n42025BA0 FFFF\n0000001A 0002\n42028FC0 FFFF\n0000001A 0002",
+  "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. Completes the Pokédex. Save your game before using this cheat because large save-data changes can cause problems in some ROM hacks."
+}

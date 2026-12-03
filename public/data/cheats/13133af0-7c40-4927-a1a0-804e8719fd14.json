@@ -1,0 +1,7 @@
+{
+  "id": "13133af0-7c40-4927-a1a0-804e8719fd14",
+  "title": "100% Catch Rate",
+  "game": "Emerald-based ROM Hacks",
+  "code": "3EF8A5F0 07A0EFBC\nAA7C07D3 0D67D1F8\nCD080EFC B9010916\n65DA389A 09D8882C",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives a 100% capture rate for wild Pokémon."
+}

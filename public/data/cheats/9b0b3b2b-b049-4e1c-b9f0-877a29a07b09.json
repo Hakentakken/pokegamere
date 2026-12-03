@@ -1,0 +1,7 @@
+{
+  "id": "9b0b3b2b-b049-4e1c-b9f0-877a29a07b09",
+  "title": "Master Ball",
+  "game": "FireRed-based ROM Hacks",
+  "code": "82025840 0001",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Places Master Balls in the first PC item slot. Withdraw the Master Balls and disable the cheat afterwards. Compatibility depends on the individual ROM hack and how much its memory layout has been modified."
+}

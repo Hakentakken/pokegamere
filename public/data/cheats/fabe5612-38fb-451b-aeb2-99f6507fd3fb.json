@@ -1,0 +1,7 @@
+{
+  "id": "fabe5612-38fb-451b-aeb2-99f6507fd3fb",
+  "title": "Get All 3 Hoenn Starters",
+  "game": "Emerald-based ROM Hacks",
+  "code": "D8BAE4D9 4864DCE5\nA86CDBA5 19BA49B3\nBF2729CF FF00080C\n7F8B0FE4 BA84BEB4\nA8AF08CF 3BEC2145",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald to obtain Torchic, Mudkip and Treecko. Compatibility depends on the individual ROM hack."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "65228974-9e85-4b40-9971-fd33babedb18",
+  "title": "One-Hit KO",
+  "game": "FireRed-based ROM Hacks",
+  "code": "95EDFBBA A5A72A78\nC833D1A0 02FA7205",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Causes the player's attacks to instantly defeat opposing Pokémon."
+}

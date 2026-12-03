@@ -1,0 +1,7 @@
+{
+  "id": "bd508a2d-fcfc-4a1b-a2f0-4cbadda36e40",
+  "title": "Max Stats — 1st Pokémon",
+  "game": "FireRed-based ROM Hacks",
+  "code": "420242DA 03E7\n00000007 0002",
+  "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. Sets the stats of the first Pokémon in the party to maximum values. Compatibility depends on the individual ROM hack."
+}

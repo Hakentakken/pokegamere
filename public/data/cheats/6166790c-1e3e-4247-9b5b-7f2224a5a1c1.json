@@ -1,0 +1,7 @@
+{
+  "id": "6166790c-1e3e-4247-9b5b-7f2224a5a1c1",
+  "title": "Wild Pokémon Nature Modifier",
+  "game": "FireRed-based ROM Hacks",
+  "code": "AA3BB0ED 41CD5D95\nYYYYYYYY YYYYYYYY",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on FireRed. Replace the second line with the desired Nature code. Activate the cheat before entering a wild battle. Compatibility depends on the individual ROM hack and its memory layout."
+}

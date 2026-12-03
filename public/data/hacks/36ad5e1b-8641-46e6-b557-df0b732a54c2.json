@@ -1,0 +1,22 @@
+{
+  "id": "36ad5e1b-8641-46e6-b557-df0b732a54c2",
+  "title": "Pokemon Hyper Emerald: Lost Artifacts V5.7 (October 2026)",
+  "description": "The adventure begins in Hoenn, following the journey from Littleroot Town to the Champion before opening into a substantial Sinnoh post-game. Across two regions, sixteen gyms and three leagues, trainers can encounter more than 898 Pokémon through Generation 8, tackle over 100 side quests, and pursue the Lost Artifacts storyline involving Volo and Arceus. The expanded campaign combines familiar Pokémon progression with a much larger world and a long-form post-game challenge.\n\nThe latest English + QoL release for the v5.7 base adds roughly 6,000 translated strings covering the story, items, moves, abilities, trainer dialogue and Pokédex entries. Its modern toolkit includes DexNav searching and chaining, a Journal and Quest Log, PC access from the field, bag sorting, auto-run, quick item shortcuts and direct move relearning. Mega Evolution, Z-Moves and Dynamax/Gigantamax broaden the battle system across the extended adventure.",
+  "download_link": "https://www.mediafire.com/file/e079799lvy75dh3/Pokemon+Hyper+Emerald+v5.7+-+Full+English+Modern.zip/file",
+  "screenshots": "[\"https://raw.githubusercontent.com/Nn-Exe/Pokemon-Hyper-Emerald-5.7-QoL/main/docs/showcase/showcase-v2.0-kitakami.gif\",\"https://raw.githubusercontent.com/Nn-Exe/Pokemon-Hyper-Emerald-5.7-QoL/main/docs/showcase/dexnav-register.gif\",\"https://raw.githubusercontent.com/Nn-Exe/Pokemon-Hyper-Emerald-5.7-QoL/main/docs/showcase/showcase-v1.9.gif\",\"https://raw.githubusercontent.com/Nn-Exe/Pokemon-Hyper-Emerald-5.7-QoL/main/docs/showcase/quick-ball.png\",\"https://raw.githubusercontent.com/Nn-Exe/Pokemon-Hyper-Emerald-5.7-QoL/main/docs/showcase/nature-summary.png\",\"https://raw.githubusercontent.com/Nn-Exe/Pokemon-Hyper-Emerald-5.7-QoL/main/docs/showcase/pokedex.gif\"]",
+  "features": [
+    "Sinnoh Region & Post-Game",
+    "Pokemon From Gen 1-9",
+    "16 Gyms & Three Leagues",
+    "Mega Evolution",
+    "Z-Moves",
+    "Dynamax & Gigantamax",
+    "5 Regions Including Area Zero & Kitakami",
+    "Paradox Forms",
+    "Full English Translation (~6,000 strings)",
+    "DexNav Search & Chaining",
+    "Journal & Quest Log",
+    "PC Anywhere, Bag Sorting & Auto-Run",
+    "Hisuian Forms"
+  ]
+}

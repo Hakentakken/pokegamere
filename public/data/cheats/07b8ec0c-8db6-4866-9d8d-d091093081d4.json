@@ -1,0 +1,7 @@
+{
+  "id": "07b8ec0c-8db6-4866-9d8d-d091093081d4",
+  "title": "Infinite EXP",
+  "game": "Emerald-based ROM Hacks",
+  "code": "82000060 270F\n82022D48 270F\n82022F7C 270F\n8202309C 270F\n820241F0 270F",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives 9,999 EXP after battles. Disable it when finished to prevent unwanted level increases."
+}

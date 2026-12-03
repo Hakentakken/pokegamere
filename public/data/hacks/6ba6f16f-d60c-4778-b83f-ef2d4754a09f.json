@@ -1,0 +1,19 @@
+{
+  "id": "6ba6f16f-d60c-4778-b83f-ef2d4754a09f",
+  "title": "Pokemon Crestfall",
+  "description": "Pokemon Crestfall is a complete Pokemon Emerald ROM hack featuring a brand-new region called Enpale, a unique story, and a 300-Pokemon regional Pokedex featuring Pokemon from every generation. The game adds Mega Evolution, Pokemon-less HM usage, mining, infinite berries, modern quality-of-life improvements, and a custom soundtrack inspired by metal and rock music. It also includes modern Pokemon mechanics and updated Pokemon data, while retaining the classic GBA Pokemon adventure style.",
+  "download_link": "https://www.mediafire.com/file/93w9evmvy7pkveq/Pokemon+Crestfall.zip/file",
+  "screenshots": "[\"https://raw.githubusercontent.com/grandmatuffits/pokeemerald-crestfall/main/CF-SS2.png\",\"https://raw.githubusercontent.com/grandmatuffits/pokeemerald-crestfall/main/CF-SS3.png\",\"https://raw.githubusercontent.com/grandmatuffits/pokeemerald-crestfall/main/CF-SS4.png\",\"https://raw.githubusercontent.com/grandmatuffits/pokeemerald-crestfall/main/CF-SS5.png\",\"https://raw.githubusercontent.com/grandmatuffits/pokeemerald-crestfall/main/CF-SS6.png\"]",
+  "features": [
+    "Brand-New Enpale Region",
+    "300-Pokemon Regional Pokedex",
+    "Pokemon from Every Generation Upto Gen 9",
+    "Mega Evolution",
+    "Pokemon-Less HM Usage",
+    "Mining",
+    "Following Pokemon",
+    "Infinite Berries",
+    "Gen 9 Pokemon Stats & Battle Engine",
+    "Quality-of-Life Improvements"
+  ]
+}

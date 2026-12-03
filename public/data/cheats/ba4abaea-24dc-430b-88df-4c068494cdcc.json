@@ -1,0 +1,7 @@
+{
+  "id": "ba4abaea-24dc-430b-88df-4c068494cdcc",
+  "title": "All Items Cost $1",
+  "game": "FireRed-based ROM Hacks",
+  "code": "3C25A344 FD8F451C\nAD86124F 2823D8DA",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Makes Poké Mart items cost only $1. Compatibility depends on the individual ROM hack and its memory layout."
+}

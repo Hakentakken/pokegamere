@@ -1,0 +1,17 @@
+{
+  "id": "1743e0a4-d63c-4ff9-af12-b588990c871d",
+  "title": "Pokémon Orange Islands — Beta 5.7",
+  "description": "Orange Islands follows the Orange Archipelago adventure inspired by the Pokémon anime. Instead of the usual eight-Gym journey, the player explores island challenges and faces the Orange Crew, with Ash and Pikachu-style story beats, new maps and distinctive island obstacles. Its gameplay also adjusts how field moves and catches work to better suit the island setting.",
+  "download_link": "https://www.pokecommunity.com/showthread.php?t=402242",
+  "screenshots": "[\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands3.png\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands4.png\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands5.png\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands6.gif\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands7.gif\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands8.gif\"]",
+  "features": [
+    "Orange Archipelago and anime-inspired story",
+    "Four Orange League Gym/badge challenges",
+    "Pikachu starter and early companions",
+    "New maps, tiles and sprites",
+    "Kanto Pokémon plus Tracey’s Marill",
+    "Physical/special/status move split",
+    "Failed catches do not consume Poké Balls (as listed by the source)",
+    "New field obstacles and item-based field moves"
+  ]
+}

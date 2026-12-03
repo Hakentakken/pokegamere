@@ -1,0 +1,16 @@
+{
+  "id": "0b2b8d9c-d7be-43b9-91f2-97c2dcf8e303",
+  "title": "Pokémon Tourmaline — v1.1.1",
+  "description": "Tourmaline introduces the Issho region, where a regional Pokédex full of new forms and original creatures changes the feel of an Emerald-based journey. Battles are built around a broader type system and new status conditions, while level caps help keep boss fights demanding. Version 1.1.1 also includes speed and interface improvements.",
+  "download_link": "https://www.pokecommunity.com/threads/pok%C3%A9mon-tourmaline-v1-1-1-released-02-09-2026.527425/",
+  "screenshots": "[\"https://romhackguides.com/hacks/tourmaline/shots/02.png\",\"https://romhackguides.com/hacks/tourmaline/shots/03.png\",\"https://romhackguides.com/hacks/tourmaline/shots/04.png\",\"https://romhackguides.com/hacks/tourmaline/shots/05.png\",\"https://romhackguides.com/hacks/tourmaline/shots/06.png\",\"https://romhackguides.com/hacks/tourmaline/shots/07.png\"]",
+  "features": [
+    "Original Issho region",
+    "386 Isshoan forms, Betamons and Fakemon (per source listing)",
+    "New 19th type",
+    "Four new status conditions",
+    "Mandatory level caps",
+    "Updated game speed",
+    "Battle Tower changes and UI fixes in v1.1.1"
+  ]
+}

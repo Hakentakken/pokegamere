@@ -1,0 +1,19 @@
+{
+  "id": "67e6e781-b815-4e1a-b157-c26f2a808c28",
+  "title": "Pokémon SoulGold",
+  "description": "SoulGold reimagines Johto as a large Emerald-based adventure with new routes, new areas and a substantial post-game. Rather than simply retelling the original journey, it expands the region with additional battles, legendary encounters and modern mechanics, while adding quality-of-life tools that make a long adventure easier to manage.",
+  "download_link": "https://www.mediafire.com/file/1e2mxsd01o1ca2y/Soulgold+(v1.2.1).bps/file",
+  "screenshots": "[\"https://pokemonsoulgold.com/images/game/tohjo-pass-thumb.webp\",\"https://pokemonsoulgold.com/images/game/traits-and-innates.webp\",\"https://pokemonsoulgold.com/images/game/postgame-cavern-thumb.webp\",\"https://pokemonsoulgold.com/images/game/pokemon-specific-surf-sprite-thumb.webp\",\"https://pokemonsoulgold.com/images/game/kitakami-border-thumb.webp\",\"https://pokemonsoulgold.com/images/game/mega-heatran-thumb.webp\"]",
+  "features": [
+    "Expanded Johto journey with new routes and locations",
+    "Mega-capable starter choices and a wide Mega Evolution roster",
+    "New regional/form changes and added Pokémon options",
+    "Large post-game with new caves and legendary encounters",
+    "Candy Jar / EXP candy-style leveling support",
+    "Toggleable EXP All",
+    "Move relearning from the party interface",
+    "No need to keep HM moves in a Pokémon’s moveset",
+    "Pokémon-specific Surf sprites",
+    "Additional battle facilities and modern QoL systems"
+  ]
+}

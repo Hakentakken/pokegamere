@@ -1,0 +1,7 @@
+{
+  "id": "8ba282a4-5695-4c15-90b6-ed401ce3b9f1",
+  "title": "Battle Frontier Battle Points",
+  "game": "Emerald-based ROM Hacks",
+  "code": "9266FA6C 97BD\n905B5ED3 5F81\nB76A68E5 FAB1\n10C6FC61 E2C9\nF64140A2 76A5\n10C6FC61 E2C9\n8F5DDCA7 42ED\n10C6FC61 E2C9\n79D9F5A5 D6FF",
+  "description": "GameShark/Action Replay cheat for Pokémon ROM hacks based on Emerald. Gives Battle Frontier Battle Points. Compatibility depends on the individual ROM hack and whether the Battle Frontier system remains close to the original Emerald structure."
+}

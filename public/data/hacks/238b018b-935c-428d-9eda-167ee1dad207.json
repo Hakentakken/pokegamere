@@ -1,0 +1,19 @@
+{
+  "id": "238b018b-935c-428d-9eda-167ee1dad207",
+  "title": "Pokémon Mercury (Azoth)",
+  "description": "Pokémon Mercury, also known as Pokémon Azoth, is an exciting GBA ROM hack that takes you on a brand-new adventure through Johto, set 150 years after the events of the original games! Explore a reimagined region, uncover a fresh storyline, meet familiar faces, and complete 97 unique side quests filled with mysteries and discoveries.\n\nFeaturing Pokémon from Generations 1–9, Mega Evolution, Dynamax, Gigantamax, and challenging Max Raid Battles, this adventure brings modern Pokémon mechanics to the classic GBA experience. Explore the world alongside your favorite Pokémon, discover hidden secrets, take on powerful trainers, and enjoy activities like Pokémon Contests, Secret Bases, and the Battle Tower.\n\nWith an expansive adventure, plenty of side content, and numerous quality-of-life improvements, Pokémon Mercury offers a fresh and exciting way to experience the world of Johto!",
+  "download_link": "https://github.com/RiFa-Innovation/pkmn-azoth-translation/releases/download/beta-28/Pokemon-Azoth-English-beta-28.bps",
+  "screenshots": "[\"https://drive.google.com/file/d/1o5sKlO0sBlnumi_qPC_KBgjYJFwB2mil/view?usp=drive_link\",\"https://drive.google.com/file/d/11dnNcu91wgLA0_VABDGrxyjZqZm6_FAU/view?usp=drive_link\",\"https://static.wixstatic.com/media/56eafc_b10966a3b0f14a2e9068bba6a9767560~mv2.png/v1/fill/w_1920,h_640,al_c,q_90/56eafc_b10966a3b0f14a2e9068bba6a9767560~mv2.png\",\"https://static.wixstatic.com/media/56eafc_7a08acd3435f404ebd42fba6b45eeeb3~mv2.png/v1/fill/w_2564,h_763,al_c,q_90/56eafc_7a08acd3435f404ebd42fba6b45eeeb3~mv2.png\",\"https://sum-light.github.io/azoth-wiki/news/images/fc_synchronizer.gif\",\"https://drive.google.com/file/d/1TPClAxRH5D3aiNUGmi4e6rtfqT5qbATf/view?usp=drive_link\",\"https://drive.google.com/file/d/1rDi-zZ309PUJ_O30WTDnrwiM344q3qKl/view?usp=drive_link\",\"https://drive.google.com/file/d/1lIl83q3epK-fbF006cVGVO1gejCOa_A7/view?usp=drive_link\",\"https://drive.google.com/file/d/16pAEe3t5KQTBJ0Nm12D3EH0KQQgZ7gRb/view?usp=drive_link\",\"https://drive.google.com/file/d/1jqmBcH0t8yP3Y20Iac1Fda_m89ZycpZ3/view?usp=drive_link\",\"https://drive.google.com/file/d/1lZORYpvMMS7QjJXpj0VEkXuwtDfZOzMu/view?usp=drive_link\",\"https://drive.google.com/file/d/1PuDZfTNMf5IAQYWhj4qUkDAV25ssn60d/view?usp=drive_link\"]",
+  "features": [
+    "Original Johto storyline set 150 years after the classic Pokémon events, with all eight Gyms and the Pokémon League",
+    "97 episodic side quests with multi-stage objectives and a quest journal",
+    "Pokémon from Generations 1–9, including regional variants and Legends: Z-A-inspired Mega forms",
+    "Mega Evolution with a choice between traditional XY-style and Legends: Z-A-style mechanics",
+    "Dynamax, Gigantamax, and challenging Max Raid Battles",
+    "Visible overworld Pokémon, quick battles and catching, following Pokémon, and the Synchronizer system",
+    "Dynamic day/night cycles, changing weather, and an adjustable virtual clock",
+    "Modern battle mechanics, updated moves and abilities, Fairy typing, and improved Trainer AI",
+    "Battle Tower, Hoenn-style Pokémon Contests, and customizable Secret Bases",
+    "Extensive quality-of-life features: reusable TMs, convenient field moves, achievements, Stat Feather EV training, and an upgraded PokéGear"
+  ]
+}

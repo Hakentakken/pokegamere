@@ -1,0 +1,7 @@
+{
+  "id": "b5445880-a54c-481a-a2e8-ef203fc0704f",
+  "title": "Catch Trainer's Pokémon",
+  "game": "Emerald-based ROM Hacks",
+  "code": "B6C5368A 08BE8FF4\nB8D95CFE 06ED6EA1\nE151C402 8A229A83\n8E883EFF 92E9660D",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Allows the player to catch a Pokémon belonging to an opposing Trainer. Press L + R before throwing the Poké Ball. Save your game before experimenting because this type of cheat can cause Bad Eggs or other problems."
+}

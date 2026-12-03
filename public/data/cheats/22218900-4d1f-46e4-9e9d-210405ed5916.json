@@ -1,0 +1,7 @@
+{
+  "id": "22218900-4d1f-46e4-9e9d-210405ed5916",
+  "title": "Any Pokémon Can Learn Any TM/HM",
+  "game": "FireRed-based ROM Hacks",
+  "code": "F8B5C57E B90F1DE1\n65DA389A 09D8882C",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Allows Pokémon to learn TMs and HMs they normally cannot learn."
+}

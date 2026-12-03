@@ -1,0 +1,7 @@
+{
+  "id": "0611eb3e-8157-4770-afa3-445f95404bde",
+  "title": "Quick Egg Hatch",
+  "game": "FireRed-based ROM Hacks",
+  "code": "7751F03E E95F8D08\nD2BF38B5 7E300C38",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Greatly speeds up Pokémon Egg hatching."
+}

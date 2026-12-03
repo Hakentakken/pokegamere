@@ -1,0 +1,16 @@
+{
+  "id": "cd91eaa0-4c90-4564-8464-fa97f3944d7c",
+  "title": "Pokémon R.O.W.E. (Real Open World Experience) — Mega Update — v1.9.4 Source Edition",
+  "description": "R.O.W.E. rebuilds Hoenn as an open-world adventure, letting players choose where to travel and which Gym to challenge rather than follow the original badge order. The region retains its familiar geography but adds a much more flexible progression system, modern mechanics and a large set of quality-of-life features. The Mega Update refers to the project’s Mega Evolution feature/update rather than a separate unrelated hack.",
+  "download_link": "https://github.com/Iamdivinefox/Rowe",
+  "screenshots": "[\"https://drive.google.com/file/d/14aLpXWyBT497FVz-S3g3Cpgs9O9owDza/view?usp=drivesdk\"]",
+  "features": [
+    "Open-world Hoenn with flexible Gym order",
+    "Expanded Pokémon roster and updated mechanics",
+    "Mega Evolution in the Mega Update build",
+    "Reworked routes and exploration progression",
+    "Modern quality-of-life improvements",
+    "Custom configuration and challenge options",
+    "Multiple approaches to progression"
+  ]
+}

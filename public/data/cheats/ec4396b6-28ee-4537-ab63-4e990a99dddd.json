@@ -1,0 +1,7 @@
+{
+  "id": "ec4396b6-28ee-4537-ab63-4e990a99dddd",
+  "title": "All TMs & HMs",
+  "game": "Emerald-based ROM Hacks",
+  "code": "C6511EC5 0F15C8E0\n4689920D 5CFF6FFE\n8631B929 014933DF\n10257B84 3365249C\nAEA23F29 64EDD481\n166577A1 EB80A832",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives the player all Technical Machines and Hidden Machines."
+}
