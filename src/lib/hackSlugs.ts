@@ -1,5 +1,5 @@
-import { supabase } from "./supabase";
 import { buildSlugIndex, findIdBySlug, type SlugRow } from "./slug";
+import { catalogueStatic } from "./catalogueStatic";
 
 /**
  * The slug - record bridge.
@@ -20,14 +20,13 @@ let cachedAt = 0;
 
 /** All hack rows the index needs (lightweight - never screenshots/features). */
 async function fetchRows(): Promise<SlugRow[]> {
-  const rows: SlugRow[] = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await supabase.from('hacks').select('id, title, created_at')
-      .order('created_at').order('id').range(offset, offset + 499);
-    if (error) throw error;
-    rows.push(...(data || []).map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })));
-    if (!data || data.length < 500) return rows;
-  }
+  const catalogue = await catalogueStatic.getCatalogue();
+  const rows: SlugRow[] = catalogue.hacks.map(h => ({
+    id: h.id,
+    title: h.title,
+    createdAt: h.created_at,
+  }));
+  return rows;
 }
 
 export function getHackSlugIndex(): Promise<Map<string, string>> {

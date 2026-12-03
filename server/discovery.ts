@@ -2,7 +2,6 @@ import { buildSlugIndex } from '../src/lib/slug.js';
 
 export const SITE_ORIGIN = 'https://www.pokesmith.com';
 export const FEED_URL = `${SITE_ORIGIN}/feed.xml`;
-export const HUB_URL = 'https://pubsubhubbub.appspot.com/';
 
 type FeedGame = { id: string; title: string | null; description: string | null; created_at: string | null };
 
@@ -27,19 +26,6 @@ export function renderFeed(games: FeedGame[]) {
 <title>PokeSmith game catalogue</title><link>${SITE_ORIGIN}/hacks</link>
 <description>Published games, release information and player guides from PokeSmith.</description><language>en</language>
 <atom:link href="${FEED_URL}" rel="self" type="application/rss+xml" />
-<atom:link href="${HUB_URL}" rel="hub" />
 ${items.join('\n')}
 </channel></rss>\n`;
-}
-
-// This broadcasts a changed public feed. Hub acceptance is NOT an indexing
-// request or proof that Google Search subscribed, crawled or indexed a URL.
-export async function publishDiscovery(fetchImpl = fetch) {
-  const response = await fetchImpl(HUB_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ 'hub.mode': 'publish', 'hub.url': FEED_URL }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) throw new Error(`Discovery hub returned HTTP ${response.status}`);
 }

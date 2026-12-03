@@ -29,7 +29,7 @@
   ],
   "functions": {
     "api/page.ts": {
-      "includeFiles": "{dist,server-dist}/**",
+      "includeFiles": "{dist,server-dist,public/data}/**",
       "maxDuration": 30
     },
     "api/sitemap-hacks.ts": {

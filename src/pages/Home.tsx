@@ -9,8 +9,7 @@ import CategoryBand, { type Category } from "../components/home/CategoryBand";
 import ProcessBand from "../components/home/ProcessBand";
 import StudioBand from "../components/home/StudioBand";
 import FieldGuideBand from "../components/home/FieldGuideBand";
-import { supabase } from "../lib/supabase";
-import { withReviewedContent } from "../lib/catalogueContent";
+import { catalogueStatic } from "../lib/catalogueStatic";
 import { normalizeImageUrl } from "../lib/imageUrl";
 import type { HackRecord } from "../components/FeaturedHack";
 
@@ -57,36 +56,33 @@ export default function Home() {
   const [loading, setLoading] = useState(!initial);
 
   const fetchLatest = async () => {
-    const { data, error } = await supabase
-      .from("hacks")
-      .select("id, created_at, title, author, description, base_game, platform, status, rating, cover_image")
-      .order("created_at", { ascending: false })
-      .limit(4);
+    try {
+      const cards = await catalogueStatic.getHackCards();
+      const formatted: HackRecord[] = cards
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+        .slice(0, 4)
+        .map((hack) => ({
+          id: String(hack.id),
+          title: hack.title,
+          author: hack.author,
+          rating: hack.rating || 0,
+          baseGame: hack.base_game || "",
+          platform: hack.platform || "",
+          status: hack.status || "",
+          coverImage: hack.cover_image || "",
+          description: "",
+        }));
 
-    if (error) {
-      console.error(error);
+      setLatestHacks(formatted);
       setLoading(false);
-      return;
+
+      // Optional enrichment — never blocks or breaks the page above.
+      void loadCategories();
+      void loadStats();
+    } catch (err) {
+      console.error(err);
+      setLoading(false);
     }
-
-    const formatted: HackRecord[] = (data || []).map(withReviewedContent).map((hack: any) => ({
-      id: String(hack.id),
-      title: hack.title,
-      author: hack.author,
-      rating: hack.rating || 0,
-      baseGame: hack.base_game || "",
-      platform: hack.platform || "",
-      status: hack.status || "",
-      coverImage: hack.cover_image || "",
-      description: hack.description || "",
-    }));
-
-    setLatestHacks(formatted);
-    setLoading(false);
-
-    // Optional enrichment — never blocks or breaks the page above.
-    void loadCategories();
-    void loadStats();
   };
 
   useEffect(() => {
@@ -97,21 +93,12 @@ export default function Home() {
   /** Base games that actually exist in the catalogue, with counts. */
   const loadCategories = async () => {
     try {
-      const { data, error } = await supabase.from("hacks").select("base_game").limit(200);
-      if (error || !data) return;
-
-      const counts = new Map<string, number>();
-      for (const row of data as any[]) {
-        const name = (row.base_game || "").trim();
-        if (!name) continue;
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-      }
-
+      const categoryCounts = await catalogueStatic.getCategoryCounts();
       setCategories(
-        [...counts.entries()]
+        Object.entries(categoryCounts)
+          .slice(0, 6)
           .map(([name, count]) => ({ name, count }))
           .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-          .slice(0, 6)
       );
     } catch (err) {
       console.error(err);
@@ -121,15 +108,11 @@ export default function Home() {
   /** Row counts for the hero's stat strip. */
   const loadStats = async () => {
     try {
-      const [hacks, cheats, emulators] = await Promise.all([
-        supabase.from("hacks").select("id", { count: "exact", head: true }),
-        supabase.from("cheats").select("id", { count: "exact", head: true }),
-        supabase.from("emulators").select("id", { count: "exact", head: true }),
-      ]);
+      const counts = await catalogueStatic.getCounts();
       setStats({
-        hacks: hacks.count ?? 0,
-        cheats: cheats.count ?? 0,
-        emulators: emulators.count ?? 0,
+        hacks: counts.hacks,
+        cheats: counts.cheats,
+        emulators: counts.emulators,
       });
     } catch (err) {
       console.error(err);

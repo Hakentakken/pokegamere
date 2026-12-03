@@ -52,6 +52,8 @@ export default function CoverImage({
       <img
         src={resolved}
         alt={alt}
+        width={1200}
+        height={750}
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         referrerPolicy="no-referrer"

@@ -1,6 +1,6 @@
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { catalogueStatic } from "../lib/catalogueStatic";
 import { withReviewedContent } from "../lib/catalogueContent";
 import PageWrapper from "../components/PageWrapper";
 import HackCard from "../components/HackCard";
@@ -10,8 +10,6 @@ import DetailHero from "../components/hack/DetailHero";
 import ScreenshotGallery from "../components/ScreenshotGallery";
 import DownloadBand from "../components/hack/DownloadBand";
 import { parseImageList, parseTextList } from "../lib/imageList";
-import { getHackSlugIndex, resolveHackSlug } from "../lib/hackSlugs";
-import { shortId, slugify } from "../lib/slug";
 import { useCatalogue, catalogueIndex, type PublicHack } from "../lib/catalogue";
 import { findIdBySlug } from "../lib/slug";
 import { useSeo } from "../lib/seo";
@@ -20,101 +18,89 @@ import { gameMetadata } from "../lib/gameMetadata";
 const HOW_TO_PLAY = ["Check the required base game and revision in the release notes", "Use your own lawfully obtained base-game file", "Follow the creator instructions for the patch format", "Back up your save and use a compatible emulator"];
 const FAN_GAME_STEPS = ["Check the supported operating system and release notes", "Use the creator's installation instructions for this version", "Keep the supplied game files together when extracting an archive", "Back up your saves before installing an update"];
 
-/** UUID v4 shape — tells the two route styles apart without a second fetch. */
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function cardAsPublicHack(card: Awaited<ReturnType<typeof catalogueStatic.getHackCards>>[number]): PublicHack {
+  return {
+    ...card,
+    description: "",
+    download_link: "",
+    screenshots: [],
+    features: [],
+  };
+}
 
 export default function HackDetail() {
   // `/hacks/:slug` supplies `slug`; legacy `/hack/:id` supplies `id` (a UUID).
   const { slug, id } = useParams();
   const navigate = useNavigate();
   const catalogue = useCatalogue();
-  const initialIndex = catalogue ? catalogueIndex(catalogue) : null;
-  const initialId = catalogue && initialIndex ? (id || findIdBySlug(initialIndex, catalogue, slug)) : null;
+  const initialIndex = useMemo(() => catalogue ? catalogueIndex(catalogue) : null, [catalogue]);
+  const initialId = useMemo(() => {
+    if (!catalogue || !initialIndex) return null;
+    if (id && catalogue.some((row) => row.id === id)) return id;
+    return findIdBySlug(initialIndex, catalogue, slug || id);
+  }, [catalogue, id, initialIndex, slug]);
   const initialRow = catalogue?.find(row => row.id === initialId);
-  const initialHack = initialRow ? withReviewedContent(initialRow) : null;
+  const initialHasDetail = (initialRow as (PublicHack & { detail_loaded?: boolean }) | undefined)?.detail_loaded === true;
+  const initialHack = useMemo(
+    () => initialRow && initialHasDetail ? withReviewedContent(initialRow) : null,
+    [initialHasDetail, initialRow],
+  );
   const [hack, setHack] = useState<PublicHack | null>(initialHack);
   const [loadError, setLoadError] = useState(false);
   const [canonicalSlug, setCanonicalSlug] = useState<string | null>(initialId ? initialIndex?.get(initialId) || null : null);
   const [related, setRelated] = useState<PublicHack[]>(() => catalogue?.filter(row => row.id !== initialId && row.base_game === initialHack?.base_game).slice(0, 3).map(withReviewedContent) || []);
-  const [loading, setLoading] = useState(!catalogue);
+  const [loading, setLoading] = useState(!initialHack);
 
-  // Guards against a slow fetch for one hack painting over the next one when
-  // the user navigates between detail pages quickly.
   const requestId = useRef(0);
 
   useEffect(() => {
-    if (initialHack && initialIndex) {
-      const canonical = initialIndex.get(initialHack.id);
-      if (canonical && slug !== canonical) navigate(`/hacks/${canonical}`, { replace: true });
-    } else void fetchHack();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, id]);
-
-  const fetchHack = async () => {
+    let active = true;
     const request = ++requestId.current;
-    setLoading(true);
-    setHack(null);
-    setLoadError(false);
-    setCanonicalSlug(null);
-    try {
-      let recordId: string | null = null;
-
-      if (slug) {
-        // Canonical route: resolve the slug against the title index.
-        recordId = await resolveHackSlug(slug);
-      } else if (id) {
-        // Legacy UUID route: use the id directly, then hand off to the slug URL.
-        recordId = UUID_RE.test(id) ? id : await resolveHackSlug(id);
-      }
-      if (!recordId) return;
-
-      const { data, error } = await supabase
-        .from("hacks")
-        .select(
-          "id, created_at, title, author, description, base_game, platform, status, rating, cover_image, download_link, screenshots, features"
-        )
-        .eq("id", recordId)
-        .single();
-
-      if (error) throw error;
-      if (request !== requestId.current) return; // superseded by a newer navigation
-
-      // Canonical slug for this record — from the shared index, so it always
-      // matches what the listing pages link to (including collision suffixes).
-      let canonical: string;
-      try {
-        canonical = (await getHackSlugIndex()).get(String(data.id))!;
-      } catch {
-        canonical = slugify(data.title) || `hack-${shortId(String(data.id))}`;
-      }
-      if (!canonical) canonical = slugify(data.title) || `hack-${shortId(String(data.id))}`;
-
-      // Old UUID URLs (and non-canonical slug spellings) become a client-side
-      // permanent redirect: `replace` keeps the history clean, and the
-      // canonical <link> set below tells crawlers the preferred URL.
-      if (canonical !== slug) {
-        navigate(`/hacks/${canonical}`, { replace: true });
+    const loadHack = async () => {
+      setLoadError(false);
+      if (initialHack && initialIndex) {
+        const canonical = initialIndex.get(initialHack.id);
+        setHack(initialHack);
+        setCanonicalSlug(canonical || null);
+        setRelated(catalogue?.filter(row => row.id !== initialHack.id && row.base_game === initialHack.base_game).slice(0, 3).map(withReviewedContent) || []);
+        setLoading(false);
+        if (canonical && slug !== canonical) navigate(`/hacks/${canonical}`, { replace: true });
         return;
       }
 
-      setHack(withReviewedContent(data));
-      setCanonicalSlug(canonical);
+      setLoading(true);
+      setHack(null);
+      setCanonicalSlug(null);
+      try {
+        const cards = catalogue || (await catalogueStatic.getHackCards()).map(cardAsPublicHack);
+        const index = catalogueIndex(cards);
+        const param = slug || id;
+        const recordId = id && cards.some((row) => row.id === id)
+          ? id
+          : findIdBySlug(index, cards, param) || await catalogueStatic.resolveSlugToId(param);
+        const card = recordId ? cards.find((row) => row.id === recordId) : undefined;
+        if (!recordId || !card) return;
 
-      const { data: relatedData } = await supabase
-        .from("hacks")
-        .select("id, created_at, title, author, description, base_game, platform, status, rating, cover_image, download_link, screenshots, features")
-        .eq("base_game", data.base_game)
-        .neq("id", recordId)
-        .limit(3);
+        const detail = await catalogueStatic.getHackDetail(recordId);
+        if (!detail) return;
+        const row = withReviewedContent({ ...card, ...detail, detail_loaded: true } as PublicHack);
+        const canonical = index.get(recordId) || null;
+        if (!active || request !== requestId.current) return;
 
-      if (request === requestId.current) setRelated((relatedData || []).map(withReviewedContent));
-    } catch (err) {
-      if (request === requestId.current) setLoadError(true);
-      console.error(err);
-    } finally {
-      if (request === requestId.current) setLoading(false);
-    }
-  };
+        setHack(row);
+        setCanonicalSlug(canonical);
+        setRelated(cards.filter((other) => other.id !== row.id && other.base_game === row.base_game).slice(0, 3).map(withReviewedContent));
+        if (canonical && slug !== canonical) navigate(`/hacks/${canonical}`, { replace: true });
+      } catch (error) {
+        if (active && request === requestId.current) setLoadError(true);
+        console.error(error);
+      } finally {
+        if (active && request === requestId.current) setLoading(false);
+      }
+    };
+    void loadHack();
+    return () => { active = false; };
+  }, [catalogue, id, initialHack, initialIndex, navigate, slug]);
 
   // SEO — accurate values only: the record's own title/description, and the
   // canonical slug URL. A missing record is noindexed, never described.

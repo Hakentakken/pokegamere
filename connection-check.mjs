@@ -1,6 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
+if (!process.argv.includes("--allow-prod")) {
+  console.error("Refusing to query Supabase without --allow-prod.");
+  process.exit(1);
+}
+
 // --- load credentials from .env (never printed) -----------------------------
 const env = Object.fromEntries(
   readFileSync(new URL("./.env", import.meta.url), "utf8")

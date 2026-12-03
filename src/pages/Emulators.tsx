@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { supabase } from "../lib/supabase";
 import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
 import Skeleton from "../components/Skeleton";
@@ -8,7 +7,7 @@ import CtaBand from "../components/CtaBand";
 import { DUR, EASE, stagger } from "../lib/motion";
 import { useSeo } from "../lib/seo";
 import EmulatorGuide from "../components/EmulatorGuide";
-import DownloadLink from "../components/DownloadLink";
+import { catalogueStatic, type Emulator } from "../lib/catalogueStatic";
 
 export default function Emulators() {
   useSeo({
@@ -16,16 +15,19 @@ export default function Emulators() {
     description: "Everything you need to run your patched Pokémon adventures on any device.",
     canonicalPath: "/emulators",
   });
-  const [emulators, setEmulators] = useState<{ id: string; name: string; platform: string; description: string; download_link?: string }[]>([]);
+  const [emulators, setEmulators] = useState<Emulator[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchEmulators = async () => {
-    // Explicit columns — this table has no `download_link` (see Admin.tsx).
-    const { data } = await supabase
-      .from("emulators")
-      .select("id, created_at, name, platform, description");
-    setEmulators(data || []);
-    setLoading(false);
+    try {
+      setEmulators(await catalogueStatic.getEmulators());
+    } catch (err) {
+      console.error(err);
+      setError("The emulator catalogue could not be loaded. Please try again later.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export default function Emulators() {
 
       <EmulatorGuide />
       <div className="shell pb-12">
+        {error && <p role="alert" className="mb-5 text-amber-300">{error}</p>}
         {loading ? (
           <div className="grid gap-6 md:grid-cols-3">
             {[0, 1, 2].map((i) => (
@@ -75,19 +78,9 @@ export default function Emulators() {
                 </p>
 
                 <div className="relative mt-auto pt-5">
-                  {e.download_link ? (
-                    <DownloadLink
-                      href={e.download_link}
-                      target="_blank"
-                      className="block rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-oncolor transition duration-300 hover:bg-brand-600 hover:shadow-glow-sm"
-                    >
-                      Download
-                    </DownloadLink>
-                  ) : (
-                    <span className="block rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-center text-sm text-neutral-500">
-                      Consult the official project documentation before installing.
-                    </span>
-                  )}
+                  <span className="block rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-center text-sm text-neutral-500">
+                    Consult the official project documentation before installing.
+                  </span>
                 </div>
               </motion.article>
             ))}

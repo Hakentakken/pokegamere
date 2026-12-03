@@ -1,5 +1,5 @@
-// Pre-render the current public catalogue on the build machine. The Worker
-// checks live data before reusing these files, so publication/edits still work.
+// Pre-render the current static catalogue on the build machine. The export
+// runs first, so detail snapshots include their matching per-hack JSON rows.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createServer } from 'vite';
@@ -9,7 +9,7 @@ try { process.loadEnvFile('.env'); } catch { /* CI uses environment variables. *
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, logLevel: 'error' });
 try {
   const { fetchCatalogue } = await vite.ssrLoadModule('/server/catalogue.ts');
-  const { buildSlugIndex } = await vite.ssrLoadModule('/src/lib/slug.ts');
+  const { buildSlugIndex, findIdBySlug } = await vite.ssrLoadModule('/src/lib/slug.ts');
   const { render } = await import('../server-dist/entry-server.js');
   const rows = await fetchCatalogue();
   const catalogueHash = createHash('sha256').update(JSON.stringify(rows)).digest('hex');
@@ -21,7 +21,14 @@ try {
   const pages = {};
   await mkdir('dist/_render', { recursive: true });
   for (const [i, route] of routes.entries()) {
-    const data = route === '/' || route.startsWith('/hacks') ? rows : null;
+    let data = route === '/' || route.startsWith('/hacks') ? rows : null;
+    const detailRoute = route.match(/^\/hacks\/([^/]+)$/);
+    if (detailRoute && data) {
+      const id = findIdBySlug(index, rows, detailRoute[1]);
+      if (!id) throw new Error(`Cannot find catalogue record for ${route}`);
+      const detail = JSON.parse(await readFile(`public/data/hacks/${id}.json`, 'utf8'));
+      data = rows.map(row => row.id === id ? { ...row, ...detail, detail_loaded: true } : row);
+    }
     const result = render(route, data);
     if (result.status !== 200 || result.location) throw new Error(`Cannot pre-render ${route}`);
     const html = template.replace('</head>', `${result.head}</head>`)
@@ -33,7 +40,7 @@ try {
   await writeFile('server-dist/cloudflare-snapshots.json', JSON.stringify({ catalogueHash, pages }));
   // Local integration fixtures only; never uploaded as a public asset.
   await writeFile('server-dist/cloudflare-catalogue.json', JSON.stringify(rows));
-  console.log(`Pre-rendered ${routes.length} public routes; live changes retain server rendering.`);
+  console.log(`Pre-rendered ${routes.length} public routes from the committed static catalogue.`);
 } finally {
   await vite.close();
 }

@@ -1,0 +1,226 @@
+import { createClient } from "@supabase/supabase-js";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const allowProd = process.argv.includes("--allow-prod");
+if (!allowProd) {
+  console.error("FATAL: pass --allow-prod to export the production catalogue.");
+  process.exit(1);
+}
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(scriptDir, "..");
+const publicDir = path.join(root, "public");
+const dataDir = path.join(publicDir, "data");
+const cataloguePath = path.join(dataDir, "catalogue.json");
+const MIN_EXPECTED_HACKS = 50;
+const DROP_TOLERANCE = 0.2;
+
+function readEnvFile(filePath) {
+  if (!existsSync(filePath)) return {};
+  return Object.fromEntries(
+    readFileSync(filePath, "utf8")
+      .split(/\r?\n/)
+      .filter((line) => line.includes("=") && !line.trim().startsWith("#"))
+      .map((line) => {
+        const separator = line.indexOf("=");
+        return [line.slice(0, separator).trim(), line.slice(separator + 1).trim()];
+      }),
+  );
+}
+
+const localEnv = readEnvFile(path.join(root, ".env"));
+const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || localEnv.SUPABASE_URL || localEnv.VITE_SUPABASE_URL;
+const key = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || localEnv.SUPABASE_ANON_KEY || localEnv.VITE_SUPABASE_ANON_KEY;
+if (!url || !key) {
+  console.error("FATAL: SUPABASE_URL / SUPABASE_ANON_KEY are missing (VITE_ aliases are also accepted).");
+  process.exit(1);
+}
+
+const supabase = createClient(url, key);
+
+async function fetchAll(table, columns, orderBy) {
+  const rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase
+      .from(table)
+      .select(columns)
+      .order(orderBy, { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + 499);
+    if (error) throw new Error(`Could not export ${table}: ${error.message}`);
+    if (!Array.isArray(data)) throw new Error(`Could not export ${table}: response was not a row array.`);
+    rows.push(...data);
+    if (data.length < 500) break;
+  }
+  return rows;
+}
+
+async function readPreviousCatalogue() {
+  if (!existsSync(cataloguePath)) return null;
+  let previous;
+  try {
+    previous = JSON.parse(await readFile(cataloguePath, "utf8"));
+  } catch {
+    throw new Error("Existing public/data/catalogue.json is unreadable; refusing to replace it.");
+  }
+  if (!Array.isArray(previous.hacks)) {
+    throw new Error("Existing public/data/catalogue.json has no hacks array; refusing to replace it.");
+  }
+  return previous;
+}
+
+function assertNoUnexpectedDrop(table, count, previousCount) {
+  if (previousCount > 0 && count < Math.ceil(previousCount * (1 - DROP_TOLERANCE))) {
+    throw new Error(
+      `Only ${count} ${table} rows were returned; the previous export had ${previousCount}. ` +
+      "Refusing to replace the existing static data after a drop greater than 20%.",
+    );
+  }
+}
+
+function assertSafeRows(table, rows) {
+  const seen = new Set();
+  for (const row of rows) {
+    const id = String(row?.id ?? "");
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`Invalid or missing id in ${table}; refusing to write files.`);
+    if (seen.has(id)) throw new Error(`Duplicate id ${id} in ${table}; refusing to write files.`);
+    seen.add(id);
+  }
+}
+
+function publicCoverUrl(raw) {
+  if (!raw) return "";
+  try {
+    const image = new URL(raw);
+    const backend = new URL(url);
+    if (image.origin !== backend.origin) return raw;
+    const match = image.pathname.match(/^\/storage\/v1\/(?:object|render\/image)\/public\/hacks\/(.+)$/);
+    return match ? `/img/hacks/${match[1]}` : raw;
+  } catch {
+    return raw;
+  }
+}
+
+function safeName(value) {
+  return String(value ?? "");
+}
+
+async function writeJson(directory, name, value) {
+  const filePath = path.join(directory, name);
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}
+
+async function publishStagedData(stagedDir) {
+  const backupDir = path.join(publicDir, `.data-backup-${process.pid}-${Date.now()}`);
+  let movedCurrent = false;
+  try {
+    if (existsSync(dataDir)) {
+      await rename(dataDir, backupDir);
+      movedCurrent = true;
+    }
+    await rename(stagedDir, dataDir);
+    if (movedCurrent) await rm(backupDir, { recursive: true, force: true });
+  } catch (error) {
+    if (existsSync(dataDir)) await rm(dataDir, { recursive: true, force: true });
+    if (movedCurrent && existsSync(backupDir)) await rename(backupDir, dataDir);
+    throw error;
+  }
+}
+
+async function main() {
+  const previous = await readPreviousCatalogue();
+  console.log("Fetching public catalogue data with the Supabase anon key...");
+
+  // Fetch and validate every dataset before touching the current generated files.
+  const [hacks, cheats, emulators] = await Promise.all([
+    fetchAll("hacks", "id, created_at, title, author, base_game, platform, status, rating, cover_image, description, download_link, screenshots, features", "created_at"),
+    fetchAll("cheats", "id, created_at, title, game, code, description", "created_at"),
+    fetchAll("emulators", "id, created_at, name, platform, description", "created_at"),
+  ]);
+
+  if (hacks.length === 0) throw new Error("Supabase returned 0 hacks; refusing to replace the existing export.");
+  if (hacks.length < MIN_EXPECTED_HACKS) {
+    throw new Error(`Only ${hacks.length} hacks were returned (minimum ${MIN_EXPECTED_HACKS}); refusing to replace the existing export.`);
+  }
+  assertNoUnexpectedDrop("hacks", hacks.length, previous?.hacks.length ?? 0);
+  assertNoUnexpectedDrop("cheats", cheats.length, previous?.counts?.cheats ?? 0);
+  assertNoUnexpectedDrop("emulators", emulators.length, previous?.counts?.emulators ?? 0);
+  assertSafeRows("hacks", hacks);
+  assertSafeRows("cheats", cheats);
+  assertSafeRows("emulators", emulators);
+
+  const publicCheats = cheats.map((cheat) => ({
+    id: String(cheat.id),
+    title: safeName(cheat.title),
+    game: safeName(cheat.game),
+    code: safeName(cheat.code),
+    description: safeName(cheat.description),
+  }));
+  const publicEmulators = emulators.map((emulator) => ({
+    id: String(emulator.id),
+    name: safeName(emulator.name),
+    platform: safeName(emulator.platform),
+    description: safeName(emulator.description),
+  }));
+
+  const categories = new Map();
+  for (const hack of hacks) {
+    const name = safeName(hack.base_game).trim();
+    if (name) categories.set(name, (categories.get(name) ?? 0) + 1);
+  }
+  const catalogue = {
+    updatedAt: new Date().toISOString(),
+    counts: { hacks: hacks.length, cheats: cheats.length, emulators: emulators.length },
+    categories: Object.fromEntries([...categories.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))),
+    hacks: hacks.map((hack) => ({
+      id: String(hack.id),
+      created_at: safeName(hack.created_at),
+      title: safeName(hack.title),
+      author: safeName(hack.author),
+      base_game: safeName(hack.base_game),
+      platform: safeName(hack.platform),
+      status: safeName(hack.status),
+      rating: Number(hack.rating) || 0,
+      cover_image: publicCoverUrl(hack.cover_image),
+    })),
+  };
+
+  const stagedDir = await mkdtemp(path.join(publicDir, ".data-stage-"));
+  try {
+    await writeJson(stagedDir, "catalogue.json", catalogue);
+    await writeJson(stagedDir, "cheats/index.json", publicCheats);
+    await writeJson(stagedDir, "emulators/index.json", publicEmulators);
+
+    for (const hack of hacks) {
+      await writeJson(stagedDir, `hacks/${hack.id}.json`, {
+        id: String(hack.id),
+        title: safeName(hack.title),
+        description: safeName(hack.description),
+        download_link: safeName(hack.download_link),
+        screenshots: hack.screenshots ?? [],
+        features: hack.features ?? [],
+      });
+    }
+    for (const cheat of publicCheats) await writeJson(stagedDir, `cheats/${cheat.id}.json`, cheat);
+    for (const emulator of publicEmulators) await writeJson(stagedDir, `emulators/${emulator.id}.json`, emulator);
+
+    await publishStagedData(stagedDir);
+  } finally {
+    if (existsSync(stagedDir)) await rm(stagedDir, { recursive: true, force: true });
+  }
+
+  console.log(`Exported ${hacks.length} hacks, ${cheats.length} cheats, and ${emulators.length} emulators.`);
+  console.log(`Wrote ${hacks.length} hack detail files to public/data/hacks.`);
+  console.log(`Wrote ${cheats.length + 1} files to public/data/cheats (including index.json).`);
+  console.log(`Wrote ${emulators.length + 1} files to public/data/emulators (including index.json).`);
+  console.log("Catalogue export complete.");
+}
+
+main().catch((error) => {
+  console.error("FATAL:", error instanceof Error ? error.message : "unknown export error");
+  process.exitCode = 1;
+});

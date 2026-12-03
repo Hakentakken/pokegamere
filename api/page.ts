@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fetchCatalogue } from '../server/catalogue.js';
+import { catalogueIndex } from '../src/lib/catalogue';
+import { findIdBySlug } from '../src/lib/slug';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -14,6 +16,20 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const { render } = await import(pathToFileURL(renderer).href);
     const pathname = new URL(req.url || '/', 'https://www.pokesmith.com').pathname;
     const catalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname) ? await fetchCatalogue() : null;
+    const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
+    if (catalogue && detailRoute) {
+      const param = decodeURIComponent(detailRoute[1]);
+      const index = catalogueIndex(catalogue);
+      const id = catalogue.some((row) => row.id === param)
+        ? param
+        : findIdBySlug(index, catalogue, param);
+      const rowIndex = catalogue.findIndex((row) => row.id === id);
+      if (id && rowIndex >= 0) {
+        const detailPath = path.join(process.cwd(), 'public', 'data', 'hacks', `${id}.json`);
+        const detail = JSON.parse(await readFile(detailPath, 'utf8'));
+        catalogue[rowIndex] = { ...catalogue[rowIndex], ...detail, detail_loaded: true };
+      }
+    }
     const result = render(req.url || '/', catalogue);
     if (result.location) {
       res.writeHead(result.status, { Location: result.location, 'Cache-Control': 'public, max-age=300' });
@@ -25,7 +41,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
     res.writeHead(result.status, {
       'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': result.status === 200 && !/^\/(admin|login)/.test(req.url || '') ? 'public, max-age=0, s-maxage=300' : 'no-store',
+      'Cache-Control': result.status === 200 && !/^\/(admin|login)/.test(req.url || '') ? 'public, max-age=0, s-maxage=600' : 'no-store',
     });
     res.end(req.method === 'HEAD' ? undefined : html);
   } catch (error) {

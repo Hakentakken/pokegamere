@@ -9,7 +9,6 @@ import { findIdBySlug } from './lib/slug';
 // bundle. Export them for the Worker, without requiring paid bindings or secrets.
 export const publicBackend = {
   origin: import.meta.env.VITE_SUPABASE_URL as string,
-  key: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
 };
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -36,6 +35,10 @@ export function render(url: string, catalogue: PublicHack[] | null) {
     </SeoContext.Provider>,
   );
   const meta = seo.current || { title: 'PokéSmith' };
+  if (status === 404) {
+    meta.title = 'Not found | PokéSmith';
+    meta.robots = 'noindex, follow';
+  }
   if (path === '/admin' || path === '/login') meta.robots = 'noindex, nofollow';
   const title = meta.title.endsWith('PokéSmith') ? meta.title : `${meta.title} | PokéSmith`;
   const canonical = new URL(meta.canonicalPath || path, SITE_URL).href;

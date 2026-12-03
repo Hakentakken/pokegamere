@@ -6,8 +6,7 @@ import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
 import Skeleton from "../components/Skeleton";
 import CtaBand from "../components/CtaBand";
-import { supabase } from "../lib/supabase";
-import { withReviewedContent } from "../lib/catalogueContent";
+import { catalogueStatic } from "../lib/catalogueStatic";
 import { useSeo } from "../lib/seo";
 import { DUR, EASE } from "../lib/motion";
 
@@ -87,33 +86,27 @@ export default function Hacks() {
   };
 
   const fetchHacks = async () => {
-    // Only the columns this list renders. `screenshots` and `features` are by
-    // far the heaviest fields in `hacks` and are needed by the detail page only.
-    const { data, error } = await supabase
-      .from("hacks")
-      .select("id, created_at, title, author, description, base_game, platform, status, rating, cover_image");
+    try {
+      const cards = await catalogueStatic.getHackCards();
+      const formatted: Hack[] = cards.map((hack) => ({
+        id: String(hack.id),
+        title: hack.title,
+        author: hack.author,
+        rating: hack.rating || 0,
+        baseGame: hack.base_game || "",
+        platform: hack.platform || "",
+        status: hack.status || "",
+        coverImage: hack.cover_image || "",
+        description: "",
+        createdAt: hack.created_at || "",
+      }));
 
-    setLoading(false);
-    if (error) {
+      setHacks(formatted);
+      setLoading(false);
+    } catch (error) {
       console.error(error);
-      return;
+      setLoading(false);
     }
-
-    // 🔥 Map DB → Frontend format
-    const formatted: Hack[] = (data || []).map(withReviewedContent).map((hack: any) => ({
-      id: String(hack.id),
-      title: hack.title,
-      author: hack.author,
-      rating: hack.rating || 0,
-      baseGame: hack.base_game || "",
-      platform: hack.platform || "",
-      status: hack.status || "",
-      coverImage: hack.cover_image || "",
-      description: hack.description || "",
-      createdAt: hack.created_at || "",
-    }));
-
-    setHacks(formatted);
   };
 
   useEffect(() => {

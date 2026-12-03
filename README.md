@@ -2,117 +2,59 @@
 
 React 19 + TypeScript + Vite + Tailwind CSS, backed by **Supabase** (auth, database, storage). Public pages use server-rendered HTML on Cloudflare Workers and React hydration for navigation and interaction.
 
-## Cloudflare Workers migration (Free plan only)
+## Cloudflare Worker deployment (Free tier)
 
-`wrangler.jsonc` and `worker/index.ts` provide a Cloudflare deployment of the
-existing React renderer. The Vercel configuration remains available during the
-cutover. Supabase data, authentication and storage stay in the existing project.
+`wrangler.jsonc` names `worker/index.ts` as the Worker entry point and serves
+Static Assets from `dist/`. `wrangler deploy` publishes the Worker. The existing
+Vercel files are retained as a legacy fallback and use the same static catalogue
+export.
 
 ```bash
-npm run build:cloudflare   # build, pre-render, Worker type-check and deployment dry run
-npm run check:cloudflare   # local workerd integration tests with a mock database
-npm run preview:cloudflare # local Worker with the real public catalogue
-npm run cloudflare:login   # authorize the CLI without billing permissions
-npm run deploy:cloudflare # rebuild, verify and publish the current catalogue
+npm run build              # export catalogue, generate sitemaps and build assets
+npm run check:cloudflare   # snapshot, Worker type-check and local workerd check
+npm run preview:cloudflare # local Worker preview
+npm run deploy:cloudflare  # export, build, check and deploy with Wrangler
 ```
 
-Before the first upload, confirm **Workers Free** in the selected Cloudflare
-account. The zone's Free plan and the Workers Free plan are separate: check the
-Workers subscription, not only the domain plan. Do not enable Workers Paid, add
-payment details, activate a trial or provision paid bindings. The configuration
-uses only Workers and Static Assets; it does not create KV, R2, D1, Queues,
-Containers or other services. A Wrangler file cannot force a paid account onto
-the free plan, so this account check is required before deployment.
+The export reads Supabase with the anon key only. It writes the hack cards and
+counts to `public/data/catalogue.json`, detail records to `public/data/hacks/`,
+and cheat/emulator data to `public/data/cheats/` and `public/data/emulators/`.
+Those JSON files are committed as a build fallback. The Worker imports the card
+catalogue at build time and pre-renders the public routes from the same files.
+Public page, feed and sitemap requests do not read Supabase tables. The Worker
+uses its Cache API for ten-minute HTML and sitemap caching and one-year caching
+of images proxied through `/img/*`.
 
-After the build and checks, run `npx wrangler deploy --no-autoconfig`. The configured
-Worker is `pokesmith`, at `https://pokesmith.pokegamere.workers.dev`, with Custom
-Domains for `pokesmith.com` and `www.pokesmith.com`. The apex redirects to `www`
-while preserving paths and queries. The Cloudflare zone uses the Free Website
-plan, with `kristina.ns.cloudflare.com` and `nicolas.ns.cloudflare.com` assigned
-at Namecheap. Google site verification and existing mail DNS records are retained.
-Always Use HTTPS is enabled, and Browser Cache TTL is set to Respect Existing
-Headers so public pages use the application's five-minute edge cache without a
-four-hour browser override. On November 29, 2026, all 101 sitemap URLs passed the
-availability audit on the custom domain; HTTPS and apex redirects were verified.
+After saving catalogue changes in `/admin`, run `npm run deploy:cloudflare`
+locally from PowerShell to export and publish them. The Admin page does not
+trigger a deployment. This command uses the Supabase anon key for the export and
+Wrangler credentials already configured on the local machine; no Cloudflare
+API token is included in browser code.
 
-`build:cloudflare` pre-renders every current public route into internal Static
-Assets. Before reusing a catalogue page, the Worker hashes a fresh, public
-database read and compares it with the build snapshot. Matching data skips React
-rendering; changed data or new routes use the live renderer and five-minute cache.
-Snapshots are never substituted for failed database reads. This keeps publication,
-edits, deletes and legacy redirects working without serving stale build data.
-Automatic builds after catalogue updates refresh this CPU-saving fast path:
-the live-rendering fallback can exceed the Free plan's 10 ms CPU allowance.
-The internal `/_render/*` asset URLs return 404 to direct requests.
+The repository has no GitHub Actions workflow, npm `prebuild` or `postinstall`
+hook. The `build:cloudflare:ci` command is manual and only runs if explicitly
+invoked. Cloudflare account-level Git integration settings are outside this
+repository and must be checked in the Cloudflare dashboard if that account was
+previously connected to a build.
 
-### Automatic catalogue refreshes
-
-Workers Builds connects `Hakentakken/pokegamere`, production branch `main`.
-Use build command `npm run build:cloudflare:ci` and deploy command
-`npx wrangler deploy --no-autoconfig`, with root `/` and preview builds disabled.
-Build variables need `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the same public
-client configuration used locally) and `NODE_VERSION=22`. No service-role key is
-needed. Keep Workers Free; no payment details or plan upgrade are required.
-
-Create a Deploy Hook for `main` and store its URL in the Worker secret
-`CLOUDFLARE_DEPLOY_HOOK`. Store the administrator's login email in the Worker
-secret `ADMIN_EMAIL`. Never commit the hook or expose it through a `VITE_*`
-variable. Wrangler preserves these secrets across subsequent deployments.
-
-The admin page requests a refresh after a successful game insert, update or
-delete. The server verifies the session with Supabase and requires a confirmed
-email matching `ADMIN_EMAIL` before triggering the fixed private hook. Discovery
-and deployment run independently; their failure cannot undo a successful save.
-The admin notice confirms when the build was accepted, not when deployment has
-finished. A failed refresh shows a retry button; do not upload the game again.
-Direct changes made outside the admin page need a manual build or an equivalent
-webhook. Code pushes to `main` also rebuild automatically.
-
-Workers Builds Free includes **3,000 build minutes per month**. At twenty game
-uploads, five minutes per build would use 100 minutes. Edits, deletes, code
-pushes and retries also consume minutes. The separate runtime limit still depends
-on visitor traffic, not on monthly upload count. See
-[Builds limits and pricing](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
-`npm run deploy:cloudflare` remains a manual recovery option.
-
-Static assets are served before the Worker and their requests are free and
-unlimited. The homepage, live sitemap, feed and API routes explicitly run the
-Worker first; other application URLs fall through to the renderer. This retains
-SEO HTML, canonical URLs, legacy redirects, genuine 404s, authenticated discovery
-notifications and noindexed admin/login pages. Public HTML and sitemap responses
-use the free Cache API for five minutes; the feed and authenticated requests are
-not cached. Cache hits still count as Worker requests.
-
-Workers Free currently allows 100,000 dynamic requests per account per day and
-10 ms CPU per invocation. Exceeding a free limit can cause errors or interruption;
-it does not authorize upgrading. Local workerd checks verify behavior, **not**
-production CPU allowance. If rendering exceeds the free CPU limit, optimize or
-pre-render before moving the production domain; do not solve it with a paid plan.
-See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
-and [asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
-
-The Worker uses the same public Supabase URL/anon key already compiled into the
-browser bundle. Optional `SUPABASE_URL` / `SUPABASE_ANON_KEY` Worker bindings can
-override the server connection. Never configure a service-role key. `.env`,
-`.dev.vars`, `.wrangler/` and all generated bundles are ignored by Git.
+The Worker configuration uses Workers and Static Assets and does not declare
+KV, R2, D1, Queues, Containers or other paid services. Keep the account on its
+existing free tier. `.env`, `.dev.vars`, `.wrangler/` and generated build bundles
+are ignored by Git.
 
 ## Search visibility and publishing
 
-The canonical host is `https://www.pokesmith.com`, matching the existing Vercel Domains redirect from the apex host. Do not add a reverse `www` → apex rule in `vercel.json`: it creates a redirect loop on deep links. The hosting-level domain configuration owns hostname redirects; application redirects only normalize game paths on the same host.
+The canonical host is `https://www.pokesmith.com`. Wrangler owns the Worker routes and hostname redirects; deploy through `npm run deploy:cloudflare`.
 
-`npm run build` produces the browser assets in `dist/` and the server renderer in `server-dist/`. Deploy both through the included Vercel configuration: a static-only upload of `dist/` does **not** provide server rendering or the live sitemap. No database migration is required. Server functions use the public, RLS-filtered Supabase key, never a service-role key.
+`src/lib/catalogueStatic.ts` loads the committed JSON under `public/data/` and caches it in memory for the current page session. `server/catalogue.ts`, the Worker, and the Vercel fallback import or read the same static files. Public pages, the feed and sitemaps do not read Supabase tables. Admin writes remain in Supabase and become public after the next local export and deploy.
 
-The server renderer bundles its dependencies (`ssr.noExternal: true`). The page function loads that renderer dynamically, so relying on function tracing to discover external React/router dependencies caused production `ERR_MODULE_NOT_FOUND` failures. `scripts/test-deployment.mjs` runs the built handlers in a temporary directory without `node_modules` to catch this before deployment.
+The export also generates `public/sitemap.xml` and `public/sitemap-hacks.xml`. Public HTML and sitemap responses use a ten-minute edge cache; the RSS feed is served from static data. Keep published titles stable: slugs are derived from titles, and a title edit changes the URL. When renaming a published game, preserve its old slug in `LEGACY_HACK_SLUGS` in `src/lib/slug.ts`, mapped to the same record ID. Server requests return a permanent redirect for legacy UUID URLs, while deleted records remain 404.
 
-Vercel uses explicit ordered `routes` so `/`, `/sitemap-hacks.xml` and `/feed.xml` reach their functions **before** the filesystem phase. Ordinary rewrites lose to `dist/index.html` and the build-time sitemap, leaving the homepage without server-rendered content and the public game sitemap stale. Other static assets are served after these overrides. Do not mix `routes` with top-level `rewrites`, `headers`, or `redirects`.
+The patcher implementation and assets are retained, but its public route is removed. `/patcher` returns a noindexed 404, including for direct visits; navigation and sitemaps do not link to it.
 
-- `api/page.ts` serves the page content, unique title, description, canonical and JSON-LD in the initial response. Game and catalogue pages read current public records. It returns permanent redirects for legacy UUID URLs, 404 for missing games, and a non-cacheable 503 for upstream failures.
-- Public catalogue reads share overlapping requests within each function instance and retry transport failures or transient HTTP errors once. A total eight-second database budget bounds all pagination and retries; each attempt has a three-second timeout. Authentication/configuration errors and upstream backoff instructions are not retried. No stale or partial catalogue is returned as success. Page, sitemap and feed functions have an explicit 30-second execution limit, leaving time for rendering and controlled error responses.
-- Run `npm run audit:availability` to check every current sitemap URL for HTTP 200, rendered content, a single matching canonical, no redirects and no indexing-blocking robots directives; results are saved to `reports.local/availability-audit.json`. This is a point-in-time check, not scheduled monitoring or proof of Google indexing.
-- `/sitemap-hacks.xml` reads current public records with pagination. Both the sitemap and page HTML have a five-minute edge cache. Newly published games become discoverable without a rebuild; Google still decides when to crawl and index them. Keep published titles stable: slugs are derived from titles, and a title edit changes the URL. When renaming a published game, preserve its old slug in `LEGACY_HACK_SLUGS` in `src/lib/slug.ts`, mapped to the same record ID. Both server requests (301) and client navigation resolve these aliases; deleted records remain 404.
-- The patcher implementation and assets are retained, but its public route is removed. `/patcher` returns a noindexed 404, including for direct visits; navigation and sitemaps do not link to it.
-- Local `npm run dev` and ordinary `npm run preview` are client-only. To exercise the production HTML and HTTP behavior, run `npm run build`, then `npm run preview:seo` (http://127.0.0.1:4175).
-- Run `npm run check:seo`, then `npm run check:seo-server`. `node scripts/test-sitemap-endpoint.mjs` checks the real live database against the sitemap; `npm run audit:content` identifies catalogue entries needing editorial attention.
+Run `npm run audit:availability` for a point-in-time check of sitemap URLs, rendered content, canonicals and indexing directives. Results are saved to `reports.local/availability-audit.json`; this does not prove Google indexing. `npm run audit:content` identifies catalogue entries needing editorial attention. The optional live-DB checks `check:db`, `check:images` and `check:ui` require an explicit `--allow-prod` argument and are not part of the build.
+
+After deploying a catalogue update, submit the two sitemap URLs once through Search Console if needed. Google chooses when to crawl and index pages; no indexing request or successful build guarantees inclusion. No per-game notification endpoint runs from Admin, and no browser code contains a Cloudflare API token or starts a deployment.
 
 ### Game metadata and rendering
 
@@ -154,11 +96,9 @@ After deployment has been verified, submit the two existing sitemap URLs using S
 
 The `audit` command inspects every canonical URL in both current live sitemaps and saves per-URL results to the git-ignored `reports.local/indexing-audit.json`. It also checks game links in the catalogue HTML. It reads Google's historical index records; it does **not** request indexing or perform Google's live test. Missing sitemap associations in inspection results are recorded separately from actual sitemap membership. An inspection error is never counted as a non-indexed page.
 
-Publishing a publicly readable Supabase game automatically adds its URL to the dynamic sitemap and server-rendered catalogue, subject to the five-minute cache. No per-game submission is needed for discovery. Google chooses the crawl/indexing schedule. Its Indexing API is restricted to eligible job-posting and livestream content, not game pages; there is no supported bulk equivalent of the Search Console “Request indexing” button for these pages. Keep Google credentials out of the admin frontend and do not label a sitemap update or API inspection as successful indexing.
+Catalogue changes saved in `/admin` are stored in Supabase. They enter the public catalogue, RSS feed and sitemap when `npm run deploy:cloudflare` is run locally. Google chooses when to crawl and index those deployed URLs; no per-game submission is needed, and no build or indexing request guarantees inclusion. Keep Google credentials out of the admin frontend.
 
-`/feed.xml` is a live RSS feed of all public games, with canonical URLs and WebSub discovery links. It uses the same public database permissions and slug utility as the site, paginates beyond Supabase's response limit, and is not cached so the hub can fetch a newly published game immediately. Submit this feed URL once through Search Console as an additional sitemap; it is also advertised in `robots.txt` and the HTML head.
-
-After a successful game upload or edit through `/admin`, the app calls `/api/notify-discovery`. The server verifies the Supabase user session and broadcasts the fixed public feed URL to Google's PubSubHubbub hub. Google documents RSS/Atom plus WebSub as a supported discovery mechanism: https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap. A successful notification means the hub accepted it, **not** that Google Search subscribed, crawled or indexed a game. Failures are shown separately from successful saves; the sitemap remains available. Direct database changes appear in the feed and sitemap automatically, but do not trigger the admin notification. No Google OAuth credentials, service-role key, database migration, paid indexing service or scheduled job is used.
+`/feed.xml` is an RSS feed generated from the static export and advertised in `robots.txt` and the HTML head. It updates with the next local export and deploy, alongside `sitemap.xml` and `sitemap-hacks.xml`.
 
 ### Editorial and launch checks
 
@@ -179,12 +119,12 @@ No paid service, billing activation, quota purchase or scheduled indexing job is
 ```bash
 npm install        # install dependencies
 npm run dev        # start dev server → http://localhost:5173
-npm run build      # type-check (tsc -b) + production build to dist/
+npm run build      # export static data, type-check and build to dist/
 npm run preview    # serve the production build
 npm run lint       # eslint
-npm run check:db   # verify Supabase connection + tables/columns/storage (reads .env, prints no keys)
-npm run check:images # verify screenshot/Drive URL helpers against the live DB + real HTTP fetches
-npm run check:ui    # render every page + component to HTML with real DB rows (crash/edge-case check)
+npm run check:db -- --allow-prod      # verify Supabase connection and schema
+npm run check:images -- --allow-prod  # check image helpers against real URLs
+npm run check:ui -- --allow-prod      # render pages with live catalogue rows
 ```
 
 ## Environment variables
@@ -227,8 +167,8 @@ A Google Drive image therefore only needs the file to be shared with
 **"Anyone with the link"**. ROM/patch **download** links are never converted —
 they stay exactly the Google Drive / MediaFire / hackdex URL the admin entered.
 
-Run `npm run check:images` to verify the helpers against the live database and
-fetch every stored screenshot for real.
+Run `npm run check:images -- --allow-prod` to verify the helpers against the live
+database and fetch every stored screenshot for real.
 
 ---
 

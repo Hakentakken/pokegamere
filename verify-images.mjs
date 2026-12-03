@@ -5,6 +5,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "vite";
 import { createClient } from "@supabase/supabase-js";
 
+if (!process.argv.includes("--allow-prod")) {
+  console.error("Refusing to query Supabase or fetch production images without --allow-prod.");
+  process.exit(1);
+}
+
 const env = Object.fromEntries(
   readFileSync(new URL("./.env", import.meta.url), "utf8")
     .split(/\r?\n/)

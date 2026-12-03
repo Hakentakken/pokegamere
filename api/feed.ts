@@ -1,9 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fetchCatalogue } from '../server/catalogue.js';
-import { FEED_URL, HUB_URL, renderFeed } from '../server/discovery.js';
+import { FEED_URL, renderFeed } from '../server/discovery.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  // A publish notification must never cause the hub to fetch stale feed data.
   res.setHeader('Cache-Control', 'no-store');
   if (req.method && !['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end();
@@ -13,7 +12,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const xml = renderFeed(games);
     res.writeHead(200, {
       'Content-Type': 'application/rss+xml; charset=utf-8',
-      Link: `<${FEED_URL}>; rel="self", <${HUB_URL}>; rel="hub"`,
+      Link: `<${FEED_URL}>; rel="self"`,
     });
     res.end(req.method === 'HEAD' ? undefined : xml);
   } catch (error) {

@@ -78,7 +78,7 @@ export default async function handler(req: any, res: any): Promise<void> {
     res.statusCode = 200
     res.setHeader('Content-Type', 'application/xml; charset=utf-8')
     // Fresh within minutes, cheap on the edge and the database.
-    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300')
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600')
     res.end(xml)
   } catch (err) {
     console.error('sitemap-hacks: failed to generate sitemap:', err instanceof Error ? err.message : 'unknown error')

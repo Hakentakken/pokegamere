@@ -8,6 +8,11 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { createClient } from "@supabase/supabase-js";
 
+if (!process.argv.includes("--allow-prod")) {
+  console.error("Refusing to query production rows without --allow-prod.");
+  process.exit(1);
+}
+
 const env = Object.fromEntries(
   readFileSync(new URL("./.env", import.meta.url), "utf8")
     .split(/\r?\n/)

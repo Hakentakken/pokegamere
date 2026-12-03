@@ -11,7 +11,6 @@ import { parseTextList, serializeImageList, splitImageUrlInput } from "../lib/im
 import { DRIVE_PUBLIC_HINT, isRenderableImageRef } from "../lib/imageUrl";
 import { SPRING } from "../lib/motion";
 import { useSeo } from "../lib/seo";
-import { notifyDiscovery } from "../lib/notifyDiscovery";
 
 export default function Admin() {
   useSeo({
@@ -20,22 +19,19 @@ export default function Admin() {
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("hack");
-  const [discoveryNotice, setDiscoveryNotice] = useState("");
+  const [publishNotice, setPublishNotice] = useState("");
 
-  const notifyGameSaved = async (removed = false) => {
-    setDiscoveryNotice(removed ? "Game removed. Refreshing the site..." : "Game saved. Refreshing the site...");
-    try {
-      const { data } = await supabase.auth.getSession();
-      const notice = await notifyDiscovery(data.session?.access_token);
-      setDiscoveryNotice(removed ? notice.replace('Game saved.', 'Game removed.') : notice);
-    } catch {
-      setDiscoveryNotice("Game saved. Discovery notification is unavailable; the automatic sitemap still includes your game.");
-    }
+  const showPublishReminder = (action: "saved" | "deleted") => {
+    const verb = action === "deleted" ? "Deleted" : "Saved";
+    setPublishNotice(`${verb} in Supabase. Run npm run deploy:cloudflare locally to publish the updated catalogue.`);
   };
 
   const [hacks, setHacks] = useState<any[]>([]);
   const [cheats, setCheats] = useState<any[]>([]);
   const [emulators, setEmulators] = useState<any[]>([]);
+  const [hacksCount, setHacksCount] = useState(0);
+  const [cheatsCount, setCheatsCount] = useState(0);
+  const [emulatorsCount, setEmulatorsCount] = useState(0);
 
   // 🔥 HACK FORM
   const [title, setTitle] = useState("");
@@ -89,6 +85,16 @@ export default function Admin() {
       if (!data.user) {
         window.location.href = "/login";
       } else {
+        // Fetch counts first (no data transfer, just IO for metadata)
+        const [hacksCountResult, cheatsCountResult, emulatorsCountResult] = await Promise.all([
+          supabase.from("hacks").select("id", { count: "exact", head: true }),
+          supabase.from("cheats").select("id", { count: "exact", head: true }),
+          supabase.from("emulators").select("id", { count: "exact", head: true }),
+        ]);
+        setHacksCount(hacksCountResult.count ?? 0);
+        setCheatsCount(cheatsCountResult.count ?? 0);
+        setEmulatorsCount(emulatorsCountResult.count ?? 0);
+        // Then fetch full list once
         fetchAll();
         setLoading(false);
       }
@@ -123,8 +129,18 @@ export default function Admin() {
     if (!confirm("Delete this item?")) return;
     const { error } = await supabase.from(table).delete().eq("id", id);
     if (error) { alert(error.message); return; }
-    void fetchAll();
-    if (table === 'hacks') void notifyGameSaved(true);
+    // Remove item from local state instead of full refetch
+    if (table === 'hacks') {
+      setHacks(hacks.filter(h => h.id !== id));
+      setHacksCount(hacksCount - 1);
+    } else if (table === 'cheats') {
+      setCheats(cheats.filter(c => c.id !== id));
+      setCheatsCount(cheatsCount - 1);
+    } else if (table === 'emulators') {
+      setEmulators(emulators.filter(e => e.id !== id));
+      setEmulatorsCount(emulatorsCount - 1);
+    }
+    showPublishReminder("deleted");
   };
 
   // 🔧 PARSE LIST COLUMNS — shared codec (src/lib/imageList.ts) understands real
@@ -202,7 +218,7 @@ export default function Admin() {
         const coverPath = `covers/${Date.now()}-${editCoverFile.name}`;
         const { error: uploadError } = await supabase.storage
           .from("hacks")
-          .upload(coverPath, editCoverFile);
+          .upload(coverPath, editCoverFile, { cacheControl: "31536000" });
         if (uploadError) {
           alert("Cover upload failed ❌");
           console.error(uploadError);
@@ -229,8 +245,10 @@ export default function Admin() {
       alert("Hack updated ✅");
       setEditingHack(null);
       setEditCoverFile(null);
-      fetchAll();
-      void notifyGameSaved();
+      // Update the hack in local state instead of full refetch
+      const updatedHack = hacks.map(h => h.id === editingHack.id ? { ...h, ...payload } : h);
+      setHacks(updatedHack);
+      showPublishReminder("saved");
     } catch (err) {
       console.error(err);
       alert("Update failed ❌");
@@ -288,7 +306,7 @@ export default function Admin() {
         const coverPath = `covers/${Date.now()}-${coverFile.name}`;
         const { error: uploadError } = await supabase.storage
           .from("hacks")
-          .upload(coverPath, coverFile);
+          .upload(coverPath, coverFile, { cacheControl: "31536000" });
         if (uploadError) {
           alert("Cover upload failed ❌");
           console.error(uploadError);
@@ -323,8 +341,9 @@ export default function Admin() {
       setTitle(""); setAuthor(""); setBaseGame(""); setPlatform("");
       setStatus(""); setRating(0); setDescription(""); setCoverFile(null);
       setCoverUrl(""); setDownloadLink(""); setScreenshots([""]); setFeatures([""]);
+      setHacksCount((count) => count + 1);
       fetchAll();
-      void notifyGameSaved();
+      showPublishReminder("saved");
     } catch (err) {
       console.error(err);
       alert("Upload failed ❌");
@@ -342,7 +361,9 @@ export default function Admin() {
     if (error) { alert("Failed ❌"); return; }
     alert("Cheat added ✅");
     setCheatTitle(""); setCheatGame(""); setCheatCode(""); setCheatDesc("");
+    setCheatsCount((count) => count + 1);
     fetchAll();
+    showPublishReminder("saved");
   };
 
   // 🎮 ADD EMULATOR
@@ -356,7 +377,9 @@ export default function Admin() {
     if (error) { alert("Failed ❌"); return; }
     alert("Emulator added ✅");
     setEmuName(""); setEmuPlatform(""); setEmuDesc("");
+    setEmulatorsCount((count) => count + 1);
     fetchAll();
+    showPublishReminder("saved");
   };
 
   if (loading) {
@@ -378,12 +401,8 @@ export default function Admin() {
   return (
     <PageWrapper>
       <div className="mx-auto max-w-6xl px-6 py-10">
-        {discoveryNotice && <div role="status" className="mb-6 rounded-lg border border-brand/30 bg-brand/5 p-4 text-sm text-neutral-300">
-          <p>{discoveryNotice}</p>
-          {(discoveryNotice.includes('could not') || discoveryNotice.includes('is unavailable; the automatic sitemap')) &&
-            <button type="button" className="mt-3 underline underline-offset-4" onClick={() => void notifyGameSaved(discoveryNotice.startsWith('Game removed.'))}>
-              Retry site refresh
-            </button>}
+        {publishNotice && <div role="status" className="mb-6 rounded-lg border border-brand/30 bg-brand/5 p-4 text-sm text-neutral-300">
+          <p>{publishNotice}</p>
         </div>}
 
         {/* HEADER */}

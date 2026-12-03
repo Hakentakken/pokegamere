@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { supabase } from "../lib/supabase";
 import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
 import Skeleton from "../components/Skeleton";
 import CtaBand from "../components/CtaBand";
+import { catalogueStatic, type Cheat } from "../lib/catalogueStatic";
 import { DUR, EASE, stagger } from "../lib/motion";
 import { useSeo } from "../lib/seo";
 
-type Cheat = { id: string; title: string; game: string; code: string; description: string };
 const needsParameters = (code: string) => /\[[^\]]+\]/.test(code);
 
 export default function Cheats() {
@@ -24,12 +23,14 @@ export default function Cheats() {
   const [loading, setLoading] = useState(true);
 
   const fetchCheats = async () => {
-    const { data, error: queryError } = await supabase
-      .from("cheats")
-      .select("id, created_at, title, game, code, description");
-    if (queryError) setError("The code catalogue could not be loaded. Please try again later.");
-    setCheats(data || []);
-    setLoading(false);
+    try {
+      setCheats(await catalogueStatic.getCheats());
+    } catch (err) {
+      console.error(err);
+      setError("The code catalogue could not be loaded. Please try again later.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {

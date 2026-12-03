@@ -1,15 +1,13 @@
 import { render, publicBackend } from '../server-dist/entry-server.js';
 import template from '../dist/index.html';
 import { fetchCatalogue, HACK_FIELDS, type CatalogueConfig } from '../server/catalogue';
-import { FEED_URL, HUB_URL, renderFeed } from '../server/discovery';
-import { notifyPublication, type PublishingEnv } from './notify';
-import { buildSlugIndex } from '../src/lib/slug';
+import { FEED_URL, renderFeed } from '../server/discovery';
+import { buildSlugIndex, findIdBySlug } from '../src/lib/slug';
 import snapshots from '../server-dist/cloudflare-snapshots.json';
 
-type Env = PublishingEnv & {
+type Env = {
   ASSETS: Fetcher;
   SUPABASE_URL?: string;
-  SUPABASE_ANON_KEY?: string;
   DEPLOYMENT?: { id: string };
 };
 
@@ -18,18 +16,60 @@ const htmlTemplate = template.replace(/<title>[\s\S]*?<\/title>/, '')
 const xmlEscape = (value: string) => value.replace(/[&<>"']/g,
   char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]!);
 
-async function dynamicResponse(request: Request, config: CatalogueConfig, env: Env) {
+const IMAGE_CACHE_CONTROL = 'public, max-age=31536000, s-maxage=31536000, immutable';
+
+async function cachedImageResponse(request: Request, config: CatalogueConfig, ctx: ExecutionContext) {
+  const url = new URL(request.url);
+  if (!config.origin) return new Response('Image service unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  const rawPath = url.pathname.slice('/img/'.length);
+  const segments = rawPath.split('/');
+  if (url.search || segments.length < 2 || segments[0] !== 'hacks') {
+    return new Response('Invalid image path', { status: 400, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  let objectPath: string;
+  try {
+    const decoded = segments.map((segment) => decodeURIComponent(segment));
+    if (decoded.some((segment) => !segment || segment === '.' || segment === '..' || segment.includes('\\') || segment.includes('/'))) {
+      return new Response('Invalid image path', { status: 400, headers: { 'Cache-Control': 'no-store' } });
+    }
+    objectPath = decoded.map(encodeURIComponent).join('/');
+  } catch {
+    return new Response('Invalid image path', { status: 400, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  const cacheKey = new Request(new URL(request.url), { method: 'GET' });
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return cached;
+
+  const source = new URL(`/storage/v1/object/public/${objectPath}`, config.origin);
+  const upstream = await fetch(source, { headers: { Accept: request.headers.get('Accept') || 'image/*' } });
+  const contentType = upstream.headers.get('Content-Type') || '';
+  if (!upstream.ok || !contentType.toLowerCase().startsWith('image/')) {
+    return new Response('Image unavailable', { status: upstream.ok ? 502 : upstream.status, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  const headers = new Headers(upstream.headers);
+  headers.set('Cache-Control', IMAGE_CACHE_CONTROL);
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.delete('Set-Cookie');
+  const response = new Response(upstream.body, { status: upstream.status, headers });
+  ctx.waitUntil(caches.default.put(cacheKey, response.clone()));
+  return response;
+}
+
+async function dynamicResponse(request: Request, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
   const url = new URL(request.url);
   const pathname = url.pathname;
-  if (pathname === '/api/notify-discovery') return notifyPublication(request, config, env);
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
   if (pathname === '/index.html') return new Response(null, { status: 301, headers: { Location: '/' + url.search } });
+  if (pathname.startsWith('/img/')) return cachedImageResponse(request, config, ctx);
 
   if (pathname === '/feed.xml' || pathname === '/api/feed') {
     const rows = await fetchCatalogue('id,title,description,created_at', config);
     return new Response(renderFeed(rows), { headers: {
       'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': 'no-store',
-      Link: `<${FEED_URL}>; rel="self", <${HUB_URL}>; rel="hub"`,
+      Link: `<${FEED_URL}>; rel="self"`,
     } });
   }
   if (pathname === '/sitemap-hacks.xml' || pathname === '/api/sitemap-hacks') {
@@ -43,7 +83,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       return `<url><loc>https://www.pokesmith.com/hacks/${xmlEscape(slug)}</loc>${date}</url>`;
     });
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`, {
-      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300, s-maxage=300' },
+      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300, s-maxage=600' },
     });
   }
   if (pathname.startsWith('/api/') || pathname.startsWith('/_render/') || /\.[a-zA-Z0-9]+$/.test(pathname)
@@ -58,17 +98,33 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     if (!rows || hash === snapshots.catalogueHash) {
       const saved = await env.ASSETS.fetch(new Request(new URL(snapshot, request.url)));
       if (saved.status === 200) return new Response(saved.body, { headers: {
-        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=300',
+        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=600',
       } });
     }
   }
-  const result = render(pathname + url.search, rows);
+  let renderRows = rows;
+  const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
+  if (rows && detailRoute) {
+    const param = decodeURIComponent(detailRoute[1]);
+    const index = buildSlugIndex(rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })));
+    const id = rows.some((row) => String(row.id) === param)
+      ? param
+      : findIdBySlug(index, rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })), param);
+    if (id) {
+      const detailResponse = await env.ASSETS.fetch(new Request(new URL(`/data/hacks/${encodeURIComponent(id)}.json`, request.url)));
+      if (detailResponse.ok) {
+        const detail = await detailResponse.json() as Record<string, unknown>;
+        renderRows = rows.map((row) => String(row.id) === id ? { ...row, ...detail, detail_loaded: true } : row);
+      }
+    }
+  }
+  const result = render(pathname + url.search, renderRows);
   if (result.location) return new Response(null, { status: result.status, headers: { Location: result.location, 'Cache-Control': 'public, max-age=300' } });
   const html = htmlTemplate.replace('</head>', `${result.head}</head>`)
     .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
   return new Response(html, { status: result.status, headers: {
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': result.status === 200 && !/^\/(admin|login)(\/|$)/.test(pathname) ? 'public, max-age=0, s-maxage=300' : 'no-store',
+    'Cache-Control': result.status === 200 && !/^\/(admin|login)(\/|$)/.test(pathname) ? 'public, max-age=0, s-maxage=600' : 'no-store',
   } });
 }
 
@@ -80,13 +136,13 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.href, 301);
     }
-    const config = { origin: env.SUPABASE_URL || publicBackend.origin, key: env.SUPABASE_ANON_KEY || publicBackend.key };
-    // Public responses always use the anon database key and never personalize
-    // from cookies. Analytics cookies must not force every visitor to re-render.
-    // Auth headers bypass caching, and admin/login/API responses are never shared.
+    const config = { origin: env.SUPABASE_URL || publicBackend.origin };
+    // Public catalogue content comes from the static export and ignores cookies.
+    // Analytics cookies must not force every visitor to re-render. Authorization
+    // requests bypass shared caching; admin/login/API responses are never shared.
     const cacheable = ['GET', 'HEAD'].includes(request.method)
       && !request.headers.has('Authorization')
-      && !/^\/(admin|login|api)(\/|$)/.test(url.pathname) && url.pathname !== '/feed.xml';
+      && !/^\/(admin|login|api|img)(\/|$)/.test(url.pathname) && url.pathname !== '/feed.xml';
     const cacheUrl = new URL(request.url);
     cacheUrl.search = '';
     // Old cached HTML must not refer to asset hashes from an earlier deployment.
@@ -95,8 +151,8 @@ export default {
     try {
       let response = cacheable ? await caches.default.match(cacheKey) : undefined;
       if (!response) {
-        response = await dynamicResponse(request, config, env);
-        if (cacheable && response.status === 200 && response.headers.get('Cache-Control')?.includes('s-maxage=300')) {
+        response = await dynamicResponse(request, config, env, ctx);
+        if (cacheable && response.status === 200 && response.headers.get('Cache-Control')?.includes('s-maxage=600')) {
           ctx.waitUntil(caches.default.put(cacheKey, response.clone()));
         }
       }
