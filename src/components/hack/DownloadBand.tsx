@@ -6,6 +6,7 @@ import DownloadLink from "../DownloadLink";
 import SplitHeading from "../SplitHeading";
 import { DUR, EASE, stagger } from "../../lib/motion";
 import type { DetailHack } from "./DetailHero";
+import { parseDownloadLinks } from "../../lib/downloadLinks";
 
 type Props = {
   hack: DetailHack;
@@ -19,9 +20,10 @@ type Props = {
  * download CTA rises last — the page resolves on the thing you came for.
  */
 export default function DownloadBand({ hack, steps }: Props) {
+  const downloadLinks = parseDownloadLinks(hack.download_links, hack.download_link);
   let source: URL | null = null;
   try {
-    const parsed = new URL(hack.download_link || '');
+    const parsed = new URL(downloadLinks[0]?.url || '');
     if (['https:', 'http:'].includes(parsed.protocol)) source = parsed;
   } catch { /* Missing or malformed external URL: don't render an actionable link. */ }
   return (
@@ -90,11 +92,11 @@ export default function DownloadBand({ hack, steps }: Props) {
               </dl>}
 
               <div className="mt-8 flex flex-wrap gap-3">
-                {source && (
-                  <DownloadLink href={source.href} target="_blank" className="btn-hero group">
-                    Visit download page ↗
+                {downloadLinks.map((download) => (
+                  <DownloadLink key={download.url} href={download.url} target="_blank" className="btn-hero group">
+                    {download.name} ↗
                   </DownloadLink>
-                )}
+                ))}
                 <Link to="/emulators" className="btn-hero-ghost">
                   Get an emulator
                 </Link>

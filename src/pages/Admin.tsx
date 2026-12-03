@@ -10,7 +10,53 @@ import Screenshot from "../components/Screenshot";
 import { parseTextList, serializeImageList, splitImageUrlInput } from "../lib/imageList";
 import { DRIVE_PUBLIC_HINT, isRenderableImageRef } from "../lib/imageUrl";
 import { SPRING } from "../lib/motion";
+import { isHttpDownloadUrl, parseDownloadLinks, type DownloadLinkOption } from "../lib/downloadLinks";
 import { useSeo } from "../lib/seo";
+
+const emptyDownloadFields = (): DownloadLinkOption[] => [
+  { name: "Download 1", url: "" },
+  { name: "Download 2", url: "" },
+];
+
+type DownloadFieldsProps = {
+  fields: DownloadLinkOption[];
+  idPrefix: string;
+  onChange: (index: number, key: keyof DownloadLinkOption, value: string) => void;
+};
+
+function DownloadFields({ fields, idPrefix, onChange }: DownloadFieldsProps) {
+  return (
+    <div className="mt-5 space-y-3">
+      <p className="type-overline text-neutral-500">Download buttons</p>
+      {fields.map((field, index) => (
+        <div key={index} className="grid gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:grid-cols-2">
+          <label htmlFor={`${idPrefix}-${index}-name`} className="block text-sm text-neutral-300">
+            Download {index + 1} button name
+            <input
+              id={`${idPrefix}-${index}-name`}
+              value={field.name}
+              onChange={(event) => onChange(index, "name", event.target.value)}
+              placeholder={`Download ${index + 1}`}
+              className="input mt-2"
+            />
+          </label>
+          <label htmlFor={`${idPrefix}-${index}-url`} className="block text-sm text-neutral-300">
+            Download {index + 1} link {index === 0 ? "(required)" : "(optional)"}
+            <input
+              id={`${idPrefix}-${index}-url`}
+              type="url"
+              inputMode="url"
+              value={field.url}
+              onChange={(event) => onChange(index, "url", event.target.value)}
+              placeholder="https://..."
+              className="input mt-2"
+            />
+          </label>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Admin() {
   useSeo({
@@ -43,7 +89,7 @@ export default function Admin() {
   const [description, setDescription] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverUrl, setCoverUrl] = useState("");
-  const [downloadLink, setDownloadLink] = useState("");
+  const [downloadLinks, setDownloadLinks] = useState<DownloadLinkOption[]>(emptyDownloadFields);
   const [screenshots, setScreenshots] = useState<string[]>([""]);
   const [features, setFeatures] = useState<string[]>([""]);
 
@@ -56,7 +102,7 @@ export default function Admin() {
   const [editStatus, setEditStatus] = useState("");
   const [editRating, setEditRating] = useState(0);
   const [editDescription, setEditDescription] = useState("");
-  const [editDownloadLink, setEditDownloadLink] = useState("");
+  const [editDownloadLinks, setEditDownloadLinks] = useState<DownloadLinkOption[]>(emptyDownloadFields);
   const [editCoverUrl, setEditCoverUrl] = useState("");
   const [editCoverFile, setEditCoverFile] = useState<File | null>(null);
   const [editScreenshots, setEditScreenshots] = useState<string[]>([""]);
@@ -108,7 +154,7 @@ export default function Admin() {
   // was pulling every column of every hack — including the entire `screenshots`
   // payload — into a table that only renders a handful of fields.
   const HACK_COLUMNS =
-    "id, created_at, title, author, description, base_game, platform, status, rating, cover_image, download_link, screenshots, features";
+    "id, created_at, title, author, description, base_game, platform, status, rating, cover_image, download_link, download_links, screenshots, features";
   const CHEAT_COLUMNS = "id, created_at, title, game, code, description";
   const EMULATOR_COLUMNS = "id, created_at, name, platform, description";
 
@@ -170,6 +216,27 @@ export default function Admin() {
     setList(next.length > 0 ? next : [""]);
   };
 
+  const collectDownloadLinks = (fields: DownloadLinkOption[], requireFirst = false): DownloadLinkOption[] | null => {
+    const cleaned = fields.map((field, index) => ({
+      name: field.name.trim() || `Download ${index + 1}`,
+      url: field.url.trim(),
+    }));
+    if (cleaned.some(({ url }) => url && !isHttpDownloadUrl(url))) {
+      alert("Download links must be valid http:// or https:// URLs.");
+      return null;
+    }
+    if (cleaned[1]?.url && !cleaned[0]?.url) {
+      alert("Add Download 1 before adding Download 2.");
+      return null;
+    }
+    const links = cleaned.filter(({ url }) => url);
+    if (requireFirst && links.length === 0) {
+      alert("Add a download link.");
+      return null;
+    }
+    return links;
+  };
+
   // ✏️ OPEN EDIT — parses every stored list encoding + loads the current cover
   const openEdit = (hack: any) => {
     setEditingHack(hack);
@@ -180,7 +247,8 @@ export default function Admin() {
     setEditStatus(hack.status || "");
     setEditRating(hack.rating || 0);
     setEditDescription(hack.description || "");
-    setEditDownloadLink(hack.download_link || "");
+    const savedDownloads = parseDownloadLinks(hack.download_links, hack.download_link);
+    setEditDownloadLinks([...savedDownloads, ...emptyDownloadFields().slice(savedDownloads.length)]);
     setEditCoverUrl(hack.cover_image || "");
     setEditCoverFile(null);
     setEditScreenshots(parseList(hack.screenshots));
@@ -191,6 +259,9 @@ export default function Admin() {
   const saveEdit = async () => {
     if (!editingHack) return;
     if (!editTitle.trim() || !editDescription.trim()) { alert("A game title and description are required."); return; }
+
+    const links = collectDownloadLinks(editDownloadLinks);
+    if (!links) return;
 
     const typedCover = editCoverUrl.trim();
     if (!editCoverFile && typedCover !== "" && !isRenderableImageRef(typedCover)) {
@@ -206,7 +277,8 @@ export default function Admin() {
       status: editStatus,
       rating: editRating,
       description: editDescription,
-      download_link: editDownloadLink,
+      download_link: links[0]?.url || "",
+      download_links: links,
       screenshots: prepareScreenshots(editScreenshots, "Screenshots"),
       features: editFeatures.filter((f) => f.trim() !== ""),
     };
@@ -284,6 +356,8 @@ export default function Admin() {
   // 🚀 UPLOAD HACK
   const uploadHack = async () => {
     if (!title.trim() || !description.trim()) { alert("Add a game title and an original description before publishing."); return; }
+    const links = collectDownloadLinks(downloadLinks, true);
+    if (!links) return;
     const typedCover = coverUrl.trim();
 
     if (!coverFile && !typedCover) {
@@ -294,11 +368,6 @@ export default function Admin() {
       alert("Cover image URL must start with https:// (or choose a file instead)");
       return;
     }
-    if (!downloadLink) {
-      alert("Add a download link");
-      return;
-    }
-
     try {
       // An uploaded file wins; otherwise the pasted URL is stored as-is.
       let resolvedCover = typedCover;
@@ -326,7 +395,8 @@ export default function Admin() {
         rating,
         description,
         cover_image: resolvedCover,
-        download_link: downloadLink,
+        download_link: links[0].url,
+        download_links: links,
         screenshots: prepareScreenshots(screenshots, "Screenshots"),
         features: features.filter((f) => f.trim() !== ""),
       });
@@ -340,7 +410,7 @@ export default function Admin() {
       alert("Hack uploaded 🚀");
       setTitle(""); setAuthor(""); setBaseGame(""); setPlatform("");
       setStatus(""); setRating(0); setDescription(""); setCoverFile(null);
-      setCoverUrl(""); setDownloadLink(""); setScreenshots([""]); setFeatures([""]);
+      setCoverUrl(""); setDownloadLinks(emptyDownloadFields()); setScreenshots([""]); setFeatures([""]);
       setHacksCount((count) => count + 1);
       fetchAll();
       showPublishReminder("saved");
@@ -537,8 +607,13 @@ export default function Admin() {
                     )}
                   </div>
 
-                  <label className={labelCls}>Download Link</label>
-                  <input value={editDownloadLink} onChange={(e) => setEditDownloadLink(e.target.value)} className={inputCls} />
+                  <DownloadFields
+                    fields={editDownloadLinks}
+                    idPrefix="edit-download"
+                    onChange={(index, key, value) => setEditDownloadLinks((current) =>
+                      current.map((field, i) => i === index ? { ...field, [key]: value } : field)
+                    )}
+                  />
 
                   <label className={labelCls}>Features</label>
                   {editFeatures.map((f, i) => (
@@ -704,9 +779,13 @@ export default function Admin() {
                 )}
               </div>
 
-              <label className={labelCls}>Download Link</label>
-              <input value={downloadLink} placeholder="https://..."
-                onChange={(e) => setDownloadLink(e.target.value)} className={inputCls} />
+              <DownloadFields
+                fields={downloadLinks}
+                idPrefix="new-download"
+                onChange={(index, key, value) => setDownloadLinks((current) =>
+                  current.map((field, i) => i === index ? { ...field, [key]: value } : field)
+                )}
+              />
 
               <label className={labelCls}>Features</label>
               {features.map((f, i) => (

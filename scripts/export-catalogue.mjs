@@ -137,7 +137,7 @@ async function main() {
 
   // Fetch and validate every dataset before touching the current generated files.
   const [hacks, cheats, emulators] = await Promise.all([
-    fetchAll("hacks", "id, created_at, title, author, base_game, platform, status, rating, cover_image, description, download_link, screenshots, features", "created_at"),
+    fetchAll("hacks", "id, created_at, title, author, base_game, platform, status, rating, cover_image, description, download_link, download_links, screenshots, features", "created_at"),
     fetchAll("cheats", "id, created_at, title, game, code, description", "created_at"),
     fetchAll("emulators", "id, created_at, name, platform, description", "created_at"),
   ]);
@@ -201,6 +201,12 @@ async function main() {
         title: safeName(hack.title),
         description: safeName(hack.description),
         download_link: safeName(hack.download_link),
+        download_links: Array.isArray(hack.download_links)
+          ? hack.download_links.slice(0, 2).map((link) => ({
+              name: safeName(link?.name),
+              url: safeName(link?.url),
+            }))
+          : [],
         screenshots: hack.screenshots ?? [],
         features: hack.features ?? [],
       });

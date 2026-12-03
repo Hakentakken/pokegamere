@@ -6,6 +6,7 @@ import Parallax from "../Parallax";
 import Reveal from "../Reveal";
 import { MetaChips, Stars } from "../HackMeta";
 import { DUR, EASE, stagger } from "../../lib/motion";
+import type { DownloadLinkOption } from "../../lib/downloadLinks";
 
 /** The fields of a `hacks` row this page renders. */
 export type DetailHack = {
@@ -18,6 +19,7 @@ export type DetailHack = {
   cover_image?: string;
   description?: string;
   download_link?: string;
+  download_links?: DownloadLinkOption[];
 };
 
 type Props = {

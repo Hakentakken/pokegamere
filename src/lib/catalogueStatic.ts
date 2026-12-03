@@ -1,4 +1,5 @@
 import { buildSlugIndex, findIdBySlug, type SlugRow } from "./slug";
+import type { DownloadLinkOption } from "./downloadLinks";
 
 export type HackCard = {
   id: string;
@@ -17,6 +18,7 @@ export type HackDetail = {
   title: string;
   description: string;
   download_link: string;
+  download_links?: DownloadLinkOption[];
   screenshots: unknown;
   features: unknown;
 };

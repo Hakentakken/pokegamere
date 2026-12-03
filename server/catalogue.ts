@@ -4,7 +4,7 @@ import type { PublicHack } from '../src/lib/catalogue';
 
 // Public rows are imported at build time from the committed static export.
 // This module performs no Supabase requests, regardless of the caller.
-export const HACK_FIELDS = 'id,title,created_at,author,description,base_game,platform,status,rating,cover_image,download_link,screenshots,features';
+export const HACK_FIELDS = 'id,title,created_at,author,description,base_game,platform,status,rating,cover_image,download_link,download_links,screenshots,features';
 export type CatalogueConfig = { origin?: string };
 
 type CardRow = (typeof catalogueJson.hacks)[number];
@@ -14,6 +14,7 @@ export async function fetchCatalogue(_fields = HACK_FIELDS, _config?: CatalogueC
     ...row,
     description: '',
     download_link: '',
+    download_links: [],
     screenshots: [],
     features: [],
   } as PublicHack));
