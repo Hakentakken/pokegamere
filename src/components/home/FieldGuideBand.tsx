@@ -10,7 +10,7 @@ export default function FieldGuideBand() {
   return <section className="border-y border-white/10 bg-ink-900/30" aria-labelledby="field-guide-heading">
     <div className="shell grid gap-12 py-16 sm:py-24 lg:grid-cols-[0.9fr_1.2fr] lg:gap-20">
       <div>
-        <p className="eyebrow">The PokéSmith field guide</p>
+        <p className="eyebrow">04 — The PokéSmith field guide</p>
         <h2 id="field-guide-heading" className="mt-5 max-w-md font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">A better adventure starts with a little homework.</h2>
         <p className="type-lede mt-6 max-w-md">Screenshots catch your eye. Release details tell you whether a game fits your time, your device and the way you like to play.</p>
         <Link to="/guides" className="btn-hero-ghost mt-8">Read the player guide <span aria-hidden="true">↗</span></Link>

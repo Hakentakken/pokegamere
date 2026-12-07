@@ -35,7 +35,7 @@ export default function MobileMenu({
   primary,
   secondary,
 }: Props) {
-  const item = "block rounded-lg px-3 py-2.5 text-[15px] transition";
+  const item = "block rounded-lg px-4 py-3 text-[15px] transition";
 
   return (
     <AnimatePresence>
@@ -67,7 +67,7 @@ export default function MobileMenu({
               </h2>
               <button
                 onClick={onClose}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-lg transition hover:bg-white/10"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-lg transition hover:bg-white/10"
                 aria-label="Close menu"
               >
                 ✕

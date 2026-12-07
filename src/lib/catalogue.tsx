@@ -10,10 +10,28 @@ export type PublicHack = {
   download_links?: DownloadLinkOption[];
   screenshots: unknown; features: unknown;
 };
+
+export type CatalogueCardRow = Pick<PublicHack,
+  "id" | "title" | "created_at" | "author" | "description" | "base_game" | "platform" | "status" | "rating" | "cover_image"
+>;
+
+export type HackRecord = {
+  id: string;
+  slug?: string;
+  title: string;
+  author: string;
+  rating: number;
+  baseGame: string;
+  platform: string;
+  status: string;
+  coverImage: string;
+  description: string;
+};
+
 export const CatalogueContext = createContext<PublicHack[] | null>(null);
 export const useCatalogue = () => useContext(CatalogueContext);
-export const catalogueIndex = (rows: PublicHack[]) => buildSlugIndex(rows.map(row => ({ ...row, createdAt: row.created_at })));
-export function catalogueCards(rows: PublicHack[]) {
+export const catalogueIndex = (rows: Pick<PublicHack, "id" | "title" | "created_at">[]) => buildSlugIndex(rows.map(row => ({ ...row, createdAt: row.created_at })));
+export function catalogueCards(rows: CatalogueCardRow[]) {
   const index = catalogueIndex(rows);
   return rows.map(withReviewedContent).map(h => ({
     id: h.id, slug: index.get(h.id), title: h.title, author: h.author || '',

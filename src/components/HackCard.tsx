@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import CoverImage from "./CoverImage";
 import { MetaChips, Stars } from "./HackMeta";
-import { DUR, EASE } from "../lib/motion";
+import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
 
 type Props = {
   id: string;
@@ -23,6 +23,8 @@ type Props = {
   /** Position in a grid — drives the directional entrance. */
   index?: number;
   showActions?: boolean;
+  /** Add a restrained 3D hover tilt for collection grids. */
+  tilt?: boolean;
 };
 
 /**
@@ -39,17 +41,15 @@ const titleSizeFor = (title: string | null | undefined) => {
 /**
  * Game card — one component, three compositions.
  *
- * The artwork is the primary action (it opens the detail page) and the
- * "Details / Patch" row repeats those destinations explicitly, so keyboard and
- * screen-reader users reach the same places as a pointer user. Both are real
- * `<a>` links so crawlers can discover every hack from the listing pages.
- * Motion stays quiet here: image depth, a light that follows the cursor,
- * metadata that settles — not a lift-and-scale on everything.
+ * Artwork, title and one release-details action lead to the same complete
+ * record. The 3D tilt is opt-in for collection grids, so compact rails stay
+ * lightweight and browsing controls remain easy to use.
  */
 export default function HackCard({
   id, slug, title, author, rating, baseGame, platform, status, coverImage, description,
-  variant = "grid", index = 0, showActions = true,
+  variant = "grid", index = 0, showActions = true, tilt = false,
 }: Props) {
+  const reduced = useReducedMotionSafe();
   const [resolvedSlug, setResolvedSlug] = useState(slug);
   useEffect(() => { let active = true; if (!slug) void slugForId(id, title).then(value => { if (active) setResolvedSlug(value); }); return () => { active = false; }; }, [id, title, slug]);
   const to = (slug || resolvedSlug) ? `/hacks/${slug || resolvedSlug}` : `/hack/${id}`;
@@ -74,11 +74,13 @@ export default function HackCard({
   return (
     <motion.article
       onPointerMove={trackLight}
-      initial={{ opacity: 0, y: 26 }}
+      initial={reduced ? false : { opacity: 0, y: 26 }}
       whileInView={{ opacity: 1, y: 0 }}
+      whileHover={tilt && !reduced ? { y: -7, rotateX: 2.5, rotateY: -1.5, z: 18 } : undefined}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }}
-      transition={{ duration: DUR.section, delay: Math.min(index, 5) * 0.07, ease: EASE.out }}
-      className={`group glass edge-lit relative flex h-full flex-col overflow-hidden rounded-2xl transition-[border-color,box-shadow,transform] duration-500 ease-cinematic hover:-translate-y-1 hover:border-white/20 hover:shadow-panel ${
+      transition={{ duration: reduced ? 0 : DUR.section, delay: reduced ? 0 : Math.min(index, 5) * 0.07, ease: EASE.out }}
+      style={tilt ? { transformPerspective: 1050, transformStyle: "preserve-3d" } : undefined}
+      className={`group glass edge-lit relative flex h-full flex-col overflow-hidden rounded-2xl transition-[border-color,box-shadow,transform] duration-500 ease-cinematic hover:-translate-y-1 hover:border-white/20 hover:shadow-panel ${tilt ? "hack-card-3d" : ""} ${
         // Rail cards are deliberately wide: they must overflow the container so
         // the showcase rail is actually scrollable on desktop, not just on mobile.
         rail ? "w-[min(19rem,80vw)] sm:w-[22rem] lg:w-[25rem]" : ""
@@ -93,7 +95,7 @@ export default function HackCard({
           alt={title}
           zoom
           className="absolute inset-0 h-full w-full"
-          imgClassName="transition-[opacity,transform] duration-[1200ms] ease-cinematic group-hover:scale-[1.08]"
+          imgClassName={`hack-card-art transition-[opacity,transform] duration-[1200ms] ease-cinematic group-hover:scale-[1.08] ${tilt ? "hack-card-art--depth" : ""}`}
           scrimClassName="bg-gradient-to-t from-black/85 via-black/25 to-transparent"
         />
 
@@ -114,7 +116,7 @@ export default function HackCard({
       </Link>
 
       {/* CONTENT */}
-      <div className={`flex flex-1 flex-col ${rail ? "gap-3 p-5" : compact ? "gap-2 p-4" : "gap-3 p-4"}`}>
+      <div className={`hack-card-copy flex flex-1 flex-col ${rail ? "gap-3 p-5" : compact ? "gap-2 p-4" : "gap-3 p-4"}`}>
         <div>
           {/*
             Two title lines are reserved (`min-h` = 2 × text-lg/leading-snug = 49.5px)
@@ -142,7 +144,9 @@ export default function HackCard({
 
         {showActions && (
           <div className="mt-auto flex gap-2 pt-2">
-            <Link to={to} className="flex-1 rounded-lg bg-brand px-3 py-2 text-center text-sm font-semibold text-oncolor transition duration-300 hover:bg-brand-600 hover:shadow-glow-sm active:translate-y-px">Details</Link>
+            <Link to={to} className="flex min-h-[46px] flex-1 items-center justify-center rounded-lg bg-brand px-4 py-3 text-center text-sm font-semibold text-oncolor transition duration-300 hover:bg-brand-600 hover:shadow-glow-sm active:translate-y-px">
+              Release details & setup
+            </Link>
           </div>
         )}
       </div>

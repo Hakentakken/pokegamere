@@ -4,6 +4,7 @@ import { catalogueStatic } from "../lib/catalogueStatic";
 import { withReviewedContent } from "../lib/catalogueContent";
 import PageWrapper from "../components/PageWrapper";
 import HackCard from "../components/HackCard";
+import DownloadLink from "../components/DownloadLink";
 import Loader from "../components/Loader";
 import SectionHeader from "../components/SectionHeader";
 import DetailHero from "../components/hack/DetailHero";
@@ -14,6 +15,7 @@ import { useCatalogue, catalogueIndex, type PublicHack } from "../lib/catalogue"
 import { findIdBySlug } from "../lib/slug";
 import { useSeo } from "../lib/seo";
 import { gameMetadata } from "../lib/gameMetadata";
+import { parseDownloadLinks } from "../lib/downloadLinks";
 
 const HOW_TO_PLAY = ["Check the required base game and revision in the release notes", "Use your own lawfully obtained base-game file", "Follow the creator instructions for the patch format", "Back up your save and use a compatible emulator"];
 const FAN_GAME_STEPS = ["Check the supported operating system and release notes", "Use the creator's installation instructions for this version", "Keep the supplied game files together when extracting an archive", "Back up your saves before installing an update"];
@@ -21,7 +23,7 @@ const FAN_GAME_STEPS = ["Check the supported operating system and release notes"
 function cardAsPublicHack(card: Awaited<ReturnType<typeof catalogueStatic.getHackCards>>[number]): PublicHack {
   return {
     ...card,
-    description: "",
+    description: card.description || "",
     download_link: "",
     screenshots: [],
     features: [],
@@ -46,6 +48,7 @@ export default function HackDetail() {
     [initialHasDetail, initialRow],
   );
   const [hack, setHack] = useState<PublicHack | null>(initialHack);
+  const [showMore, setShowMore] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [canonicalSlug, setCanonicalSlug] = useState<string | null>(initialId ? initialIndex?.get(initialId) || null : null);
   const [related, setRelated] = useState<PublicHack[]>(() => catalogue?.filter(row => row.id !== initialId && row.base_game === initialHack?.base_game).slice(0, 3).map(withReviewedContent) || []);
@@ -141,6 +144,7 @@ export default function HackDetail() {
   // stored in `hacks.screenshots` / `hacks.features` (see src/lib/imageList.ts)
   const screenshots = parseImageList(hack.screenshots);
   const features = parseTextList(hack.features);
+  const downloadLinks = parseDownloadLinks(hack.download_links, hack.download_link);
 
   return (
     <PageWrapper animateEntrance={false}>
@@ -170,12 +174,34 @@ export default function HackDetail() {
 
       {/* DESCRIPTION + FEATURES */}
       <section id="overview" className="shell band-tight scroll-mt-24">
-        <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr] lg:gap-16">
+        <div className="grid gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
           <div>
             <SectionHeader eyebrow="The story" title="About this hack" />
-            <p className="type-lede mt-6 whitespace-pre-line">
-              {hack.description || "No description available."}
-            </p>
+            <div className="relative mt-6">
+              <p
+                className={`type-lede whitespace-pre-line transition-opacity duration-300 ${
+                  showMore ? "max-h-auto opacity-100" : "line-clamp-4 max-h-[128px] opacity-90"
+                }`}
+              >
+                {hack.description || "No description available."}
+              </p>
+              {hack.description && hack.description.length > 200 && (
+                <button
+                  onClick={() => setShowMore(!showMore)}
+                  className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-brand-400 transition-colors duration-300 hover:text-brand-300"
+                >
+                  {showMore ? "Read less ↑" : "Read more →"}
+                  <span
+                    aria-hidden="true"
+                    className={`transition-transform duration-300 ${
+                      showMore ? "rotate-180" : ""
+                    }`}
+                  >
+                    →
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div>
@@ -237,6 +263,28 @@ export default function HackDetail() {
           </div>
         </div>
       </section>
+
+      {/* Sticky mobile download bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-ink-950/95 backdrop-blur-xl md:hidden">
+        <div className="shell flex items-center justify-between gap-4 px-6 py-4">
+          <span className="type-overline text-neutral-500">Ready to play?</span>
+          <div className="flex gap-2">
+            {downloadLinks.length > 0 ? (
+              <DownloadLink
+                href={downloadLinks[0].url}
+                target="_blank"
+                className="btn-hero flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]"
+              >
+                Download
+              </DownloadLink>
+            ) : (
+              <Link to="/emulators" className="btn-hero-ghost flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]">
+                Get emulator
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
     </PageWrapper>
   );
 }

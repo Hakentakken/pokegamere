@@ -10,9 +10,11 @@ export type CatalogueConfig = { origin?: string };
 type CardRow = (typeof catalogueJson.hacks)[number];
 
 export async function fetchCatalogue(_fields = HACK_FIELDS, _config?: CatalogueConfig): Promise<PublicHack[]> {
+  void _config;
+  const includeDescription = _fields.split(',').includes('description');
   return catalogueJson.hacks.map((row: CardRow) => withReviewedContent({
     ...row,
-    description: '',
+    description: includeDescription ? row.description || '' : '',
     download_link: '',
     download_links: [],
     screenshots: [],

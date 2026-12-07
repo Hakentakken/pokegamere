@@ -35,7 +35,7 @@ export default function Hero({ covers, stats }: Props) {
   return (
     <section
       ref={sectionRef}
-      className="grain relative isolate flex min-h-[92svh] items-center overflow-hidden py-28"
+      className="grain relative isolate flex min-h-[70svh] items-center overflow-hidden py-28 lg:min-h-[92svh]"
     >
       <Atmosphere tone="hero" sweep />
 

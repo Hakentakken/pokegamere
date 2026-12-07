@@ -139,19 +139,22 @@ html.light {
    ============================================================ */
 @layer base {
   html {
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
   }
 
   body {
     @apply bg-ink-950 text-neutral-300 font-sans antialiased;
-    /* clip (not hidden) so the sticky navbar keeps working */
+    /* Clip decorative art without creating a second scroll container. */
     overflow-x: clip;
     min-height: 100vh;
   }
 
   #root {
     isolation: isolate;
+    min-width: 0;
+    overflow-x: clip;
   }
 
   /* Native controls follow the active theme (set from JS + the token below) */
@@ -421,7 +424,7 @@ html.light .keyart {
     overflow: hidden;
     cursor: grab;
     /* vertical page scrolling stays entirely native; horizontal drags are ours */
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
     user-select: none;
     -webkit-user-select: none;
     background:
@@ -986,6 +989,662 @@ html.light .keyart {
 }
 
 /* ============================================================
+   POKEMON-THEMED ANIMATIONS
+   ============================================================ */
+/* Poké Ball shake — used on featured/selected cards */
+@keyframes pokeball-shake {
+  0%, 100% { transform: translateX(0); }
+  10% { transform: translateX(-4px) rotate(-2deg); }
+  20% { transform: translateX(4px) rotate(2deg); }
+  30% { transform: translateX(-3px) rotate(-1deg); }
+  40% { transform: translateX(3px) rotate(1deg); }
+  50% { transform: translateX(0); }
+}
+.animate-pokeball-shake {
+  animation: pokeball-shake 0.8s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Type pulse — subtle glow for category cards */
+@keyframes type-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--c-brand-400) / 0.4); }
+  50% { box-shadow: 0 0 0 6px rgb(var(--c-brand-400) / 0); }
+}
+.animate-type-pulse {
+  animation: type-pulse 2s ease-in-out infinite;
+}
+
+/* Float up-down for artwork */
+@keyframes pokemon-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  33% { transform: translateY(-8px) rotate(1deg); }
+  66% { transform: translateY(4px) rotate(-1deg); }
+}
+.animate-pokemon-float {
+  animation: pokemon-float 6s ease-in-out infinite;
+}
+
+/* ============================================================
+   SITE-WIDE ROAMING POKÉMON
+   Transparent local artwork, restrained edge paths, no canvas.
+   ============================================================ */
+.pokemon-roam-layer {
+  position: fixed;
+  inset: 4.25rem 0 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 1100px;
+}
+.pokemon-roamer {
+  position: absolute;
+  display: grid;
+  width: clamp(6.5rem, 9vw, 9.5rem);
+  aspect-ratio: 1;
+  place-items: center;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.pokemon-roamer--left {
+  top: 28%;
+  left: -1.8rem;
+  opacity: 0.84;
+}
+.pokemon-roamer--right {
+  top: 61%;
+  right: -1.8rem;
+  opacity: 0.8;
+}
+.pokemon-roamer--far {
+  top: 13%;
+  right: 12%;
+  width: clamp(4.8rem, 6.4vw, 6.5rem);
+  opacity: 0.48;
+}
+.pokemon-roamer__shadow {
+  position: absolute;
+  right: 15%;
+  bottom: 8%;
+  left: 15%;
+  height: 12%;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.58);
+  filter: blur(7px);
+  transform: rotateX(62deg) translateZ(-16px);
+}
+.pokemon-roamer__art {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 5px rgb(0 0 0 / 0.3)) drop-shadow(0 0 14px rgb(255 255 255 / 0.1));
+  transform: translateZ(20px);
+}
+
+/* ============================================================
+   POKÉ BALL CARD DECK
+   The sphere and collectible cards are CSS 3D, so there is no WebGL boot
+   sequence, canvas fallback or extra rendering engine on mobile.
+   ============================================================ */
+.poke-deck {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(4.5rem, 8vw, 7.5rem);
+  border-block: 1px solid rgb(255 255 255 / 0.08);
+  background:
+    radial-gradient(ellipse 45% 60% at 75% 48%, rgb(160 26 37 / 0.12), transparent 78%),
+    linear-gradient(180deg, rgb(var(--c-ink-950) / 0.78), rgb(7 8 12 / 0.96));
+}
+.poke-deck::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+  background-size: 58px 58px;
+  content: "";
+  mask-image: linear-gradient(90deg, transparent, #000 35%, #000 85%, transparent);
+}
+.poke-deck__layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 0.78fr) minmax(0, 1.22fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+}
+.poke-deck__intro {
+  position: relative;
+  z-index: 2;
+  max-width: 34rem;
+}
+.poke-deck__eyebrow-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #ff6a5c;
+  box-shadow: 0 0 14px rgb(255 86 76 / 0.78);
+}
+.poke-deck__title {
+  max-width: 11ch;
+  margin-top: 1.1rem;
+  color: rgb(var(--c-white));
+  font-family: var(--font-display, inherit);
+  font-size: clamp(2.25rem, 4.5vw, 4.4rem);
+  font-weight: 760;
+  letter-spacing: -0.055em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.poke-deck__lede {
+  max-width: 31rem;
+  margin-top: 1.25rem;
+  color: rgb(var(--c-n-400));
+  font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+  line-height: 1.75;
+}
+.poke-deck__hint {
+  margin-top: 1.35rem;
+  color: rgb(var(--c-n-500));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.poke-deck__current {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 2.5rem;
+  padding-left: 1rem;
+  border-left: 2px solid rgb(248 113 113 / 0.8);
+}
+.poke-deck__current-label {
+  color: rgb(var(--c-n-500));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.poke-deck__current-title {
+  overflow: hidden;
+  color: rgb(var(--c-white));
+  font-family: var(--font-display, inherit);
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.poke-deck__current-meta {
+  color: rgb(var(--c-n-400));
+  font-size: 0.78rem;
+}
+.poke-deck__stage {
+  position: relative;
+  min-width: 0;
+  min-height: clamp(35rem, 52vw, 46rem);
+  overflow: visible;
+  perspective: 1300px;
+  transform-style: preserve-3d;
+}
+.poke-deck__orbit {
+  position: absolute;
+  top: 45%;
+  right: -3%;
+  width: 95%;
+  aspect-ratio: 1.7;
+  border: 1px solid rgb(255 255 255 / 0.075);
+  border-radius: 50%;
+  transform: translateY(-50%) rotateX(66deg) rotateZ(-12deg);
+  box-shadow: 0 0 50px rgb(221 43 50 / 0.08);
+}
+.poke-deck__orbit--two {
+  right: 5%;
+  width: 78%;
+  border-color: rgb(255 255 255 / 0.045);
+  transform: translateY(-50%) rotateX(66deg) rotateZ(14deg);
+}
+.poke-deck__ground {
+  position: absolute;
+  right: 2%;
+  bottom: 7%;
+  left: 8%;
+  height: 21%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(0 0 0 / 0.76), transparent 68%);
+  filter: blur(16px);
+}
+.poke-deck__ball-anchor {
+  position: absolute;
+  top: 45%;
+  right: -5%;
+  width: clamp(20rem, 45vw, 39rem);
+  aspect-ratio: 1;
+  max-width: none;
+  transform: translateY(-50%);
+}
+.poke-deck__ball-roll {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.poke-deck__ball {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 24% 11% at 24% 14%, rgb(255 255 255 / 0.48), transparent 78%),
+    linear-gradient(180deg, #ff6458 0%, #d9343d 46.8%, #17181d 47%, #090a0d 53%, #f5f3ee 53.2%, #c7c9ce 100%);
+  box-shadow:
+    inset -27px -26px 44px rgb(0 0 0 / 0.34),
+    inset 18px 13px 34px rgb(255 255 255 / 0.14),
+    0 36px 78px rgb(0 0 0 / 0.62),
+    0 0 74px rgb(217 52 61 / 0.17);
+  transform: translateZ(-64px);
+}
+.poke-deck__ball--fallback-hidden { opacity: 0; transition: opacity 180ms ease-out; }
+.poke-deck__ball::before {
+  position: absolute;
+  top: 46.5%;
+  right: 0;
+  left: 0;
+  height: 7%;
+  border-block: 1px solid rgb(255 255 255 / 0.2);
+  background: linear-gradient(180deg, #28292e, #08090b 45%, #1c1d21);
+  content: "";
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.62);
+}
+.poke-deck__ball-button {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 21%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 5px solid #25262b;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fff, #dfe1e4 52%, #757982 56%, #17191e 66%, #08090b 100%);
+  box-shadow: 0 9px 19px rgb(0 0 0 / 0.55), inset 0 3px 8px rgb(255 255 255 / 0.65);
+  transform: translate(-50%, -50%) translateZ(4px);
+}
+.poke-deck__ball-button span {
+  width: 48%;
+  aspect-ratio: 1;
+  border: 2px solid rgb(33 36 42 / 0.78);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fff, #e7e9eb 76%);
+  box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.14);
+}
+.poke-deck__stack {
+  position: absolute;
+  z-index: 3;
+  top: 45%;
+  left: 51%;
+  width: min(84%, 25rem);
+  aspect-ratio: 0.69;
+  transform: translate(-50%, -50%);
+  transform-style: preserve-3d;
+}
+.poke-deck__card-back,
+.poke-deck__loading-card,
+.poke-deck__card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 1.15rem;
+  box-shadow: 0 26px 55px rgb(0 0 0 / 0.52), 0 4px 10px rgb(0 0 0 / 0.25);
+}
+.poke-deck__card-back {
+  background:
+    radial-gradient(circle at center, transparent 0 9%, rgb(255 255 255 / 0.85) 9.5% 10.5%, transparent 11% 18%, rgb(255 255 255 / 0.2) 18.5% 19%, transparent 19.5%),
+    linear-gradient(145deg, #fb6158, #a51d30 62%, #5f1828);
+}
+.poke-deck__card-back::before {
+  position: absolute;
+  inset: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 0.36);
+  border-radius: 0.85rem;
+  content: "";
+}
+.poke-deck__card-back--a { transform: translate3d(1.15rem, -0.55rem, -54px) rotateZ(10deg); }
+.poke-deck__card-back--b { transform: translate3d(-1rem, 0.55rem, -28px) rotateZ(-8deg); }
+.poke-deck__card {
+  padding: 0.5rem;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.23), transparent 17% 72%, rgb(238 71 65 / 0.2)),
+    linear-gradient(150deg, #f6f0dd, #c4b998 26%, #ede8da 55%, #b9b39f);
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+.poke-deck__card-inner {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 0.45rem;
+  overflow: hidden;
+  padding: 0.55rem;
+  border: 1px solid rgb(48 41 31 / 0.32);
+  border-radius: 0.82rem;
+  background: linear-gradient(155deg, #242126, #111217 68%, #1d1719);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.poke-deck__card-topline {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  color: rgb(255 255 255 / 0.63);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(0.58rem, 0.8vw, 0.68rem);
+  letter-spacing: 0.11em;
+  white-space: nowrap;
+}
+.poke-deck__rating {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.22rem;
+  color: #f7d27b;
+  letter-spacing: 0;
+}
+.poke-deck__rating span { font-size: 0.8rem; }
+.poke-deck__art-link {
+  position: relative;
+  display: block;
+  min-height: 0;
+  flex: 0 0 42%;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.23);
+  border-radius: 0.65rem;
+  background: linear-gradient(150deg, #402b28, #131a1d 55%, #171520);
+  color: white;
+}
+.poke-deck__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.poke-deck__art-image { object-position: center; }
+.poke-deck__art-number,
+.poke-deck__art-status {
+  position: absolute;
+  z-index: 2;
+  bottom: 0.5rem;
+  color: rgb(255 255 255 / 0.92);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 0.8);
+}
+.poke-deck__art-number { left: 0.55rem; }
+.poke-deck__art-status { right: 0.55rem; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poke-deck__card-copy {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.poke-deck__title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+.poke-deck__title-row h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  color: white;
+  font-family: var(--font-display, inherit);
+  font-size: clamp(1.08rem, 1.5vw, 1.3rem);
+  font-weight: 750;
+  line-height: 1.1;
+  line-clamp: 2;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.poke-deck__title-row h3 a { color: inherit; text-decoration: none; }
+.poke-deck__title-row h3 a:hover { color: #ff9288; }
+.poke-deck__type-mark {
+  position: relative;
+  display: block;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  border: 2px solid rgb(255 255 255 / 0.88);
+  border-radius: 50%;
+  background: linear-gradient(#f05d54 0 47%, #191a1f 48% 54%, #f5f3ed 55%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+}
+.poke-deck__type-mark::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.32rem;
+  height: 0.32rem;
+  border: 1px solid #25262b;
+  border-radius: 50%;
+  background: #f6f4ee;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+.poke-deck__byline {
+  overflow: hidden;
+  margin-top: 0.2rem;
+  color: rgb(255 255 255 / 0.48);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.poke-deck__description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.45rem;
+  color: rgb(255 255 255 / 0.7);
+  font-size: clamp(0.76rem, 1vw, 0.88rem);
+  line-height: 1.5;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.poke-deck__stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.48rem;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.58);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.poke-deck__stats span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poke-deck__controls {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 0.15rem;
+  left: 0;
+  display: flex;
+  min-height: 2.8rem;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.55rem, 1.2vw, 1rem);
+}
+.poke-deck__arrow {
+  display: grid;
+  width: 2.7rem;
+  height: 2.7rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 50%;
+  background: rgb(9 10 13 / 0.74);
+  color: white;
+  cursor: pointer;
+  font-size: 1.2rem;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+.poke-deck__arrow:hover:not(:disabled) { border-color: rgb(248 113 113 / 0.72); background: rgb(248 113 113 / 0.12); transform: scale(1.05); }
+.poke-deck__arrow:focus-visible,
+.poke-deck__shuffle:focus-visible { outline: 2px solid #ff958b; outline-offset: 3px; }
+.poke-deck__arrow:disabled,
+.poke-deck__shuffle:disabled { cursor: not-allowed; opacity: 0.42; }
+.poke-deck__counter {
+  min-width: 4.3rem;
+  color: white;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.poke-deck__counter i { padding-inline: 0.22rem; color: rgb(255 255 255 / 0.32); font-style: normal; }
+.poke-deck__control-divider { width: 1px; height: 1.4rem; background: rgb(255 255 255 / 0.14); }
+.poke-deck__shuffle {
+  display: inline-flex;
+  min-height: 2.7rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0 0.8rem;
+  border: 1px solid rgb(255 255 255 / 0.13);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.04);
+  color: rgb(255 255 255 / 0.78);
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+.poke-deck__shuffle:hover:not(:disabled) { border-color: rgb(248 113 113 / 0.52); background: rgb(248 113 113 / 0.1); color: white; }
+.poke-deck__loading-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1rem;
+  background: linear-gradient(155deg, #211e22, #101116 68%, #1d1719);
+}
+.poke-deck__loading-ball {
+  width: 4rem;
+  aspect-ratio: 1;
+  border: 5px solid rgb(255 255 255 / 0.7);
+  border-radius: 50%;
+  background: linear-gradient(#ed544c 0 46%, #17181d 47% 53%, #f5f3ed 54%);
+  box-shadow: 0 14px 25px rgb(0 0 0 / 0.36);
+}
+.poke-deck__loading-line { width: 68%; height: 0.55rem; border-radius: 99px; background: rgb(255 255 255 / 0.12); }
+.poke-deck__loading-line--short { width: 43%; }
+.poke-deck__empty {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: min(80%, 23rem);
+  gap: 0.45rem;
+  padding: 1.4rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 1rem;
+  background: rgb(8 9 12 / 0.88);
+  color: rgb(255 255 255 / 0.76);
+  font-size: 0.9rem;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.poke-deck__empty span + span { color: rgb(255 255 255 / 0.45); font-size: 0.78rem; }
+
+@media (max-width: 767px) {
+  .pokemon-roam-layer { inset-block-start: 3.8rem; }
+  .pokemon-roamer { width: clamp(5.2rem, 22vw, 6.5rem); }
+  .pokemon-roamer--left { top: 38%; left: -1.4rem; opacity: 0.76; }
+  .pokemon-roamer--right { top: 69%; right: -1.4rem; opacity: 0.72; }
+  .pokemon-roamer--far { display: none; }
+
+  .poke-deck { padding-block: 4.25rem 3.5rem; }
+  .poke-deck__layout { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+  .poke-deck__intro { max-width: 40rem; }
+  .poke-deck__title { max-width: 13ch; margin-top: 0.8rem; font-size: clamp(2.05rem, 9vw, 3rem); }
+  .poke-deck__lede { max-width: 34rem; margin-top: 0.8rem; font-size: 0.92rem; line-height: 1.6; }
+  .poke-deck__hint { margin-top: 0.8rem; font-size: 0.66rem; }
+  .poke-deck__current { display: none; }
+  .poke-deck__stage { min-height: clamp(32rem, 125vw, 39rem); margin-top: 0.25rem; }
+  .poke-deck__orbit { top: 46%; right: -16%; width: 128%; }
+  .poke-deck__orbit--two { right: -5%; width: 105%; }
+  .poke-deck__ball-anchor { top: 45%; right: 50%; width: min(116vw, 31rem); transform: translate(50%, -50%); }
+  .poke-deck__ball { transform: translateZ(-54px); }
+  .poke-deck__stack { top: 45%; left: 50%; width: min(89%, 22rem); }
+  .poke-deck__card-back--a { transform: translate3d(0.85rem, -0.35rem, -44px) rotateZ(9deg); }
+  .poke-deck__card-back--b { transform: translate3d(-0.75rem, 0.38rem, -24px) rotateZ(-7deg); }
+  .poke-deck__controls { bottom: 0.05rem; gap: 0.48rem; }
+  .poke-deck__arrow { width: 2.55rem; height: 2.55rem; }
+  .poke-deck__shuffle { min-height: 2.55rem; padding-inline: 0.6rem; font-size: 0.69rem; }
+}
+@media (max-width: 380px) {
+  .pokemon-roamer--left { opacity: 0.52; }
+  .pokemon-roamer--right { opacity: 0.5; }
+  .poke-deck__stage { min-height: 31rem; }
+  .poke-deck__stack { width: 91%; }
+  .poke-deck__card { padding: 0.38rem; }
+  .poke-deck__card-inner { padding: 0.45rem; }
+  .poke-deck__control-divider { display: none; }
+  .poke-deck__controls { gap: 0.25rem; }
+  .poke-deck__arrow { width: 2.4rem; height: 2.4rem; }
+  .poke-deck__counter { min-width: 3.5rem; }
+  .poke-deck__shuffle { min-height: 2.4rem; padding-inline: 0.45rem; font-size: 0.64rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pokemon-roamer { will-change: auto; }
+  .poke-deck__arrow,
+  .poke-deck__shuffle { transition: none; }
+}
+
+.hack-card-3d { transform-style: preserve-3d; }
+.hack-card-3d .hack-card-art--depth { transform: translateZ(0); }
+.hack-card-3d .hack-card-copy { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+.hack-results-grid { perspective: 1350px; perspective-origin: 50% 35%; }
+@media (hover: hover) and (pointer: fine) {
+  .hack-card-3d:hover .hack-card-art--depth { transform: translateZ(14px) scale(1.08); }
+  .hack-card-3d:hover .hack-card-copy { transform: translateZ(12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hack-card-3d .hack-card-copy { transition: none; }
+  .hack-card-3d:hover .hack-card-art--depth,
+  .hack-card-3d:hover .hack-card-copy { transform: none; }
+}
+
+/* Ensure no element can cause horizontal stretch */
+* {
+  max-width: 100%;
+}
+img, iframe, video, canvas, svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #b91c1c rgb(var(--c-scroll-track));
+}
+
+/* ============================================================
    REDUCED MOTION — users who opt out get a fully static site
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -1015,6 +1674,12 @@ html.light .keyart {
     animation: none !important;
   }
   .skeleton::after {
+    animation: none !important;
+    transform: none !important;
+  }
+  .animate-pokeball-shake,
+  .animate-type-pulse,
+  .animate-pokemon-float {
     animation: none !important;
     transform: none !important;
   }

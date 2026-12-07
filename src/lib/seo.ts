@@ -59,8 +59,11 @@ export function useSeo({
   imageAlt,
   jsonLd,
 }: SeoOptions) {
-  const collector = useContext(SeoContext);
-  if (collector) collector.current = { title, description, canonicalPath, robots, ogType, image, imageAlt, jsonLd };
+  const collectorRef = useContext(SeoContext);
+  // Request-scoped SSR metadata must be available as renderToString returns;
+  // moving this to an effect would omit the initial document head.
+  // eslint-disable-next-line react-hooks/refs -- intentional SSR collector write
+  if (collectorRef) collectorRef.current = { title, description, canonicalPath, robots, ogType, image, imageAlt, jsonLd };
   useEffect(() => {
     const fullTitle = title === SITE_NAME || title.endsWith(`| ${SITE_NAME}`) ? title : `${title} | ${SITE_NAME}`;
     document.title = fullTitle;

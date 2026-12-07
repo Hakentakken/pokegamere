@@ -31,7 +31,7 @@ export default function ProcessBand() {
 
       <div className="shell relative band">
         <SectionHeader
-          index="03 —"
+          index="04 —"
           eyebrow="How it works"
           title="Make your next playthrough count"
           lede="Explore the game, understand the release, and keep your progress safe."

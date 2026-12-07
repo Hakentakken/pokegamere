@@ -50,7 +50,7 @@ export default function Login() {
 
         <div className="relative flex flex-col items-center text-center">
           <span className="h-12 w-12 overflow-hidden rounded-full border border-white/15 shadow-glow-sm">
-            <img src="/logo.jpeg" alt="" className="h-full w-full object-cover" />
+            <img src="/logo.jpeg?v=2" alt="" className="h-full w-full object-cover" />
           </span>
 
           <h1 className="mt-4 font-display text-2xl font-bold text-white">Admin Login</h1>

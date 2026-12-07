@@ -57,7 +57,7 @@ export default function Footer() {
               <Link to="/" className="group inline-flex items-center gap-2.5" aria-label="PokéSmith home">
                 <span className="h-9 w-9 overflow-hidden rounded-full border border-white/15">
                   <img
-                    src="/logo.jpeg"
+                    src="/logo.jpeg?v=2"
                     alt=""
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                   />

@@ -12,6 +12,11 @@ import { DRIVE_PUBLIC_HINT, isRenderableImageRef } from "../lib/imageUrl";
 import { SPRING } from "../lib/motion";
 import { isHttpDownloadUrl, parseDownloadLinks, type DownloadLinkOption } from "../lib/downloadLinks";
 import { useSeo } from "../lib/seo";
+import type { PublicHack } from "../lib/catalogue";
+
+type AdminId = string | number;
+type AdminCheat = { id: AdminId; created_at?: string; title: string; game: string; code: string; description: string };
+type AdminEmulator = { id: AdminId; created_at?: string; name: string; platform: string; description: string };
 
 const emptyDownloadFields = (): DownloadLinkOption[] => [
   { name: "Download 1", url: "" },
@@ -24,7 +29,7 @@ type DownloadFieldsProps = {
   onChange: (index: number, key: keyof DownloadLinkOption, value: string) => void;
 };
 
-function DownloadFields({ fields, idPrefix, onChange }: DownloadFieldsProps) {
+function DownloadFields({ fields, idPrefix, onChange, canAdd, canRemove }: DownloadFieldsProps & { canAdd: boolean; canRemove: boolean }) {
   return (
     <div className="mt-5 space-y-3">
       <p className="type-overline text-neutral-500">Download buttons</p>
@@ -54,6 +59,21 @@ function DownloadFields({ fields, idPrefix, onChange }: DownloadFieldsProps) {
           </label>
         </div>
       ))}
+      {canAdd && (
+        <button
+          onClick={() => setFields((current) => [...current, { name: "", url: "" }])}
+          className="text-sm text-brand-400 underline hover:text-brand-300 mt-2"
+        >
+          + Add Download Button
+        )}
+      {canRemove && fields.length > 1 && (
+        <button
+          onClick={() => setFields((current) => current.filter((_, i) => i < fields.length - 1))}
+          className="text-sm text-red-400 underline hover:text-red-300 mt-2"
+        >
+          Remove Download Button
+        }}
+      )}
     </div>
   );
 }
@@ -72,9 +92,9 @@ export default function Admin() {
     setPublishNotice(`${verb} in Supabase. Run npm run deploy:cloudflare locally to publish the updated catalogue.`);
   };
 
-  const [hacks, setHacks] = useState<any[]>([]);
-  const [cheats, setCheats] = useState<any[]>([]);
-  const [emulators, setEmulators] = useState<any[]>([]);
+  const [hacks, setHacks] = useState<PublicHack[]>([]);
+  const [cheats, setCheats] = useState<AdminCheat[]>([]);
+  const [emulators, setEmulators] = useState<AdminEmulator[]>([]);
   const [hacksCount, setHacksCount] = useState(0);
   const [cheatsCount, setCheatsCount] = useState(0);
   const [emulatorsCount, setEmulatorsCount] = useState(0);
@@ -94,7 +114,7 @@ export default function Admin() {
   const [features, setFeatures] = useState<string[]>([""]);
 
   // ✏️ EDIT STATE
-  const [editingHack, setEditingHack] = useState<any | null>(null);
+  const [editingHack, setEditingHack] = useState<PublicHack | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editAuthor, setEditAuthor] = useState("");
   const [editBaseGame, setEditBaseGame] = useState("");
@@ -123,6 +143,23 @@ export default function Admin() {
   const [emuName, setEmuName] = useState("");
   const [emuPlatform, setEmuPlatform] = useState("");
   const [emuDesc, setEmuDesc] = useState("");
+
+  const HACK_COLUMNS =
+    "id, created_at, title, author, description, base_game, platform, status, rating, cover_image, download_link, download_links, screenshots, features";
+  const CHEAT_COLUMNS = "id, created_at, title, game, code, description";
+  const EMULATOR_COLUMNS = "id, created_at, name, platform, description";
+
+  async function fetchAll() {
+    const { data: hacksData } = await supabase
+      .from("hacks")
+      .select(HACK_COLUMNS)
+      .order("created_at", { ascending: false });
+    const { data: cheatsData } = await supabase.from("cheats").select(CHEAT_COLUMNS);
+    const { data: emuData } = await supabase.from("emulators").select(EMULATOR_COLUMNS);
+    setHacks((hacksData || []).map((row) => withReviewedContent(row as PublicHack)));
+    setCheats((cheatsData || []) as AdminCheat[]);
+    setEmulators((emuData || []) as AdminEmulator[]);
+  }
 
   // 🔐 AUTH
   useEffect(() => {
@@ -153,25 +190,8 @@ export default function Admin() {
   // Explicit column lists, each verified against the live schema. `select("*")`
   // was pulling every column of every hack — including the entire `screenshots`
   // payload — into a table that only renders a handful of fields.
-  const HACK_COLUMNS =
-    "id, created_at, title, author, description, base_game, platform, status, rating, cover_image, download_link, download_links, screenshots, features";
-  const CHEAT_COLUMNS = "id, created_at, title, game, code, description";
-  const EMULATOR_COLUMNS = "id, created_at, name, platform, description";
-
-  const fetchAll = async () => {
-    const { data: hacksData } = await supabase
-      .from("hacks")
-      .select(HACK_COLUMNS)
-      .order("created_at", { ascending: false });
-    const { data: cheatsData } = await supabase.from("cheats").select(CHEAT_COLUMNS);
-    const { data: emuData } = await supabase.from("emulators").select(EMULATOR_COLUMNS);
-    setHacks((hacksData || []).map(withReviewedContent));
-    setCheats(cheatsData || []);
-    setEmulators(emuData || []);
-  };
-
   // ❌ DELETE
-  const deleteItem = async (table: string, id: number) => {
+  const deleteItem = async (table: string, id: AdminId) => {
     if (!confirm("Delete this item?")) return;
     const { error } = await supabase.from(table).delete().eq("id", id);
     if (error) { alert(error.message); return; }
@@ -238,7 +258,7 @@ export default function Admin() {
   };
 
   // ✏️ OPEN EDIT — parses every stored list encoding + loads the current cover
-  const openEdit = (hack: any) => {
+  const openEdit = (hack: PublicHack) => {
     setEditingHack(hack);
     setEditTitle(hack.title || "");
     setEditAuthor(hack.author || "");
@@ -303,14 +323,17 @@ export default function Admin() {
         payload.cover_image = typedCover;
       }
 
-      const { error } = await supabase
-        .from("hacks")
-        .update(payload)
-        .eq("id", editingHack.id);
+      let updateError: Error | null = null;
+      try {
+        const result = await supabase.from("hacks").update(payload).eq("id", editingHack.id);
+        updateError = result.error;
+      } catch (e) {
+        updateError = e as Error;
+      }
 
-      if (error) {
-        alert("Update failed ❌");
-        console.error(error);
+      if (updateError) {
+        alert(`Update failed ❌ (${updateError.message})`);
+        console.error(updateError);
         return;
       }
 
@@ -373,11 +396,15 @@ export default function Admin() {
       let resolvedCover = typedCover;
       if (coverFile) {
         const coverPath = `covers/${Date.now()}-${coverFile.name}`;
-        const { error: uploadError } = await supabase.storage
-          .from("hacks")
-          .upload(coverPath, coverFile, { cacheControl: "31536000" });
+        let uploadError: Error | null = null;
+        try {
+          const result = await supabase.storage.from("hacks").upload(coverPath, coverFile, { cacheControl: "31536000" });
+          uploadError = result.error;
+        } catch (e) {
+          uploadError = e as Error;
+        }
         if (uploadError) {
-          alert("Cover upload failed ❌");
+          alert(`Cover upload failed ❌ (${uploadError.message})`);
           console.error(uploadError);
           return;
         }
@@ -386,24 +413,30 @@ export default function Admin() {
           .getPublicUrl(coverPath).data.publicUrl;
       }
 
-      const { error } = await supabase.from("hacks").insert({
-        title,
-        author,
-        base_game: baseGame,
-        platform,
-        status,
-        rating,
-        description,
-        cover_image: resolvedCover,
-        download_link: links[0].url,
-        download_links: links,
-        screenshots: prepareScreenshots(screenshots, "Screenshots"),
-        features: features.filter((f) => f.trim() !== ""),
-      });
+      let insertError: Error | null = null;
+      try {
+        const result = await supabase.from("hacks").insert({
+          title,
+          author,
+          base_game: baseGame,
+          platform,
+          status,
+          rating,
+          description,
+          cover_image: resolvedCover,
+          download_link: links[0].url,
+          download_links: links,
+          screenshots: prepareScreenshots(screenshots, "Screenshots"),
+          features: features.filter((f) => f.trim() !== ""),
+        });
+        insertError = result.error;
+      } catch (e) {
+        insertError = e as Error;
+      }
 
-      if (error) {
-        alert("Upload failed ❌");
-        console.error(error);
+      if (insertError) {
+        alert(`Upload failed ❌ (${insertError.message})`);
+        console.error(insertError);
         return;
       }
 
@@ -422,13 +455,23 @@ export default function Admin() {
 
   // 🧩 ADD CHEAT
   const addCheat = async () => {
-    const { error } = await supabase.from("cheats").insert({
-      title: cheatTitle,
-      game: cheatGame,
-      code: cheatCode,
-      description: cheatDesc,
-    });
-    if (error) { alert("Failed ❌"); return; }
+    let cheatError: Error | null = null;
+    try {
+      const result = await supabase.from("cheats").insert({
+        title: cheatTitle,
+        game: cheatGame,
+        code: cheatCode,
+        description: cheatDesc,
+      });
+      cheatError = result.error;
+    } catch (e) {
+      cheatError = e as Error;
+    }
+
+    if (cheatError) {
+      alert(`Failed ❌ (${cheatError.message})`);
+      return;
+    }
     alert("Cheat added ✅");
     setCheatTitle(""); setCheatGame(""); setCheatCode(""); setCheatDesc("");
     setCheatsCount((count) => count + 1);
@@ -439,12 +482,22 @@ export default function Admin() {
   // 🎮 ADD EMULATOR
   const addEmu = async () => {
     // Only the columns that exist are written.
-    const { error } = await supabase.from("emulators").insert({
-      name: emuName,
-      platform: emuPlatform,
-      description: emuDesc,
-    });
-    if (error) { alert("Failed ❌"); return; }
+    let emuError: Error | null = null;
+    try {
+      const result = await supabase.from("emulators").insert({
+        name: emuName,
+        platform: emuPlatform,
+        description: emuDesc,
+      });
+      emuError = result.error;
+    } catch (e) {
+      emuError = e as Error;
+    }
+
+    if (emuError) {
+      alert(`Failed ❌ (${emuError.message})`);
+      return;
+    }
     alert("Emulator added ✅");
     setEmuName(""); setEmuPlatform(""); setEmuDesc("");
     setEmulatorsCount((count) => count + 1);

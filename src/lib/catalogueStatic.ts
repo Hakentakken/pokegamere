@@ -11,6 +11,7 @@ export type HackCard = {
   status: string;
   rating: number;
   cover_image: string;
+  description: string;
 };
 
 export type HackDetail = {

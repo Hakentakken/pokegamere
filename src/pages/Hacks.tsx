@@ -1,31 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import HackCard from "../components/HackCard";
+import PokeballDeck from "../components/PokeballDeck";
 import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
-import Skeleton from "../components/Skeleton";
 import CtaBand from "../components/CtaBand";
+import HackCard from "../components/HackCard";
+import Skeleton from "../components/Skeleton";
 import { catalogueStatic } from "../lib/catalogueStatic";
 import { useSeo } from "../lib/seo";
-import { DUR, EASE } from "../lib/motion";
+import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
 
-import { useCatalogue, catalogueCards } from "../lib/catalogue";
+import { useCatalogue, catalogueCards, type HackRecord } from "../lib/catalogue";
+import { PLATFORM_GROUPS, platformGroupFor } from "../lib/platforms";
+import { baseGameFamily, matchesBaseGameFamily } from "../lib/baseGameFamilies";
+import { buildSlugIndex } from "../lib/slug";
 
-type Hack = {
-  slug?: string;
-  id: string;
-  title: string;
-  author: string;
-  rating: number;
-  baseGame: string;
-  platform: string;
-  status: string;
-  coverImage: string;
-  description: string;
-  /** Supabase `created_at` — ISO timestamp that drives the "Sort by Latest" option. */
-  createdAt: string;
-};
+type Hack = HackRecord & { createdAt: string };
+const PAGE_SIZE = 12;
 
 /**
  * Search normalisation — NFD-decomposes and strips combining marks so "é"
@@ -53,17 +45,23 @@ const uploadTime = (hack: Hack) => {
   return Number.isNaN(t) ? 0 : t;
 };
 
+const randomRank = (id: string, seed: string) => {
+  let hash = 2166136261;
+  for (const character of `${seed}:${id}`) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  }
+  return hash >>> 0;
+};
+
 /**
  * The library.
  *
- * The query is unchanged. Three frontend improvements ride on top of the same
- * data: the base-game filter is built from the games that actually exist
- * (instead of two hard-coded options), it can be pre-selected from the
- * URL so the homepage category panels link straight into a filtered view,
- * and the toolbar search narrows the same records (title, base game,
- * description, author, platform, status) as the visitor types.
+ * The catalogue remains the same static, cached dataset: family filters
+ * consolidate inconsistent game labels, homepage links can preselect a family
+ * or platform, and search narrows these records in memory as the visitor types.
  */
 export default function Hacks() {
+  const reduced = useReducedMotionSafe();
   const initial = useCatalogue();
   useSeo({
     title: "Browse Pokémon ROM Hacks",
@@ -71,13 +69,21 @@ export default function Hacks() {
       "Browse the full catalogue of fan-made Pokémon ROM hacks by base game, rating and release date.",
     canonicalPath: "/hacks",
   });
-  const [hacks, setHacks] = useState<Hack[]>(() => initial ? catalogueCards(initial) : []);
-  const [loading, setLoading] = useState(!initial);
+  const [hacks, setHacks] = useState<Hack[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchParams] = useSearchParams();
   const [filter, setFilter] = useState(searchParams.get("base") || "All");
-  const [sort, setSort] = useState("name");
+  const [platformFilter, setPlatformFilter] = useState(searchParams.get("platform") || "all");
+  const [pagination, setPagination] = useState({ key: "", count: PAGE_SIZE });
+  const [sort, setSort] = useState(() => {
+    const requested = searchParams.get("sort");
+    return ["name", "rating", "date", "random"].includes(requested || "") ? requested! : "name";
+  });
+  const randomSeed = searchParams.get("seed") || "default";
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  const records = useMemo(() => initial ? catalogueCards(initial) : hacks, [initial, hacks]);
+  const recordsLoading = loading && !initial;
 
   /** Clear the query and hand focus back to the field, so typing can continue. */
   const clearSearch = () => {
@@ -85,50 +91,65 @@ export default function Hacks() {
     searchRef.current?.focus();
   };
 
-  const fetchHacks = async () => {
-    try {
-      const cards = await catalogueStatic.getHackCards();
-      const formatted: Hack[] = cards.map((hack) => ({
-        id: String(hack.id),
-        title: hack.title,
-        author: hack.author,
-        rating: hack.rating || 0,
-        baseGame: hack.base_game || "",
-        platform: hack.platform || "",
-        status: hack.status || "",
-        coverImage: hack.cover_image || "",
-        description: "",
-        createdAt: hack.created_at || "",
-      }));
-
-      setHacks(formatted);
-      setLoading(false);
-    } catch (error) {
-      console.error(error);
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    if (!initial) void fetchHacks();
-  }, []);
+    if (initial) return;
+    let active = true;
+    void catalogueStatic.getCatalogue()
+      .then((catalogue) => {
+        const slugs = buildSlugIndex(catalogue.hacks.map((hack) => ({
+          id: hack.id,
+          title: hack.title,
+          createdAt: hack.created_at,
+        })));
+        const formatted: Hack[] = catalogue.hacks.map((hack) => ({
+          id: String(hack.id),
+          slug: slugs.get(String(hack.id)),
+          title: hack.title,
+          author: hack.author,
+          rating: hack.rating || 0,
+          baseGame: hack.base_game || "",
+          platform: hack.platform || "",
+          status: hack.status || "",
+          coverImage: hack.cover_image || "",
+          description: hack.description || "",
+          createdAt: hack.created_at || "",
+        }));
+        if (active) setHacks(formatted);
+      })
+      .catch((error: unknown) => {
+        if (active) console.error(error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [initial]);
 
   /** Base games present in the catalogue, so the filter never hides a game. */
   const baseGames = useMemo(() => {
-    const found = new Set<string>();
-    for (const hack of hacks) if (hack.baseGame) found.add(hack.baseGame);
+    const found = new Set(records.map((hack) => baseGameFamily(hack.baseGame)));
     return [...found].sort((a, b) => a.localeCompare(b));
-  }, [hacks]);
+  }, [records]);
+  const availablePlatformGroups = useMemo(
+    () => new Set(records.map((hack) => platformGroupFor(hack.platform))),
+    [records],
+  );
 
   // If the URL asked for a game that does not exist, fall back to "All".
-  const activeFilter = filter !== "All" && !baseGames.includes(filter) && !loading ? "All" : filter;
+  const activeFilter = filter !== "All" && !baseGames.includes(baseGameFamily(filter)) && !recordsLoading
+    ? "All"
+    : filter === "All" ? "All" : baseGameFamily(filter);
+  const activePlatform = PLATFORM_GROUPS.some((platform) => platform.key === platformFilter && availablePlatformGroups.has(platform.key))
+    ? platformFilter
+    : "all";
 
   /** The active query, normalised once so every field compares the same way. */
   const searchTerm = normalize(query);
 
-  const filtered = hacks.filter((hack) => {
+  const filtered = records.filter((hack) => {
     // The base-game filter and the search box narrow the list together.
-    if (activeFilter !== "All" && hack.baseGame !== activeFilter) return false;
+    if (activeFilter !== "All" && !matchesBaseGameFamily(hack.baseGame, activeFilter)) return false;
+    if (activePlatform !== "all" && platformGroupFor(hack.platform) !== activePlatform) return false;
     if (!searchTerm) return true;
     return [
       hack.title,
@@ -143,6 +164,7 @@ export default function Hacks() {
   const sorted = [...filtered].sort((a, b) => {
     if (sort === "name") return a.title.localeCompare(b.title);
     if (sort === "rating") return b.rating - a.rating;
+    if (sort === "random") return randomRank(a.id, randomSeed) - randomRank(b.id, randomSeed) || a.title.localeCompare(b.title);
     // Newest upload first (same direction as every other page's created_at
     // order); title breaks ties so equal timestamps keep a stable order.
     if (sort === "date")
@@ -150,21 +172,27 @@ export default function Hacks() {
     return 0;
   });
 
+  const paginationKey = `${searchTerm}::${activeFilter}::${activePlatform}::${sort}::${sorted.map((hack) => hack.id).join("|")}`;
+  const visibleCount = pagination.key === paginationKey ? pagination.count : PAGE_SIZE;
+  const visibleHacks = sorted.slice(0, visibleCount);
+  const moreCount = Math.max(0, sorted.length - visibleHacks.length);
+  const hasRefinements = Boolean(searchTerm) || activeFilter !== "All" || activePlatform !== "all";
+
   return (
     <PageWrapper>
       <PageHero
         eyebrow="Library"
         title="ROM Hacks"
-        lede="Fan-made Pokémon adventures — search, filter by base game, sort by rating, and dive in."
+        lede="Fan-made Pokémon adventures — compare original games, platforms and ratings, then explore each release in detail."
       />
 
       <div className="shell band-tight">
         {/* Filters toolbar */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={reduced ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: DUR.component, delay: 0.1, ease: EASE.out }}
-          className="glass sticky top-20 z-30 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl px-5 py-4"
+          transition={{ duration: reduced ? 0 : DUR.component, delay: reduced ? 0 : 0.1, ease: EASE.out }}
+          className="glass relative z-10 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl px-5 py-4"
         >
           {/* SEARCH — instant filter across every searchable field */}
           <div className="relative w-full sm:w-72 lg:w-80">
@@ -210,16 +238,28 @@ export default function Hacks() {
           <span className="type-overline text-neutral-500">Refine</span>
 
           <select
-            aria-label="Filter by base game"
+            aria-label="Filter by original game or project type"
             className="input w-auto cursor-pointer"
             value={activeFilter}
             onChange={(e) => setFilter(e.target.value)}
           >
-            <option value="All">All Games</option>
+            <option value="All">All games &amp; project types</option>
             {baseGames.map((game) => (
               <option key={game} value={game}>
                 {game}
               </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by platform"
+            className="input w-auto cursor-pointer"
+            value={activePlatform}
+            onChange={(e) => setPlatformFilter(e.target.value)}
+          >
+            <option value="all">All Platforms</option>
+            {PLATFORM_GROUPS.filter((platform) => availablePlatformGroups.has(platform.key)).map((platform) => (
+              <option key={platform.key} value={platform.key}>{platform.label}</option>
             ))}
           </select>
 
@@ -232,6 +272,7 @@ export default function Hacks() {
             <option value="name">Sort by Name</option>
             <option value="rating">Sort by Rating</option>
             <option value="date">Sort by Latest</option>
+            <option value="random">Random Order</option>
           </select>
 
           <span
@@ -242,52 +283,112 @@ export default function Hacks() {
           </span>
         </motion.div>
 
-        {/* Grid */}
-        {loading ? (
-          <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <Skeleton key={i} variant="card" className="h-full" />
-            ))}
-          </div>
-        ) : sorted.length === 0 ? (
-          <div className="panel mt-10 flex flex-col items-center gap-3 px-6 py-16 text-center">
-            <span className="text-3xl" aria-hidden="true">
-              {searchTerm ? "🔍" : "🕹️"}
-            </span>
-            <p className="text-neutral-400">
-              {searchTerm ? (
-                <>
-                  No hacks match{" "}
-                  <span className="font-medium text-neutral-200">“{query.trim()}”</span>.
-                </>
-              ) : (
-                "No hacks match this filter yet."
-              )}
-            </p>
+        {hasRefinements && (
+          <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Active filters">
+            <span className="mr-1 text-xs font-medium uppercase tracking-[0.16em] text-neutral-500">Showing</span>
             {searchTerm && (
-              <button
-                type="button"
-                onClick={clearSearch}
-                className="mt-1 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-neutral-200 transition duration-300 hover:border-white/40 hover:bg-white/10"
-              >
-                Clear search
+              <button type="button" onClick={() => setQuery("")} className="max-w-full truncate rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-neutral-300 hover:border-brand/50 hover:text-white">
+                “{query}” <span aria-hidden="true">×</span>
               </button>
             )}
+            {activeFilter !== "All" && (
+              <button type="button" onClick={() => setFilter("All")} className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-neutral-300 hover:border-brand/50 hover:text-white">
+                {activeFilter} <span aria-hidden="true">×</span>
+              </button>
+            )}
+            {activePlatform !== "all" && (
+              <button type="button" onClick={() => setPlatformFilter("all")} className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-neutral-300 hover:border-brand/50 hover:text-white">
+                {PLATFORM_GROUPS.find((platform) => platform.key === activePlatform)?.label} <span aria-hidden="true">×</span>
+              </button>
+            )}
+            <button type="button" onClick={() => { setQuery(""); setFilter("All"); setPlatformFilter("all"); }} className="ml-1 text-xs text-brand-300 underline decoration-brand-300/40 underline-offset-4 hover:text-white">
+              Clear filters
+            </button>
           </div>
-        ) : (
-          <motion.div
-            key={`${activeFilter}-${sort}`}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: DUR.component, ease: EASE.out }}
-            className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            {sorted.map((hack, i) => (
-              <HackCard key={hack.id} {...hack} index={i} />
-            ))}
-          </motion.div>
         )}
       </div>
+
+      {(recordsLoading || sorted.length > 0) && (
+        <PokeballDeck
+          hacks={sorted}
+          loading={recordsLoading}
+          shuffleKey={`${activeFilter}::${activePlatform}::${sort}`}
+          eyebrow="The collection · filtered deck"
+          title="Deal your next adventure."
+          description="Every card leads to a new world. Narrow the collection with filters, or shuffle the full deck and let chance choose your next story."
+        />
+      )}
+
+      <section className="relative isolate overflow-hidden border-t border-white/10" aria-labelledby="hack-results-heading">
+        <div className="shell band">
+          <div className="mb-10 flex flex-col gap-5 md:mb-12 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-3xl">
+              <p className="eyebrow">The complete collection · {sorted.length} {sorted.length === 1 ? "release" : "releases"}</p>
+              <h2 id="hack-results-heading" className="mt-4 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">Compare the adventures.</h2>
+              <p className="type-lede mt-4 max-w-2xl">Browse every matching project with its artwork, creator, original game, platform, rating and description. Open a release to check its setup and download details.</p>
+            </div>
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-neutral-500">Page {Math.max(1, Math.ceil(visibleHacks.length / PAGE_SIZE))} of {Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))} · {PAGE_SIZE} cards at a time</p>
+          </div>
+
+          {loading ? (
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 xl:gap-6" aria-label="Loading adventure cards">
+              {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-[31rem] w-full rounded-2xl" />)}
+            </div>
+          ) : sorted.length === 0 ? (
+            <div className="glass rounded-3xl border border-white/10 px-6 py-16 text-center">
+              <p className="font-display text-2xl font-semibold text-white">No adventures match those filters.</p>
+              <p className="mt-3 text-sm text-neutral-400">Try a shorter search or clear one of the selected filters.</p>
+              <button type="button" onClick={() => { setQuery(""); setFilter("All"); setPlatformFilter("all"); }} className="btn-hero-ghost mt-6">Reset the collection</button>
+            </div>
+          ) : (
+            <>
+              <div className="hack-results-grid grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3 xl:gap-6">
+                {visibleHacks.map((hack, index) => (
+                  <HackCard key={hack.id} {...hack} variant="grid" index={index % PAGE_SIZE} tilt />
+                ))}
+              </div>
+
+              {moreCount > 0 && (
+                <div className="mt-12 flex flex-col items-center gap-3 text-center">
+                  <p className="text-sm text-neutral-500">Showing {visibleHacks.length} of {sorted.length} matching adventures</p>
+                  <button type="button" onClick={() => setPagination({ key: paginationKey, count: Math.min(visibleCount + PAGE_SIZE, sorted.length) })} className="btn-hero-ghost">
+                    Load {Math.min(PAGE_SIZE, moreCount)} more cards
+                  </button>
+                </div>
+              )}
+              {moreCount === 0 && sorted.length > PAGE_SIZE && (
+                <p className="mt-10 text-center text-xs font-mono uppercase tracking-[0.16em] text-neutral-600">You have reached the end of the collection</p>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="relative isolate overflow-hidden border-t border-white/10 bg-ink-900/25" aria-labelledby="hack-player-guide">
+        <div className="shell band">
+          <div className="max-w-3xl">
+            <p className="eyebrow">Before you start a new save</p>
+            <h2 id="hack-player-guide" className="mt-4 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">Three checks make a better playthrough.</h2>
+            <p className="type-lede mt-4">ROM hacks are fan projects with different formats and requirements. A quick check before downloading can save time and protect your progress.</p>
+          </div>
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {[
+              { number: "01", title: "Match the original game", text: "A patch usually expects a clean copy of a specific game and region. Check the release notes before applying it.", to: "/guides#formats", action: "Understand patch formats" },
+              { number: "02", title: "Check your platform", text: "Confirm whether the project is made for a handheld emulator, a desktop setup or a standalone fan-game engine.", to: "/emulators", action: "Explore emulator options" },
+              { number: "03", title: "Keep your save safe", text: "Back up your save before changing versions, applying cheats or moving a game between devices.", to: "/guides#saves", action: "Read the save guide" },
+            ].map((item, index) => (
+              <motion.article key={item.number} initial={reduced ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} whileHover={reduced ? undefined : { y: -6, rotateX: 2, rotateY: index % 2 ? -1.5 : 1.5, z: 14 }} viewport={{ once: true, margin: "0px 0px -10% 0px" }} transition={{ duration: reduced ? 0 : 0.45, delay: reduced ? 0 : index * 0.08 }} style={{ transformPerspective: 950, transformStyle: "preserve-3d" }} className="group rounded-3xl border border-white/10 bg-white/[0.025] p-6 transition-colors hover:border-white/20 hover:bg-white/[0.045] sm:p-7">
+                <span className="font-mono text-xs tracking-[0.18em] text-brand-300">FIELD NOTE {item.number}</span>
+                <h3 className="mt-6 font-display text-xl font-semibold text-white sm:text-2xl">{item.title}</h3>
+                <p className="mt-3 min-h-20 text-sm leading-relaxed text-neutral-400">{item.text}</p>
+                <Link to={item.to} className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-neutral-200 transition-colors hover:text-brand-300 focus-visible:outline focus-visible:outline-brand">
+                  {item.action}<span aria-hidden="true">→</span>
+                </Link>
+              </motion.article>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <CtaBand
         eyebrow="Not sure where to start?"

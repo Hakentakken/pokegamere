@@ -2,20 +2,47 @@ import { useEffect, useState } from "react";
 import PageWrapper from "../components/PageWrapper";
 import { useSeo } from "../lib/seo";
 import Marquee from "../components/Marquee";
-import CtaBand from "../components/CtaBand";
 import Hero from "../components/home/Hero";
-import FeaturedBand from "../components/home/FeaturedBand";
 import CategoryBand, { type Category } from "../components/home/CategoryBand";
-import ProcessBand from "../components/home/ProcessBand";
-import StudioBand from "../components/home/StudioBand";
+import PlatformBand from "../components/home/PlatformBand";
 import FieldGuideBand from "../components/home/FieldGuideBand";
+import LivingWorld from "../components/living-world/LivingWorld";
+import PokeballDeck from "../components/PokeballDeck";
 import { catalogueStatic } from "../lib/catalogueStatic";
 import { normalizeImageUrl } from "../lib/imageUrl";
-import type { HackRecord } from "../components/FeaturedHack";
+import type { CatalogueCardRow, HackRecord } from "../lib/catalogue";
+import type { CatalogueData } from "../lib/catalogueStatic";
+import { Link } from "react-router-dom";
+import { catalogueCards, useCatalogue } from "../lib/catalogue";
+import { countPlatformGroups, type PlatformCount } from "../lib/platforms";
+import { baseGameFamily } from "../lib/baseGameFamilies";
 
-import { useCatalogue, catalogueCards } from "../lib/catalogue";
+type Stats = CatalogueData["counts"] | null;
+type HomeData = { latestHacks: HackRecord[]; stats: Stats; categories: Category[]; platforms: PlatformCount[] };
+const uploadTime = (value: string | null | undefined) => {
+  const parsed = Date.parse(value || "");
+  return Number.isFinite(parsed) ? parsed : 0;
+};
 
-type Stats = { hacks: number; cheats: number; emulators: number } | null;
+function buildHomeData(rows: CatalogueCardRow[], stats: Stats = null): HomeData {
+  const categoryCounts = new Map<string, number>();
+  for (const hack of rows) {
+    const family = baseGameFamily(hack.base_game);
+    categoryCounts.set(family, (categoryCounts.get(family) || 0) + 1);
+  }
+
+  const latestHacks = catalogueCards(rows)
+    .sort((a, b) => uploadTime(b.createdAt) - uploadTime(a.createdAt) || a.title.localeCompare(b.title))
+    .slice(0, 12);
+
+  return {
+    latestHacks,
+    stats,
+    categories: [...categoryCounts].map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    platforms: countPlatformGroups(rows),
+  };
+}
 
 const TICKER = [
   "ROM Hacks",
@@ -28,14 +55,6 @@ const TICKER = [
   "Fresh drops",
 ];
 
-/**
- * Home — the full arc: arrival → discovery → categories → how it works →
- * studio → call to action.
- *
- * The existing `hacks` query is unchanged. Two extra read-only queries add the
- * category breakdown and the live counts; both are optional, and the page
- * simply omits those bands if they fail.
- */
 export default function Home() {
   const initial = useCatalogue();
   useSeo({
@@ -50,100 +69,84 @@ export default function Home() {
       url: "https://www.pokesmith.com/",
     },
   });
-  const [latestHacks, setLatestHacks] = useState<HackRecord[]>(() => initial ? catalogueCards(initial).sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0,4) : []);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [stats, setStats] = useState<Stats>(null);
-  const [loading, setLoading] = useState(!initial);
-
-  const fetchLatest = async () => {
-    try {
-      const cards = await catalogueStatic.getHackCards();
-      const formatted: HackRecord[] = cards
-        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-        .slice(0, 4)
-        .map((hack) => ({
-          id: String(hack.id),
-          title: hack.title,
-          author: hack.author,
-          rating: hack.rating || 0,
-          baseGame: hack.base_game || "",
-          platform: hack.platform || "",
-          status: hack.status || "",
-          coverImage: hack.cover_image || "",
-          description: "",
-        }));
-
-      setLatestHacks(formatted);
-      setLoading(false);
-
-      // Optional enrichment — never blocks or breaks the page above.
-      void loadCategories();
-      void loadStats();
-    } catch (err) {
-      console.error(err);
-      setLoading(false);
-    }
-  };
+  const [homeData, setHomeData] = useState<HomeData | null>(() => initial ? buildHomeData(initial) : null);
+  const latestHacks = homeData?.latestHacks ?? [];
+  const stats = homeData?.stats ?? null;
+  const categories = homeData?.categories ?? [];
+  const platforms = homeData?.platforms ?? [];
+  const loading = homeData === null;
 
   useEffect(() => {
-    if (!initial) void fetchLatest();
-    else { void loadCategories(); void loadStats(); }
-  }, []);
-
-  /** Base games that actually exist in the catalogue, with counts. */
-  const loadCategories = async () => {
-    try {
-      const categoryCounts = await catalogueStatic.getCategoryCounts();
-      setCategories(
-        Object.entries(categoryCounts)
-          .slice(0, 6)
-          .map(([name, count]) => ({ name, count }))
-          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-      );
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  /** Row counts for the hero's stat strip. */
-  const loadStats = async () => {
-    try {
-      const counts = await catalogueStatic.getCounts();
-      setStats({
-        hacks: counts.hacks,
-        cheats: counts.cheats,
-        emulators: counts.emulators,
+    let active = true;
+    void catalogueStatic.getCatalogue()
+      .then((catalogue) => {
+        if (active) setHomeData(buildHomeData(catalogue.hacks, catalogue.counts));
+      })
+      .catch((error: unknown) => {
+        if (active) console.error(error);
+      })
+      .finally(() => {
+        if (active) setHomeData((current) => current ?? buildHomeData([]));
       });
-    } catch (err) {
-      console.error(err);
-    }
-  };
+    return () => { active = false; };
+  }, []);
 
   const covers = latestHacks
     .map((hack) => normalizeImageUrl(hack.coverImage))
     .filter(Boolean)
     .slice(0, 3);
-
   return (
     <PageWrapper>
-      <div className="bg-ink-950 text-white">
-        <Hero covers={covers} stats={stats} />
+      <div className="relative text-white">
+        <div className="relative isolate overflow-hidden">
+          {/* Lightweight landscape behind the hero; it never touches Supabase. */}
+          <LivingWorld />
+          <div className="relative z-10">
+            <Hero covers={covers} stats={stats} />
+          </div>
+        </div>
 
         {/* ⚡ ENERGY TICKER */}
         <div className="border-y border-white/10 bg-ink-900/60 py-3">
           <Marquee items={TICKER} label="PokéSmith — ROM hacks, cheats, emulators and game guides" />
         </div>
 
-        <FeaturedBand hacks={latestHacks} loading={loading} />
-        <FieldGuideBand />
-        <CategoryBand categories={categories} loading={loading} />
-        <ProcessBand />
-        <StudioBand />
-
-        <CtaBand
-          primary={{ label: "Browse ROM Hacks", to: "/hacks" }}
-          secondary={{ label: "Read the Q&A", to: "/qa" }}
+        <PokeballDeck
+          hacks={latestHacks}
+          loading={loading}
+          shuffleKey={latestHacks.map((hack) => hack.id).join("|")}
+          eyebrow="01 — fresh drops · from the collection"
+          title="Pick a card. Catch a new story."
+          description="Every card opens a new fan-made adventure. Roll the ball, deal another, and see where the next journey takes you."
         />
+
+        <PlatformBand platforms={platforms} loading={loading} />
+        <CategoryBand categories={categories.slice(0, 6)} loading={loading} />
+        <FieldGuideBand />
+
+        {/* Closing invitation */}
+        <section className="border-t border-white/10 py-24">
+          <div className="shell text-center">
+            <div className="max-w-2xl mx-auto">
+              <p className="eyebrow mb-4">Ready to play?</p>
+              <h2 className="type-display font-display font-bold text-white mb-6">Start your next adventure today</h2>
+              <p className="type-lede text-neutral-400 mb-10 max-w-lg mx-auto">
+                Browse the full library of ROM hacks, grab cheat codes, or find an emulator to get started.
+              </p>
+              <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
+                <Link to="/hacks" className="btn-hero group">
+                  Browse ROM Hacks
+                  <svg width="15" height="15" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">
+                    <path d="M2 7h10M8.5 3.5 12 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </Link>
+                <Link to="/emulators" className="btn-hero-ghost">
+                  Get an emulator
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </PageWrapper>
   );

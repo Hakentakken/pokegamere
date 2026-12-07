@@ -46,7 +46,7 @@ export default function StudioBand() {
           {/* Copy */}
           <div>
             <SectionHeader
-              index="04 —"
+              index="05 —"
               eyebrow="On YouTube"
               title="Watch it happen"
               className="[&_h2]:text-3xl [&_h2]:sm:text-4xl"

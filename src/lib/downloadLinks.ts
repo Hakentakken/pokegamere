@@ -25,7 +25,6 @@ export function parseDownloadLinks(value: unknown, legacyUrl?: unknown): Downloa
 
   if (Array.isArray(entries)) {
     const links = entries
-      .slice(0, 2)
       .flatMap((entry, index): DownloadLinkOption[] => {
         if (!entry || typeof entry !== "object") return [];
         const record = entry as Record<string, unknown>;

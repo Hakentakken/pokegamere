@@ -1,4 +1,10 @@
 import { fetchCatalogue } from '../server/catalogue.js'
+
+type ApiResponse = {
+  statusCode: number
+  setHeader: (name: string, value: string) => void
+  end: (body?: string) => void
+}
 // GET /sitemap-hacks.xml — dynamic hack sitemap (Vercel Serverless Function).
 //
 // Why this exists: static hosting cannot regenerate public/*.xml at runtime,
@@ -18,7 +24,8 @@ import { fetchCatalogue } from '../server/catalogue.js'
 //   works before dedicated server names are configured.
 // Configuration errors return 500; exhausted upstream retries return 503.
 // Never serve an empty or partial sitemap as a successful response.
-export default async function handler(req: any, res: any): Promise<void> {
+export default async function handler(req: unknown, res: ApiResponse): Promise<void> {
+  void req
   const SITE_URL = 'https://www.pokesmith.com'
   const SB_URL =
     process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || ''

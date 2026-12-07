@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 
+import PokemonRoamers from "./components/PokemonRoamers";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import BackToTop from "./components/BackToTop";
@@ -24,11 +25,13 @@ import Guides from "./pages/Guides";
 export default function App() {
   const { pathname } = useLocation();
   return (
-      <div className="flex min-h-screen flex-col bg-ink-950 text-neutral-200">
+      <div className="relative isolate min-h-screen bg-ink-950 text-neutral-200">
+        <PokemonRoamers />
+        <div className="relative z-[1] flex min-h-screen flex-col">
         <ScrollToTop />
         <Navbar />
 
-        <main className="relative min-w-0 flex-1">
+        <main id="main-content" className="relative min-w-0 flex-1">
           <Suspense fallback={<p className="shell py-24">Loading...</p>}>
           <Routes>
             <Route path="/about" element={<About />} />
@@ -56,6 +59,7 @@ export default function App() {
 
         <Footer />
         <BackToTop />
+        </div>
       </div>
   );
 }

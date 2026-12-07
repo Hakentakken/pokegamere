@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import SectionHeader from "../SectionHeader";
 import Skeleton from "../Skeleton";
 import Atmosphere from "../Atmosphere";
-import { DUR, EASE, stagger } from "../../lib/motion";
+import { DUR, EASE, stagger, useReducedMotionSafe } from "../../lib/motion";
 
 export type Category = { name: string; count: number };
 
@@ -11,6 +11,8 @@ type Props = {
   categories: Category[];
   loading: boolean;
 };
+
+const MotionLink = motion.create(Link);
 
 /**
  * "Choose your adventure" — the discovery chapter, driven by the base games
@@ -21,24 +23,27 @@ type Props = {
  * hero-sized background word sits behind everything as pure texture.
  */
 export default function CategoryBand({ categories, loading }: Props) {
-  // A real <a> (via Link) so crawlers can reach the filtered views; the motion
-  // wrapper keeps the exact entrance animation the button used to have.
-  const MotionLink = motion.create(Link);
-
+  const reduced = useReducedMotionSafe();
   return (
     <section className="relative isolate overflow-hidden border-t border-white/10">
       <Atmosphere tone="band" grid={false} />
 
       <div className="shell relative band">
         <SectionHeader
-          index="02 —"
-          eyebrow="By base game"
+          index="03 —"
+          eyebrow="By game or project type"
           title="Choose your adventure"
-          lede="Every hack starts life as an existing game. Pick the one you already love and see where it can go."
+          lede="From reimagined classics to standalone fan games, choose a familiar world and see how creators have reshaped it."
+          action={
+            <Link to="/hacks" className="group inline-flex items-center gap-2 text-sm font-medium text-neutral-400 transition-colors duration-300 hover:text-white">
+              <span className="link-underline">Browse every game</span>
+              <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">→</span>
+            </Link>
+          }
         />
 
         {loading ? (
-          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-14 grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-48 w-full rounded-3xl" />
             ))}
@@ -48,16 +53,18 @@ export default function CategoryBand({ categories, loading }: Props) {
             <p className="text-neutral-400">No categories yet — check back soon.</p>
           </div>
         ) : (
-          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-14 grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
             {categories.map((category, i) => (
               <MotionLink
                 key={category.name}
                 to={`/hacks?base=${encodeURIComponent(category.name)}`}
-                initial={{ opacity: 0, y: 30 }}
+                initial={reduced ? false : { opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
+                whileHover={reduced ? undefined : { y: -8, rotateX: 3, rotateY: i % 2 ? -2 : 2, z: 18 }}
                 viewport={{ once: true, margin: "0px 0px -10% 0px" }}
-                transition={{ duration: DUR.section, delay: stagger(i, 0.1), ease: EASE.out }}
+                transition={{ duration: reduced ? 0 : DUR.section, delay: reduced ? 0 : stagger(i, 0.1), ease: EASE.out }}
                 className="group edge-lit relative flex min-h-48 flex-col justify-between overflow-hidden rounded-3xl border border-white/10 bg-ink-850/40 p-6 text-left transition-[transform,border-color,background-color] duration-500 ease-cinematic hover:-translate-y-1.5 hover:border-white/20 hover:bg-ink-850/70"
+                style={{ transformPerspective: 1000, transformStyle: "preserve-3d" }}
               >
                 {/* Oversized ghost numeral behind the label */}
                 <span

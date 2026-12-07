@@ -117,17 +117,27 @@ async function writeJson(directory, name, value) {
 async function publishStagedData(stagedDir) {
   const backupDir = path.join(publicDir, `.data-backup-${process.pid}-${Date.now()}`);
   let movedCurrent = false;
+  if (existsSync(dataDir)) {
+    await rename(dataDir, backupDir);
+    movedCurrent = true;
+  }
+
   try {
-    if (existsSync(dataDir)) {
-      await rename(dataDir, backupDir);
-      movedCurrent = true;
-    }
     await rename(stagedDir, dataDir);
-    if (movedCurrent) await rm(backupDir, { recursive: true, force: true });
   } catch (error) {
-    if (existsSync(dataDir)) await rm(dataDir, { recursive: true, force: true });
-    if (movedCurrent && existsSync(backupDir)) await rename(backupDir, dataDir);
+    // If replacing the live folder fails, roll back only after we successfully
+    // moved the old folder aside. A failure on the first rename must never
+    // delete the active catalogue as part of error handling.
+    if (movedCurrent && !existsSync(dataDir) && existsSync(backupDir)) {
+      await rename(backupDir, dataDir);
+    }
     throw error;
+  }
+
+  // The new data is already live. A stale backup is safe to clean up later if
+  // Windows temporarily prevents removal (for example, while Vite is serving it).
+  if (movedCurrent) {
+    await rm(backupDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -186,6 +196,7 @@ async function main() {
       status: safeName(hack.status),
       rating: Number(hack.rating) || 0,
       cover_image: publicCoverUrl(hack.cover_image),
+      description: safeName(hack.description),
     })),
   };
 

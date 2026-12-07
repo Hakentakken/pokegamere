@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { EASE, useReducedMotionSafe } from "../../lib/motion";
 
@@ -10,15 +10,9 @@ const STAT_LABELS: { key: keyof NonNullable<Stats>; label: string }[] = [
   { key: "emulators", label: "Emulators" },
 ];
 
-/**
- * The hero's typographic sequence.
- *
- * Each beat waits for the one before it — eyebrow, wordmark, supporting line,
- * copy, actions, live counts — so the headline lands before anything competes
- * with it. Skipped entirely under reduced motion.
- */
 export default function HeroCopy({ stats }: { stats?: Stats }) {
   const reduced = useReducedMotionSafe();
+  const navigate = useNavigate();
   const from = (delay: number, distance = 18) =>
     reduced
       ? {}
@@ -27,6 +21,11 @@ export default function HeroCopy({ stats }: { stats?: Stats }) {
           animate: { opacity: 1, y: 0 },
           transition: { duration: 0.8, delay, ease: EASE.out },
         };
+
+  const pickRandom = () => {
+    const seed = Math.random().toString(36).slice(2);
+    navigate(`/hacks?sort=random&seed=${seed}`);
+  };
 
   return (
     <div className="max-w-2xl">
@@ -94,9 +93,9 @@ export default function HeroCopy({ stats }: { stats?: Stats }) {
             />
           </svg>
         </Link>
-        <Link to="/guides" className="btn-hero-ghost">
-          Read the player guide
-        </Link>
+        <button onClick={pickRandom} className="btn-hero-ghost">
+          Try a Random Hack →
+        </button>
       </motion.div>
 
       {stats && (
