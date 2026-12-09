@@ -1086,6 +1086,64 @@ html.light .keyart {
    The sphere and collectible cards are CSS 3D, so there is no WebGL boot
    sequence, canvas fallback or extra rendering engine on mobile.
    ============================================================ */
+.latest-release {
+  position: relative;
+  overflow: hidden;
+  padding-block: clamp(3.75rem, 7vw, 6rem);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  background: radial-gradient(ellipse 48% 80% at 12% 50%, rgb(162 30 42 / 0.11), transparent 75%), linear-gradient(180deg, rgb(9 9 12 / 0.72), rgb(var(--c-ink-950) / 0.96));
+}
+.latest-release__heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; margin-bottom: 1.7rem; }
+.latest-release__heading > div { max-width: 48rem; }
+.latest-release__heading .eyebrow { display: flex; align-items: center; gap: 0.55rem; }
+.latest-release__heading h2 { margin-top: 0.8rem; color: rgb(var(--c-white)); font-family: var(--font-display, inherit); font-size: clamp(2rem, 4vw, 3.6rem); font-weight: 760; letter-spacing: -0.05em; line-height: 1; text-wrap: balance; }
+.latest-release__heading p:last-child { max-width: 41rem; margin-top: 0.8rem; color: rgb(var(--c-n-400)); font-size: clamp(0.92rem, 1.3vw, 1.05rem); line-height: 1.65; }
+.latest-release__stamp { flex: 0 0 auto; padding: 0.5rem 0.7rem; border: 1px solid rgb(248 113 113 / 0.34); border-radius: 0.45rem; color: rgb(252 165 165 / 0.88); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; letter-spacing: 0.17em; line-height: 1.45; text-align: center; }
+.latest-release__panel { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); overflow: hidden; border: 1px solid rgb(255 255 255 / 0.13); border-radius: 1.2rem; background: linear-gradient(130deg, rgb(24 19 22 / 0.96), rgb(11 12 16 / 0.98) 68%); box-shadow: 0 30px 90px rgb(0 0 0 / 0.3), inset 0 1px rgb(255 255 255 / 0.04); }
+.latest-release__art-wrap { position: relative; min-width: 0; min-height: 25rem; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 50% 50%, #39232a, #101116 72%); }
+.latest-release__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.latest-release__image { transition: filter 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1); }
+.latest-release__image--hidden { filter: blur(13px) brightness(0.24) saturate(0.38); transform: scale(1.09); }
+.latest-release__image--revealed { filter: none; transform: scale(1); }
+.latest-release__art-shade { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0.34), transparent 28% 62%, rgb(0 0 0 / 0.48)); pointer-events: none; transition: opacity 420ms ease; }
+.is-revealed .latest-release__art-shade { opacity: 0.48; }
+.latest-release__art-label { position: absolute; z-index: 2; top: 1rem; left: 1rem; max-width: calc(100% - 2rem); overflow: hidden; padding: 0.5rem 0.65rem; border: 1px solid rgb(255 255 255 / 0.24); border-radius: 999px; background: rgb(8 9 12 / 0.65); color: rgb(255 255 255 / 0.78); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; letter-spacing: 0.12em; text-overflow: ellipsis; white-space: nowrap; backdrop-filter: blur(10px); }
+.latest-release__ball-stage { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; }
+.latest-release__ball-button { display: flex; flex-direction: column; align-items: center; gap: 0.85rem; padding: 1rem; border: 0; background: transparent; color: white; cursor: pointer; }
+.latest-release__ball-button:focus-visible { outline: 2px solid #ff958b; outline-offset: 3px; }
+.latest-release__ball { position: relative; display: block; width: clamp(7.8rem, 15vw, 11rem); aspect-ratio: 1; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 50%; background: radial-gradient(ellipse 24% 11% at 24% 14%, rgb(255 255 255 / 0.45), transparent 80%), linear-gradient(180deg, #fa655b 0 46.5%, #17181d 47% 53%, #eeeae2 53.5% 100%); box-shadow: 0 22px 55px rgb(0 0 0 / 0.58), 0 0 46px rgb(224 54 61 / 0.3), inset -16px -18px 25px rgb(0 0 0 / 0.22); }
+.latest-release__ball span { position: absolute; top: 50%; left: 50%; width: 26%; aspect-ratio: 1; border: 5px solid #26272d; border-radius: 50%; background: radial-gradient(circle at 35% 25%, white, #cfd1d4 70%, #737780); box-shadow: 0 3px 10px rgb(0 0 0 / 0.5), inset 0 1px 3px white; transform: translate(-50%, -50%); }
+.latest-release__ball-caption { color: white; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.67rem; font-weight: 700; letter-spacing: 0.2em; text-shadow: 0 2px 8px black; }
+.latest-release__copy { display: flex; min-width: 0; min-height: 25rem; align-items: center; padding: clamp(1.5rem, 4vw, 3.5rem); }
+.latest-release__clue, .latest-release__revealed-copy { width: 100%; }
+.latest-release__micro-label { display: flex; align-items: center; gap: 0.55rem; color: rgb(252 165 165 / 0.85); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.63rem; letter-spacing: 0.15em; }
+.latest-release__micro-label span { width: 0.43rem; height: 0.43rem; border-radius: 50%; background: #fa655b; box-shadow: 0 0 12px rgb(250 101 91 / 0.7); }
+.latest-release__clue h3, .latest-release__revealed-copy h3 { margin-top: 1rem; color: white; font-family: var(--font-display, inherit); font-size: clamp(1.8rem, 3.2vw, 3rem); font-weight: 760; letter-spacing: -0.045em; line-height: 1.03; text-wrap: balance; }
+.latest-release__clue > p:not(.latest-release__micro-label), .latest-release__description { max-width: 34rem; margin-top: 1rem; color: rgb(255 255 255 / 0.62); font-size: 0.95rem; line-height: 1.7; }
+.latest-release__description { display: -webkit-box; overflow: hidden; line-clamp: 5; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+.latest-release__reveal-link, .latest-release__open-link { display: inline-flex; min-height: 2.9rem; align-items: center; gap: 0.65rem; margin-top: 1.55rem; padding: 0 1rem; border: 1px solid rgb(248 113 113 / 0.38); border-radius: 999px; background: rgb(248 113 113 / 0.09); color: white; cursor: pointer; font-size: 0.83rem; font-weight: 650; text-decoration: none; transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease; }
+.latest-release__reveal-link:hover, .latest-release__open-link:hover { border-color: rgb(248 113 113 / 0.76); background: rgb(248 113 113 / 0.16); transform: translateY(-1px); }
+.latest-release__reveal-link:focus-visible, .latest-release__open-link:focus-visible, .latest-release__reset:focus-visible, .latest-release__empty > a:focus-visible { outline: 2px solid #ff958b; outline-offset: 3px; }
+.latest-release__creator { margin-top: 0.65rem; color: rgb(255 255 255 / 0.44); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.65rem; letter-spacing: 0.12em; }
+.latest-release__tags { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1rem; }
+.latest-release__tags span { max-width: 100%; overflow: hidden; padding: 0.38rem 0.62rem; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 999px; color: rgb(255 255 255 / 0.64); font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
+.latest-release__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
+.latest-release__reset { margin-top: 1.55rem; border: 0; background: transparent; color: rgb(255 255 255 / 0.47); cursor: pointer; font-size: 0.78rem; }
+.latest-release__reset:hover { color: white; }
+.latest-release__empty { display: flex; min-height: 11rem; align-items: center; gap: 1.1rem; padding: 1.5rem; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 1.2rem; background: rgb(17 18 23 / 0.78); }
+.latest-release__empty-ball { width: 3.25rem; aspect-ratio: 1; flex: 0 0 auto; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 50%; background: linear-gradient(#e94e4a 0 47%, #17181d 48% 53%, #ece9e2 54%); }
+.latest-release__empty h3 { color: white; font-size: 1.1rem; font-weight: 700; }
+.latest-release__empty p { margin-top: 0.35rem; color: rgb(255 255 255 / 0.5); font-size: 0.85rem; }
+.latest-release__empty > a { display: inline-flex; flex: 0 0 auto; gap: 0.45rem; margin-left: auto; color: #ff958b; font-size: 0.85rem; text-decoration: none; }
+.latest-release__panel--loading { min-height: 25rem; }
+.latest-release__art-skeleton, .latest-release__copy-skeleton span { background: linear-gradient(105deg, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.025)); }
+.latest-release__art-skeleton { min-height: 25rem; }
+.latest-release__copy-skeleton { display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: clamp(1.5rem, 4vw, 3.5rem); }
+.latest-release__copy-skeleton span { height: 0.85rem; border-radius: 999px; }
+.latest-release__copy-skeleton span:first-child { width: 42%; height: 0.55rem; }
+.latest-release__copy-skeleton span:nth-child(2) { width: 78%; height: 2.2rem; }
+.latest-release__copy-skeleton span:last-child { width: 92%; }
+
 .poke-deck {
   position: relative;
   isolation: isolate;
@@ -1215,13 +1273,23 @@ html.light .keyart {
 }
 .poke-deck__ball-anchor {
   position: absolute;
+  z-index: 2;
   top: 45%;
   right: -5%;
   width: clamp(20rem, 45vw, 39rem);
   aspect-ratio: 1;
   max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
   transform: translateY(-50%);
 }
+.poke-deck__ball-anchor:focus-visible,
+.poke-deck__card-back:focus-visible { outline: 2px solid #ff958b; outline-offset: 4px; }
+.poke-deck__ball-anchor:disabled,
+.poke-deck__card-back:disabled { cursor: default; }
 .poke-deck__ball-roll {
   position: absolute;
   inset: 0;
@@ -1299,6 +1367,10 @@ html.light .keyart {
   box-shadow: 0 26px 55px rgb(0 0 0 / 0.52), 0 4px 10px rgb(0 0 0 / 0.25);
 }
 .poke-deck__card-back {
+  padding: 0;
+  appearance: none;
+  color: inherit;
+  cursor: pointer;
   background:
     radial-gradient(circle at center, transparent 0 9%, rgb(255 255 255 / 0.85) 9.5% 10.5%, transparent 11% 18%, rgb(255 255 255 / 0.2) 18.5% 19%, transparent 19.5%),
     linear-gradient(145deg, #fb6158, #a51d30 62%, #5f1828);
@@ -1391,6 +1463,18 @@ html.light .keyart {
   flex: 1;
   flex-direction: column;
 }
+.poke-deck__card-copy-link {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  border-radius: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.poke-deck__card-copy-link:focus-visible { outline: 2px solid #ff958b; outline-offset: 2px; }
+.poke-deck__card-copy-link:hover .poke-deck__title-row h3 { color: #ff9288; }
 .poke-deck__title-row {
   display: flex;
   align-items: flex-start;
@@ -1410,8 +1494,6 @@ html.light .keyart {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.poke-deck__title-row h3 a { color: inherit; text-decoration: none; }
-.poke-deck__title-row h3 a:hover { color: #ff9288; }
 .poke-deck__type-mark {
   position: relative;
   display: block;
@@ -1472,6 +1554,7 @@ html.light .keyart {
   text-transform: uppercase;
 }
 .poke-deck__stats span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poke-deck__stats .poke-deck__details-cue { flex: 0 0 auto; color: #ff958b; font-weight: 700; }
 .poke-deck__controls {
   position: absolute;
   z-index: 5;
@@ -1569,11 +1652,26 @@ html.light .keyart {
 .poke-deck__empty span + span { color: rgb(255 255 255 / 0.45); font-size: 0.78rem; }
 
 @media (max-width: 767px) {
+  .latest-release { padding-block: 3.5rem; }
+  .latest-release__heading { align-items: flex-start; margin-bottom: 1.25rem; }
+  .latest-release__heading h2 { font-size: clamp(1.9rem, 8vw, 2.7rem); }
+  .latest-release__stamp { display: none; }
+  .latest-release__panel { grid-template-columns: minmax(0, 1fr); }
+  .latest-release__art-wrap { min-height: 0; aspect-ratio: 1.18; }
+  .latest-release__copy { min-height: 0; padding: 1.4rem; }
+  .latest-release__clue h3, .latest-release__revealed-copy h3 { font-size: clamp(1.8rem, 8vw, 2.6rem); }
+  .latest-release__panel--loading { min-height: 0; }
+  .latest-release__art-skeleton { min-height: 0; aspect-ratio: 1.18; }
+  .latest-release__copy-skeleton { min-height: 12rem; }
+  .latest-release__empty { align-items: flex-start; flex-wrap: wrap; }
+  .latest-release__empty > a { margin-left: 4.35rem; }
   .pokemon-roam-layer { inset-block-start: 3.8rem; }
-  .pokemon-roamer { width: clamp(5.2rem, 22vw, 6.5rem); }
+  .pokemon-roamer { width: clamp(5.2rem, 22vw, 6.5rem); transform-style: flat; will-change: auto; }
   .pokemon-roamer--left { top: 38%; left: -1.4rem; opacity: 0.76; }
   .pokemon-roamer--right { top: 69%; right: -1.4rem; opacity: 0.72; }
   .pokemon-roamer--far { display: none; }
+  .pokemon-roamer__shadow { display: none; }
+  .pokemon-roamer__art { transform: none; filter: none; }
 
   .poke-deck { padding-block: 4.25rem 3.5rem; }
   .poke-deck__layout { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
@@ -1595,6 +1693,11 @@ html.light .keyart {
   .poke-deck__shuffle { min-height: 2.55rem; padding-inline: 0.6rem; font-size: 0.69rem; }
 }
 @media (max-width: 380px) {
+  .latest-release__heading { margin-bottom: 1rem; }
+  .latest-release__heading .eyebrow { font-size: 0.62rem; }
+  .latest-release__art-wrap { aspect-ratio: 1.05; }
+  .latest-release__ball { width: 7rem; }
+  .latest-release__actions { gap: 0.3rem; }
   .pokemon-roamer--left { opacity: 0.52; }
   .pokemon-roamer--right { opacity: 0.5; }
   .poke-deck__stage { min-height: 31rem; }
@@ -1608,7 +1711,22 @@ html.light .keyart {
   .poke-deck__shuffle { min-height: 2.4rem; padding-inline: 0.45rem; font-size: 0.64rem; }
 }
 
+/* Keep full-size SVG noise and ambient keyframes off touch/small screens.
+   These overlays add large filtered layers without changing the content. */
+@media (pointer: coarse), (max-width: 767px) {
+  .grain::after { display: none; }
+  .atmosphere .animate-drift-a,
+  .atmosphere .animate-drift-b,
+  .atmosphere .animate-drift-c,
+  .atmosphere .animate-scan,
+  .atmosphere .animate-sweep-x { animation: none !important; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .latest-release__image,
+  .latest-release__art-shade,
+  .latest-release__reveal-link,
+  .latest-release__open-link { transition: none; }
   .pokemon-roamer { will-change: auto; }
   .poke-deck__arrow,
   .poke-deck__shuffle { transition: none; }

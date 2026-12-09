@@ -1,8 +1,14 @@
 {
   "id": "244e5fc4-3162-4951-87d5-2e5c1b07777b",
-  "title": "Les Aventures de Régis (Pokémon Adventures of Gary) v0.5.4",
+  "title": "Pokémon Adventures of Gary",
   "description": "Step into Kanto from the other side of its most famous rivalry. As Régis Chen—the ambitious grandson of Professor Chen—you set out from Pallet Town before Sacha, determined to become the greatest Pokémon Master while the familiar journey unfolds through Régis’s eyes. Team Rocket, the rivalry with Sacha, and a revisited Kanto frame a story about the parts of the adventure usually left unseen.\n\nThis PSDK-built PC fangame spans three chapters and nine badges, with roughly 20–25 hours of story content plus side quests across the routes. A redesigned menu and tablet interface, Pokémonture rides in place of HMs, route experts, signature attacks, reworked capture and evolution pacing, Normal/Hard/Nuzlocke modes, and online community features give the journey its own identity. French and English are supported.",
-  "download_link": "https://discord.com/invite/zF8EwYmb5Z",
+  "download_link": "https://launcher.les-aventures-de-regis.com/",
+  "download_links": [
+    {
+      "name": "Download Adventures Of Gary",
+      "url": "https://launcher.les-aventures-de-regis.com/"
+    }
+  ],
   "screenshots": "[\"https://les-aventures-de-regis.com/assets/img/screen_1.png\",\"https://les-aventures-de-regis.com/assets/img/screen_2.png\",\"https://les-aventures-de-regis.com/assets/img/screen_3.png\",\"https://les-aventures-de-regis.com/assets/img/screen_4.png\",\"https://les-aventures-de-regis.com/assets/img/screen_5.png\",\"https://les-aventures-de-regis.com/assets/img/screen_6.png\"]",
   "features": [
     "Redesigned Menu",

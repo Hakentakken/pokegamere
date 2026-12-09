@@ -8,6 +8,7 @@ import PlatformBand from "../components/home/PlatformBand";
 import FieldGuideBand from "../components/home/FieldGuideBand";
 import LivingWorld from "../components/living-world/LivingWorld";
 import PokeballDeck from "../components/PokeballDeck";
+import LatestReleaseReveal from "../components/home/LatestReleaseReveal";
 import { catalogueStatic } from "../lib/catalogueStatic";
 import { normalizeImageUrl } from "../lib/imageUrl";
 import type { CatalogueCardRow, HackRecord } from "../lib/catalogue";
@@ -110,6 +111,12 @@ export default function Home() {
         <div className="border-y border-white/10 bg-ink-900/60 py-3">
           <Marquee items={TICKER} label="PokéSmith — ROM hacks, cheats, emulators and game guides" />
         </div>
+
+        <LatestReleaseReveal
+          key={latestHacks[0]?.id ?? "latest-release"}
+          hack={latestHacks[0] ?? null}
+          loading={loading}
+        />
 
         <PokeballDeck
           hacks={latestHacks}

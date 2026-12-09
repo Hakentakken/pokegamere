@@ -1,10 +1,10 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { Link } from "react-router-dom";
 import CoverImage from "./CoverImage";
 import SceneBoundary from "./SceneBoundary";
 import type { HackRecord } from "../lib/catalogue";
-import { useReducedMotionSafe } from "../lib/motion";
+import { useMotionPrefs } from "../lib/motion";
 
 const PokeballScene = lazy(() => import("./PokeballScene"));
 
@@ -34,12 +34,12 @@ export default function PokeballDeck({
   title,
   description,
 }: Props) {
-  const reduced = useReducedMotionSafe();
+  const { reduced, coarse } = useMotionPrefs();
   const [manualOrder, setManualOrder] = useState<DeckOrder | null>(null);
   const [selection, setSelection] = useState<Selection>({ scope: shuffleKey, index: 0 });
   const [direction, setDirection] = useState(1);
   const [shuffleCount, setShuffleCount] = useState(0);
-  const ballRef = useRef<HTMLDivElement>(null);
+  const ballRef = useRef<HTMLButtonElement>(null);
   const ballVisible = useInView(ballRef, { once: false, margin: "180px 0px" });
   const sceneEnabled = useInView(ballRef, { once: true, margin: "180px 0px" });
   const [ballReady, setBallReady] = useState(false);
@@ -75,10 +75,25 @@ export default function PokeballDeck({
       const j = Math.floor(Math.random() * (i + 1));
       [next[i], next[j]] = [next[j], next[i]];
     }
+    // Make every shuffle visibly deal a different release, even when the
+    // random permutation happens to leave the current card on top.
+    if (active && next[0]?.id === active.id) [next[0], next[1]] = [next[1], next[0]];
     setDirection(Math.random() < 0.5 ? -1 : 1);
     setManualOrder({ scope, ids: next.map((hack) => hack.id) });
     setSelection({ scope, index: 0 });
     setShuffleCount((count) => count + 1);
+  };
+
+  const shuffleFromCardEdge = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest("a, button")) return;
+    shuffle();
+  };
+
+  const shuffleFromStage = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest("a, button, .poke-deck__card")) return;
+    shuffle();
   };
 
   const cardKey = active ? `${active.id}:${shuffleKey}:${shuffleCount}` : "empty";
@@ -105,44 +120,59 @@ export default function PokeballDeck({
           )}
         </div>
 
-        <div className="poke-deck__stage" aria-busy={loading}>
+        <div className="poke-deck__stage" aria-busy={loading} onClick={shuffleFromStage}>
           <div className="poke-deck__orbit poke-deck__orbit--one" aria-hidden="true" />
           <div className="poke-deck__orbit poke-deck__orbit--two" aria-hidden="true" />
           <div className="poke-deck__ground" aria-hidden="true" />
 
-          <div ref={ballRef} className="poke-deck__ball-anchor" aria-hidden="true">
+          <button
+            ref={ballRef}
+            type="button"
+            className="poke-deck__ball-anchor"
+            onClick={shuffle}
+            disabled={total < 2}
+            aria-label="Shuffle to another adventure"
+          >
             <motion.div
-              key={`ball:${cardKey}`}
+              key={`ball:${shuffleCount}`}
               className="poke-deck__ball-roll"
-              initial={reduce ? false : { x: direction * -48, rotateZ: direction * -38 }}
+              initial={reduce ? false : { x: direction * -24, rotateZ: direction * -16 }}
               animate={{ x: 0, rotateZ: 0 }}
-              transition={{ duration: reduce ? 0 : 0.75, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: reduce ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div className={`poke-deck__ball${ballReady ? " poke-deck__ball--fallback-hidden" : ""}`}>
+              <div className={`poke-deck__ball${ballReady && !coarse ? " poke-deck__ball--fallback-hidden" : ""}`}>
                 <span className="poke-deck__ball-button"><span /></span>
               </div>
               <SceneBoundary onError={() => setBallReady(false)}>
                 <Suspense fallback={null}>
-                  {sceneEnabled && <PokeballScene reducedMotion={reduce} visible={ballVisible} onReady={markBallReady} />}
+                  {sceneEnabled && !coarse && <PokeballScene reducedMotion={reduce} visible={ballVisible} onReady={markBallReady} />}
                 </Suspense>
               </SceneBoundary>
             </motion.div>
-          </div>
+          </button>
 
           <div className="poke-deck__stack" aria-live="off">
-            <motion.div
-              key={`back-a:${cardKey}`}
+            <motion.button
+              key={`back-a:${shuffleCount}`}
+              type="button"
+              onClick={shuffle}
+              disabled={total < 2}
+              aria-label="Shuffle the adventure cards"
               className="poke-deck__card-back poke-deck__card-back--a"
-              initial={reduce ? false : { opacity: 0, x: 34, y: -10, rotateZ: 11 }}
+              initial={reduce ? false : { opacity: 0, x: 12, y: -4, rotateZ: 13 }}
               animate={{ opacity: 1, x: 0, y: 0, rotateZ: 10 }}
-              transition={{ duration: reduce ? 0 : 0.55, delay: reduce ? 0 : 0.06 }}
+              transition={{ duration: reduce ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
             />
-            <motion.div
-              key={`back-b:${cardKey}`}
+            <motion.button
+              key={`back-b:${shuffleCount}`}
+              type="button"
+              onClick={shuffle}
+              disabled={total < 2}
+              aria-label="Shuffle the adventure cards"
               className="poke-deck__card-back poke-deck__card-back--b"
-              initial={reduce ? false : { opacity: 0, x: -34, y: 14, rotateZ: -11 }}
+              initial={reduce ? false : { opacity: 0, x: -12, y: 5, rotateZ: -11 }}
               animate={{ opacity: 1, x: 0, y: 0, rotateZ: -8 }}
-              transition={{ duration: reduce ? 0 : 0.55, delay: reduce ? 0 : 0.1 }}
+              transition={{ duration: reduce ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
             />
 
             {loading ? (
@@ -158,10 +188,13 @@ export default function PokeballDeck({
                     key={cardKey}
                     custom={direction}
                     className="poke-deck__card"
+                    onClick={shuffleFromCardEdge}
                     initial={reduce ? false : { opacity: 0, x: direction * 82, y: 24, rotateY: direction * 28, scale: 0.94 }}
                     animate={entering}
-                    exit={reduce ? undefined : { opacity: 0, x: direction * -74, y: -12, rotateY: direction * -24, scale: 0.94 }}
-                    transition={{ duration: reduce ? 0 : 0.48, ease: [0.22, 1, 0.36, 1] }}
+                    exit={reduce ? undefined : { opacity: 0, x: direction * -42, y: -5, rotateY: direction * -18, scale: 0.97 }}
+                    transition={reduce
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 390, damping: 33, mass: 0.72 }}
                   >
                     <div className="poke-deck__card-inner">
                       <div className="poke-deck__card-topline">
@@ -184,9 +217,10 @@ export default function PokeballDeck({
                         <span className="poke-deck__art-status">{active.status || "NEW ADVENTURE"}</span>
                       </Link>
 
-                      <div className="poke-deck__card-copy">
+                      <Link to={hackHref(active)} className="poke-deck__card-copy-link">
+                        <div className="poke-deck__card-copy">
                         <div className="poke-deck__title-row">
-                          <h3><Link to={hackHref(active)}>{active.title}</Link></h3>
+                          <h3>{active.title}</h3>
                           <span className="poke-deck__type-mark" aria-label="Poké Ball themed card" />
                         </div>
                         <p className="poke-deck__byline">TRAINER · {active.author || "UNKNOWN"}</p>
@@ -196,8 +230,10 @@ export default function PokeballDeck({
                         <div className="poke-deck__stats">
                           <span>{active.baseGame || "FAN GAME"}</span>
                           <span>{active.platform || "MULTI-PLATFORM"}</span>
+                          <span className="poke-deck__details-cue">DETAILS ↗</span>
                         </div>
-                      </div>
+                        </div>
+                      </Link>
                     </div>
                   </motion.article>
                 )}

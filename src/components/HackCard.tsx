@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import CoverImage from "./CoverImage";
 import { MetaChips, Stars } from "./HackMeta";
-import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
+import { DUR, EASE, useMotionPrefs } from "../lib/motion";
 
 type Props = {
   id: string;
@@ -49,7 +49,8 @@ export default function HackCard({
   id, slug, title, author, rating, baseGame, platform, status, coverImage, description,
   variant = "grid", index = 0, showActions = true, tilt = false,
 }: Props) {
-  const reduced = useReducedMotionSafe();
+  const { reduced, coarse } = useMotionPrefs();
+  const useTilt = tilt && !reduced && !coarse;
   const [resolvedSlug, setResolvedSlug] = useState(slug);
   useEffect(() => { let active = true; if (!slug) void slugForId(id, title).then(value => { if (active) setResolvedSlug(value); }); return () => { active = false; }; }, [id, title, slug]);
   const to = (slug || resolvedSlug) ? `/hacks/${slug || resolvedSlug}` : `/hack/${id}`;
@@ -74,13 +75,13 @@ export default function HackCard({
   return (
     <motion.article
       onPointerMove={trackLight}
-      initial={reduced ? false : { opacity: 0, y: 26 }}
+      initial={reduced || coarse ? false : { opacity: 0, y: 26 }}
       whileInView={{ opacity: 1, y: 0 }}
-      whileHover={tilt && !reduced ? { y: -7, rotateX: 2.5, rotateY: -1.5, z: 18 } : undefined}
+      whileHover={useTilt ? { y: -7, rotateX: 2.5, rotateY: -1.5, z: 18 } : undefined}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }}
-      transition={{ duration: reduced ? 0 : DUR.section, delay: reduced ? 0 : Math.min(index, 5) * 0.07, ease: EASE.out }}
-      style={tilt ? { transformPerspective: 1050, transformStyle: "preserve-3d" } : undefined}
-      className={`group glass edge-lit relative flex h-full flex-col overflow-hidden rounded-2xl transition-[border-color,box-shadow,transform] duration-500 ease-cinematic hover:-translate-y-1 hover:border-white/20 hover:shadow-panel ${tilt ? "hack-card-3d" : ""} ${
+      transition={{ duration: reduced || coarse ? 0 : DUR.section, delay: reduced || coarse ? 0 : Math.min(index, 5) * 0.07, ease: EASE.out }}
+      style={useTilt ? { transformPerspective: 1050, transformStyle: "preserve-3d" } : undefined}
+      className={`group glass edge-lit relative flex h-full flex-col overflow-hidden rounded-2xl transition-[border-color,box-shadow,transform] duration-500 ease-cinematic hover:-translate-y-1 hover:border-white/20 hover:shadow-panel ${useTilt ? "hack-card-3d" : ""} ${
         // Rail cards are deliberately wide: they must overflow the container so
         // the showcase rail is actually scrollable on desktop, not just on mobile.
         rail ? "w-[min(19rem,80vw)] sm:w-[22rem] lg:w-[25rem]" : ""
@@ -95,7 +96,7 @@ export default function HackCard({
           alt={title}
           zoom
           className="absolute inset-0 h-full w-full"
-          imgClassName={`hack-card-art transition-[opacity,transform] duration-[1200ms] ease-cinematic group-hover:scale-[1.08] ${tilt ? "hack-card-art--depth" : ""}`}
+          imgClassName={`hack-card-art transition-[opacity,transform] duration-[1200ms] ease-cinematic group-hover:scale-[1.08] ${useTilt ? "hack-card-art--depth" : ""}`}
           scrimClassName="bg-gradient-to-t from-black/85 via-black/25 to-transparent"
         />
 

@@ -1,9 +1,15 @@
 {
   "id": "d9d768fd-c733-418e-94a3-7409e52e267e",
   "title": "Celia's Stupid Romhack: A Pokémon Puzzle Adventure",
-  "description": "A one-of-a-kind puzzle-adventure hack that throws out the usual formula. Set in a reimagined Kanto, it's packed with custom writing, hidden secrets, and creative challenges designed to make you think — not just grind. Best enjoyed with friends watching along.",
+  "description": "Celia's Stupid Romhack turns a familiar trip through Kanto into a comedy puzzle adventure. Places, conversations and encounters that might normally be routine become opportunities to question your assumptions about Pokémon. Progress depends on noticing details and trying inventive solutions, with rewritten dialogue and unexpected situations giving familiar locations a new purpose.\n\nCustom art and music support the game's playful tone, while its hint systems provide help when a puzzle stops making sense. Catching and investigating Pokémon also matter beyond building a strong battle team: completing the Pokédex can reveal additional secrets. The full release is playable from beginning to end, making this a complete FireRed-based adventure rather than one of the earlier demos. Its appeal is the pleasure of working things out, especially for players who enjoy exploring unusual ideas or solving puzzles with friends watching along.",
   "download_link": "https://drive.google.com/file/d/1xwVYREcSKiYGFFxR0hVns2lwVEVShwZC/view",
-  "screenshots": "[\"[\\\"https://lh3.googleusercontent.com/d/1InwJ2GaWOvIgQTIwvhSkN_ERWT8IQ07U=w1000\",\"https://lh3.googleusercontent.com/d/1-0DFrfrX-Ihq4S4FLruAuhEJJtdEDCi9=w1000\",\"https://lh3.googleusercontent.com/d/19lorBbL4KcGamSby8BfxV0jg7G3_A_l8=w1000\",\"https://lh3.googleusercontent.com/d/1sv4HLwjfX_EZewjsuRbUU-oNv5DphT3i=w1000\",\"https://lh3.googleusercontent.com/d/1S9lp2Mha9aCCaAiWttRq6k0_RVHvDMz4=w1000\",\"https://lh3.googleusercontent.com/d/1H8Fxpr91HQhAntCS5C6bnt_zx28zOjvI=w1000\",\"https://lh3.googleusercontent.com/d/1Jly6YOj9Lp3aLPmUDqhwSrTu4ilr-oep=w1000\",\"https://lh3.googleusercontent.com/d/1SWOzWYCXTAaEHziFSsH8woTQiwJF1K06=w1000\",\"https://lh3.googleusercontent.com/d/183vzRMkYuu9xbSutj1a9FdLWpsFu1jQw=w1000\\\"]\"]",
+  "download_links": [
+    {
+      "name": "Download 1",
+      "url": "https://drive.google.com/file/d/1xwVYREcSKiYGFFxR0hVns2lwVEVShwZC/view"
+    }
+  ],
+  "screenshots": "[\"https://lh3.googleusercontent.com/d/1InwJ2GaWOvIgQTIwvhSkN_ERWT8IQ07U=w1000\",\"https://lh3.googleusercontent.com/d/1-0DFrfrX-Ihq4S4FLruAuhEJJtdEDCi9=w1000\",\"https://lh3.googleusercontent.com/d/19lorBbL4KcGamSby8BfxV0jg7G3_A_l8=w1000\",\"https://lh3.googleusercontent.com/d/1sv4HLwjfX_EZewjsuRbUU-oNv5DphT3i=w1000\",\"https://lh3.googleusercontent.com/d/1S9lp2Mha9aCCaAiWttRq6k0_RVHvDMz4=w1000\",\"https://lh3.googleusercontent.com/d/1H8Fxpr91HQhAntCS5C6bnt_zx28zOjvI=w1000\",\"https://lh3.googleusercontent.com/d/1Jly6YOj9Lp3aLPmUDqhwSrTu4ilr-oep=w1000\",\"https://lh3.googleusercontent.com/d/1SWOzWYCXTAaEHziFSsH8woTQiwJF1K06=w1000\",\"https://lh3.googleusercontent.com/d/183vzRMkYuu9xbSutj1a9FdLWpsFu1jQw=w1000\"]",
   "features": [
     "Puzzle-based gameplay (not a traditional difficulty hack)",
     "Original, witty dialogue for every single NPC",

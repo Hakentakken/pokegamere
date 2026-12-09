@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -114,12 +114,39 @@ async function writeJson(directory, name, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
+async function copyStagedFiles(sourceDir, targetDir, relativePath = "") {
+  const entries = await readdir(path.join(sourceDir, relativePath), { withFileTypes: true });
+  for (const entry of entries) {
+    const nextPath = path.join(relativePath, entry.name);
+    if (entry.isDirectory()) {
+      await mkdir(path.join(targetDir, nextPath), { recursive: true });
+      await copyStagedFiles(sourceDir, targetDir, nextPath);
+    } else if (nextPath !== "catalogue.json") {
+      const targetPath = path.join(targetDir, nextPath);
+      await mkdir(path.dirname(targetPath), { recursive: true });
+      await copyFile(path.join(sourceDir, nextPath), targetPath);
+    }
+  }
+}
+
 async function publishStagedData(stagedDir) {
   const backupDir = path.join(publicDir, `.data-backup-${process.pid}-${Date.now()}`);
   let movedCurrent = false;
   if (existsSync(dataDir)) {
-    await rename(dataDir, backupDir);
-    movedCurrent = true;
+    try {
+      await rename(dataDir, backupDir);
+      movedCurrent = true;
+    } catch (error) {
+      // Windows can refuse to rename a directory while a local server or file
+      // scanner has it open. Keep the current folder in place and update its
+      // files individually, publishing the catalogue index last.
+      const code = error instanceof Error && "code" in error ? error.code : undefined;
+      if (process.platform !== "win32" || !["EPERM", "EBUSY", "EACCES"].includes(String(code))) throw error;
+      console.warn("Could not swap public/data on Windows; updating its files in place.");
+      await copyStagedFiles(stagedDir, dataDir);
+      await copyFile(path.join(stagedDir, "catalogue.json"), cataloguePath);
+      return;
+    }
   }
 
   try {

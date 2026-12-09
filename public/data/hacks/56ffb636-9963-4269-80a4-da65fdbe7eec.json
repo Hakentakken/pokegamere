@@ -2,7 +2,17 @@
   "id": "56ffb636-9963-4269-80a4-da65fdbe7eec",
   "title": "Pokemon Boundless Black 2",
   "description": "What if you could take your Pokémon Black 2 adventure even further and explore a whole new region with Pokémon from all nine generations? That's exactly what Pokémon Boundless Black 2 brings to the table! Built on the classic Black 2 experience, this ROM hack lets you revisit Unova before heading into Johto for a brand-new adventure. And the best part? You can build your dream team using all 1,025 Pokémon from Generations 1–9, including regional forms, with your favourite Pokémon even following you around in the overworld!\n\nBut there's much more waiting for you. Mega Evolution makes its way into the Generation V battle system, alongside Primal Reversion for Kyogre and Groudon. Even Gigantamax Pokémon have been reimagined as Mega Evolutions with their own abilities including the Mega evolutions from Legends Z-A! You'll also encounter legendary and mythical Pokémon throughout the expanded storyline, explore the Distortion World, and eventually face Red at the summit of Mt. Silver.\n\nThe adventure doesn't stop with exploration either. Expect tougher trainer battles, level caps, an improved Pokédex with DexNav, and plenty of quality-of-life improvements. You can also return to the Pokémon World Tournament for full 6v6 battles and take on new challenges in the Battle Subway. If you've been looking for a Generation V adventure that brings together almost everything Pokémon has introduced over the years, Boundless Black 2 is definitely one to keep an eye on!",
-  "download_link": "https://www.mediafire.com/file/haldihf3n034f8v/Boundless+Black+2+v1.0.8+With+OW+Pokemon.zip/file",
+  "download_link": "https://www.mediafire.com/file/i4lechaixlqob8w/Boundless+Black+2+-+Definitive+Edition.zip/file",
+  "download_links": [
+    {
+      "name": "Boundless Black 2 V1.9 Definitive Edition",
+      "url": "https://www.mediafire.com/file/i4lechaixlqob8w/Boundless+Black+2+-+Definitive+Edition.zip/file"
+    },
+    {
+      "name": "PokeDaisy",
+      "url": "https://www.mediafire.com/file/o8zf28udnpo4by0/PokeDaisy-1.7.0-beta.3-Boundless-Overworld.apk/file"
+    }
+  ],
   "screenshots": "[\"https://pokemonboundlessblack2.com/game/mega-excadrill-greninja.jpg\",\"https://i.redd.it/897350o60wvh1.jpg\",\"https://i.redd.it/hnqgf0o60wvh1.jpg\",\"https://pokemonboundlessblack2.com/game/national-dex-list.webp\",\"https://pokemonboundlessblack2.com/game/nebby-dialogue.webp\",\"https://pokemonboundlessblack2.com/game/groudon-desolate-land.webp\",\"https://pokemonboundlessblack2.com/game/yancy-curtis-choice.webp\",\"https://pokemonboundlessblack2.com/game/distortion-world-giratina.webp\",\"https://pokemonboundlessblack2.com/game/aether-dialogue.webp\",\"https://pokemonboundlessblack2.com/game/starry-vortex.webp\",\"https://pokemonboundlessblack2.com/game/xtransceiver-serena.webp\",\"https://pokemonboundlessblack2.com/game/double-battle.webp\",\"https://pokemonboundlessblack2.com/game/kalos-leaders-bracket.webp\",\"https://pokemonboundlessblack2.com/game/johto-new-bark-map-640.webp\",\"https://pokemonboundlessblack2.com/game/town-follower-384.webp\"]",
   "features": [
     "Catch and collect all 1,025 Pokémon from Generations 1–9, including regional forms.",

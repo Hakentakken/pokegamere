@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-03T07:11:33.409Z",
+  "updatedAt": "2026-12-09T17:16:20.614Z",
   "counts": {
-    "hacks": 92,
+    "hacks": 93,
     "cheats": 54,
-    "emulators": 0
+    "emulators": 1
   },
   "categories": {
     "Pokémon Emerald": 19,
@@ -15,6 +15,7 @@
     "Pokémon Emerald / pokeemerald-expansion": 3,
     "Pokemon Essentials": 2,
     "Pokémon HeartGold": 2,
+    "HeartGold": 1,
     "Pokemon Black 2": 1,
     "Pokémon Emerald (Glazed-derived hack)": 1,
     "Pokémon Emerald, Pokémon FireRed, Pokémon Platinum and Pokémon SoulSilver": 1,
@@ -31,10 +32,22 @@
     "Pokémon FireRed v1.0 (Squirrels clean ROM required for patching)": 1,
     "Pokemon HeartGold": 1,
     "Pokémon HeartGold (USA)": 1,
-    "PSDK / Pokémon SDK": 1,
+    "PSDK": 1,
     "RPGXP": 1
   },
   "hacks": [
+    {
+      "id": "154c7788-331b-4389-8078-34dd56a88586",
+      "created_at": "2026-12-06T22:32:21.490393+00:00",
+      "title": "Pokemon Kindred Gold",
+      "author": "Kindred Gold (@kindredgold)",
+      "base_game": "HeartGold",
+      "platform": "NDS",
+      "status": "completed",
+      "rating": 4.5,
+      "cover_image": "https://images.hackdex.app/pokemon-kindred-gold-version/1795974576999-0.png",
+      "description": "Ever wished you could enjoy Pokémon HeartGold all over again, but with Pokémon from newer generations, Mega Evolutions, and a much bigger role for Kanto? That's exactly what Pokémon Kindred Gold brings to the table! Built on the classic HeartGold adventure, this ROM hack changes the journey through Johto and Kanto, giving familiar characters new storylines, bringing Team Rocket further into the spotlight, and allowing you to explore Kanto much earlier than in the original game. You'll need to collect 12 Gym Badges before challenging the Pokémon League, so there's plenty of adventure ahead!\n\nBut what really makes this game stand out is how it brings Pokémon from across nine generations into the world of HeartGold. You'll find two expanded regional Pokédexes with around 400 Pokémon each, including newer species, regional forms, and Mega Evolutions from Pokémon Legends: Z-A. Even your starter selection gets a twist, with rotating Grass, Fire, and Water choices from different generations.\n\nAnd then there's Kindred Link, which takes things to another level. You can connect your adventure online, check what your friends are doing, see their teams and progress, trade Pokémon through a custom GTS, and even battle using an integrated Pokémon Showdown server. There are also community challenges where you can compete with friends, climb rankings, and earn special Pokémon gifts. Prefer playing on your own? That's completely fine too, since the online features are optional.\n\nThe Pokéwalker even makes a return, with support for Pokémon from newer generations! Add in Mega Evolution, level scaling in open-world areas, customisable interface themes, and several useful gameplay improvements, and you have a HeartGold adventure that feels surprisingly fresh. Whether you're revisiting Johto for the nostalgia or looking for a new way to experience the DS era, Kindred Gold has plenty to offer."
+    },
     {
       "id": "560b7c3d-59d7-4832-99f1-a652b60792b9",
       "created_at": "2026-12-02T21:12:00.123608+00:00",
@@ -986,13 +999,13 @@
     {
       "id": "244e5fc4-3162-4951-87d5-2e5c1b07777b",
       "created_at": "2026-10-01T10:57:36.881356+00:00",
-      "title": "Les Aventures de Régis (Pokémon Adventures of Gary) v0.5.4",
+      "title": "Pokémon Adventures of Gary",
       "author": "Raty & Ota",
-      "base_game": "PSDK / Pokémon SDK",
+      "base_game": "PSDK",
       "platform": "PC / Windows",
       "status": "beta",
       "rating": 4.4,
-      "cover_image": "https://les-aventures-de-regis.com/assets/img/logo_regis.png",
+      "cover_image": "https://les-aventures-de-regis.com/assets/img/screen_2.png",
       "description": "Step into Kanto from the other side of its most famous rivalry. As Régis Chen—the ambitious grandson of Professor Chen—you set out from Pallet Town before Sacha, determined to become the greatest Pokémon Master while the familiar journey unfolds through Régis’s eyes. Team Rocket, the rivalry with Sacha, and a revisited Kanto frame a story about the parts of the adventure usually left unseen.\n\nThis PSDK-built PC fangame spans three chapters and nine badges, with roughly 20–25 hours of story content plus side quests across the routes. A redesigned menu and tablet interface, Pokémonture rides in place of HMs, route experts, signature attacks, reworked capture and evolution pacing, Normal/Hard/Nuzlocke modes, and online community features give the journey its own identity. French and English are supported."
     },
     {
@@ -1124,8 +1137,8 @@
       "platform": "GBA",
       "status": "completed",
       "rating": 4.3,
-      "cover_image": "/img/hacks/covers/1777663460871-hack1.jpg",
-      "description": "A one-of-a-kind puzzle-adventure hack that throws out the usual formula. Set in a reimagined Kanto, it's packed with custom writing, hidden secrets, and creative challenges designed to make you think — not just grind. Best enjoyed with friends watching along."
+      "cover_image": "https://drive.google.com/file/d/1pD0vrbBMi2d5QqD6fzIVpvt1K_Dlla3D/view?usp=drivesdk",
+      "description": "Celia's Stupid Romhack turns a familiar trip through Kanto into a comedy puzzle adventure. Places, conversations and encounters that might normally be routine become opportunities to question your assumptions about Pokémon. Progress depends on noticing details and trying inventive solutions, with rewritten dialogue and unexpected situations giving familiar locations a new purpose.\n\nCustom art and music support the game's playful tone, while its hint systems provide help when a puzzle stops making sense. Catching and investigating Pokémon also matter beyond building a strong battle team: completing the Pokédex can reveal additional secrets. The full release is playable from beginning to end, making this a complete FireRed-based adventure rather than one of the earlier demos. Its appeal is the pleasure of working things out, especially for players who enjoy exploring unusual ideas or solving puzzles with friends watching along."
     },
     {
       "id": "f005d79c-08aa-48ef-b5ba-6a04f0e2ba50",

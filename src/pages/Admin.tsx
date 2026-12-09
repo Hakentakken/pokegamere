@@ -27,9 +27,11 @@ type DownloadFieldsProps = {
   fields: DownloadLinkOption[];
   idPrefix: string;
   onChange: (index: number, key: keyof DownloadLinkOption, value: string) => void;
+  onAdd: () => void;
+  onRemove: () => void;
 };
 
-function DownloadFields({ fields, idPrefix, onChange, canAdd, canRemove }: DownloadFieldsProps & { canAdd: boolean; canRemove: boolean }) {
+function DownloadFields({ fields, idPrefix, onChange, onAdd, onRemove }: DownloadFieldsProps) {
   return (
     <div className="mt-5 space-y-3">
       <p className="type-overline text-neutral-500">Download buttons</p>
@@ -59,20 +61,23 @@ function DownloadFields({ fields, idPrefix, onChange, canAdd, canRemove }: Downl
           </label>
         </div>
       ))}
-      {canAdd && (
+      {fields.length < 2 && (
         <button
-          onClick={() => setFields((current) => [...current, { name: "", url: "" }])}
+          type="button"
+          onClick={onAdd}
           className="text-sm text-brand-400 underline hover:text-brand-300 mt-2"
         >
           + Add Download Button
-        )}
-      {canRemove && fields.length > 1 && (
+        </button>
+      )}
+      {fields.length > 1 && (
         <button
-          onClick={() => setFields((current) => current.filter((_, i) => i < fields.length - 1))}
+          type="button"
+          onClick={onRemove}
           className="text-sm text-red-400 underline hover:text-red-300 mt-2"
         >
           Remove Download Button
-        }}
+        </button>
       )}
     </div>
   );
@@ -86,6 +91,7 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("hack");
   const [publishNotice, setPublishNotice] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const showPublishReminder = (action: "saved" | "deleted") => {
     const verb = action === "deleted" ? "Deleted" : "Saved";
@@ -150,35 +156,49 @@ export default function Admin() {
   const EMULATOR_COLUMNS = "id, created_at, name, platform, description";
 
   async function fetchAll() {
-    const { data: hacksData } = await supabase
-      .from("hacks")
-      .select(HACK_COLUMNS)
-      .order("created_at", { ascending: false });
-    const { data: cheatsData } = await supabase.from("cheats").select(CHEAT_COLUMNS);
-    const { data: emuData } = await supabase.from("emulators").select(EMULATOR_COLUMNS);
-    setHacks((hacksData || []).map((row) => withReviewedContent(row as PublicHack)));
-    setCheats((cheatsData || []) as AdminCheat[]);
-    setEmulators((emuData || []) as AdminEmulator[]);
+    const [hacksResult, cheatsResult, emulatorsResult] = await Promise.all([
+      supabase.from("hacks").select(HACK_COLUMNS).order("created_at", { ascending: false }),
+      supabase.from("cheats").select(CHEAT_COLUMNS),
+      supabase.from("emulators").select(EMULATOR_COLUMNS),
+    ]);
+    const failures = ([
+      ["hacks", hacksResult.error],
+      ["cheats", cheatsResult.error],
+      ["emulators", emulatorsResult.error],
+    ] as const).flatMap(([table, error]) => error ? [`${table} (${error.message})`] : []);
+
+    if (failures.length > 0) {
+      setLoadError(`Could not load admin records: ${failures.join("; ")}`);
+      return false;
+    }
+
+    const hacksData = hacksResult.data ?? [];
+    const cheatsData = cheatsResult.data ?? [];
+    const emuData = emulatorsResult.data ?? [];
+    setHacks(hacksData.map((row) => withReviewedContent(row as PublicHack)));
+    setCheats(cheatsData as AdminCheat[]);
+    setEmulators(emuData as AdminEmulator[]);
+    setHacksCount(hacksData.length);
+    setCheatsCount(cheatsData.length);
+    setEmulatorsCount(emuData.length);
+    setLoadError("");
+    return true;
   }
 
   // 🔐 AUTH
   useEffect(() => {
     const init = async () => {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) {
-        window.location.href = "/login";
-      } else {
-        // Fetch counts first (no data transfer, just IO for metadata)
-        const [hacksCountResult, cheatsCountResult, emulatorsCountResult] = await Promise.all([
-          supabase.from("hacks").select("id", { count: "exact", head: true }),
-          supabase.from("cheats").select("id", { count: "exact", head: true }),
-          supabase.from("emulators").select("id", { count: "exact", head: true }),
-        ]);
-        setHacksCount(hacksCountResult.count ?? 0);
-        setCheatsCount(cheatsCountResult.count ?? 0);
-        setEmulatorsCount(emulatorsCountResult.count ?? 0);
-        // Then fetch full list once
-        fetchAll();
+      try {
+        const { data, error } = await supabase.auth.getUser();
+        if (error) throw error;
+        if (!data.user) {
+          window.location.href = "/login";
+          return;
+        }
+        await fetchAll();
+      } catch (error) {
+        setLoadError(error instanceof Error ? error.message : "The admin data could not be loaded.");
+      } finally {
         setLoading(false);
       }
     };
@@ -193,8 +213,12 @@ export default function Admin() {
   // ❌ DELETE
   const deleteItem = async (table: string, id: AdminId) => {
     if (!confirm("Delete this item?")) return;
-    const { error } = await supabase.from(table).delete().eq("id", id);
+    const { data, error } = await supabase.from(table).delete().eq("id", id).select("id").maybeSingle();
     if (error) { alert(error.message); return; }
+    if (!data) {
+      alert("Nothing was deleted. The record may no longer exist, or your account may not have permission to delete it.");
+      return;
+    }
     // Remove item from local state instead of full refetch
     if (table === 'hacks') {
       setHacks(hacks.filter(h => h.id !== id));
@@ -312,7 +336,7 @@ export default function Admin() {
           .from("hacks")
           .upload(coverPath, editCoverFile, { cacheControl: "31536000" });
         if (uploadError) {
-          alert("Cover upload failed ❌");
+          alert(`Cover upload failed ❌ (${uploadError.message})`);
           console.error(uploadError);
           return;
         }
@@ -324,9 +348,11 @@ export default function Admin() {
       }
 
       let updateError: Error | null = null;
+      let updatedRow: { id: AdminId } | null = null;
       try {
-        const result = await supabase.from("hacks").update(payload).eq("id", editingHack.id);
+        const result = await supabase.from("hacks").update(payload).eq("id", editingHack.id).select("id").maybeSingle();
         updateError = result.error;
+        updatedRow = result.data;
       } catch (e) {
         updateError = e as Error;
       }
@@ -334,6 +360,10 @@ export default function Admin() {
       if (updateError) {
         alert(`Update failed ❌ (${updateError.message})`);
         console.error(updateError);
+        return;
+      }
+      if (!updatedRow) {
+        alert("Nothing was updated. The record may no longer exist, or your account may not have permission to update it.");
         return;
       }
 
@@ -428,8 +458,9 @@ export default function Admin() {
           download_links: links,
           screenshots: prepareScreenshots(screenshots, "Screenshots"),
           features: features.filter((f) => f.trim() !== ""),
-        });
+        }).select("id").maybeSingle();
         insertError = result.error;
+        if (!insertError && !result.data) insertError = new Error("Supabase did not return a created hack record.");
       } catch (e) {
         insertError = e as Error;
       }
@@ -462,8 +493,9 @@ export default function Admin() {
         game: cheatGame,
         code: cheatCode,
         description: cheatDesc,
-      });
+      }).select("id").maybeSingle();
       cheatError = result.error;
+      if (!cheatError && !result.data) cheatError = new Error("Supabase did not return a created cheat record.");
     } catch (e) {
       cheatError = e as Error;
     }
@@ -488,8 +520,9 @@ export default function Admin() {
         name: emuName,
         platform: emuPlatform,
         description: emuDesc,
-      });
+      }).select("id").maybeSingle();
       emuError = result.error;
+      if (!emuError && !result.data) emuError = new Error("Supabase did not return a created emulator record.");
     } catch (e) {
       emuError = e as Error;
     }
@@ -524,6 +557,9 @@ export default function Admin() {
   return (
     <PageWrapper>
       <div className="mx-auto max-w-6xl px-6 py-10">
+        {loadError && <div role="alert" className="mb-6 rounded-lg border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+          <p>Admin data request failed: {loadError}</p>
+        </div>}
         {publishNotice && <div role="status" className="mb-6 rounded-lg border border-brand/30 bg-brand/5 p-4 text-sm text-neutral-300">
           <p>{publishNotice}</p>
         </div>}
@@ -666,6 +702,8 @@ export default function Admin() {
                     onChange={(index, key, value) => setEditDownloadLinks((current) =>
                       current.map((field, i) => i === index ? { ...field, [key]: value } : field)
                     )}
+                    onAdd={() => setEditDownloadLinks((current) => [...current, { name: "", url: "" }])}
+                    onRemove={() => setEditDownloadLinks((current) => current.slice(0, -1))}
                   />
 
                   <label className={labelCls}>Features</label>
@@ -838,6 +876,8 @@ export default function Admin() {
                 onChange={(index, key, value) => setDownloadLinks((current) =>
                   current.map((field, i) => i === index ? { ...field, [key]: value } : field)
                 )}
+                onAdd={() => setDownloadLinks((current) => [...current, { name: "", url: "" }])}
+                onRemove={() => setDownloadLinks((current) => current.slice(0, -1))}
               />
 
               <label className={labelCls}>Features</label>

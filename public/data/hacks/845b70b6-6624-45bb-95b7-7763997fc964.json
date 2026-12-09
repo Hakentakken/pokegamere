@@ -3,6 +3,7 @@
   "title": "Pokémon Heart & Soul — v2.0.6",
   "description": "Heart & Soul brings Johto’s adventure and a Kanto post-game into an Emerald-based game rebuilt with modern Pokémon systems. It combines the familiar region and characters with contemporary battle mechanics, following Pokémon and new ways to revisit important battles, while offering enough options to tailor the adventure to different play styles.",
   "download_link": "https://pokemonheartsoul.com/download/",
+  "download_links": [],
   "screenshots": "[\"https://heartsoulgame.com/media/pokemon-heart-soul-v2-title-screen-640.webp\",\"https://heartsoulgame.com/reveal/pokegear-trainer-call-rematch-640.webp\",\"https://heartsoulgame.com/reveal/pokegear-rematch-battle-640.webp\",\"https://heartsoulgame.com/reveal/pokegear-item-call-640.webp\",\"https://heartsoulgame.com/reveal/pokegear-trainer-item-reward-640.webp\",\"https://heartsoulgame.com/media/pokemon-heart-soul-v2-pokegear-call-640.webp\",\"https://heartsoulgame.com/media/pokemon-heart-soul-v2-buenas-password-640.webp\"]",
   "features": [
     "Johto story with Kanto post-game",

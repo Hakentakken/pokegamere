@@ -1,0 +1,29 @@
+{
+  "id": "154c7788-331b-4389-8078-34dd56a88586",
+  "title": "Pokemon Kindred Gold",
+  "description": "Ever wished you could enjoy Pokémon HeartGold all over again, but with Pokémon from newer generations, Mega Evolutions, and a much bigger role for Kanto? That's exactly what Pokémon Kindred Gold brings to the table! Built on the classic HeartGold adventure, this ROM hack changes the journey through Johto and Kanto, giving familiar characters new storylines, bringing Team Rocket further into the spotlight, and allowing you to explore Kanto much earlier than in the original game. You'll need to collect 12 Gym Badges before challenging the Pokémon League, so there's plenty of adventure ahead!\n\nBut what really makes this game stand out is how it brings Pokémon from across nine generations into the world of HeartGold. You'll find two expanded regional Pokédexes with around 400 Pokémon each, including newer species, regional forms, and Mega Evolutions from Pokémon Legends: Z-A. Even your starter selection gets a twist, with rotating Grass, Fire, and Water choices from different generations.\n\nAnd then there's Kindred Link, which takes things to another level. You can connect your adventure online, check what your friends are doing, see their teams and progress, trade Pokémon through a custom GTS, and even battle using an integrated Pokémon Showdown server. There are also community challenges where you can compete with friends, climb rankings, and earn special Pokémon gifts. Prefer playing on your own? That's completely fine too, since the online features are optional.\n\nThe Pokéwalker even makes a return, with support for Pokémon from newer generations! Add in Mega Evolution, level scaling in open-world areas, customisable interface themes, and several useful gameplay improvements, and you have a HeartGold adventure that feels surprisingly fresh. Whether you're revisiting Johto for the nostalgia or looking for a new way to experience the DS era, Kindred Gold has plenty to offer.",
+  "download_link": "https://www.mediafire.com/file/17aqunilk4mwcw8/Pokémon+Kindred+Gold+Version+(v1.1.2).zip/file",
+  "download_links": [
+    {
+      "name": "Download Kindred Gold",
+      "url": "https://www.mediafire.com/file/17aqunilk4mwcw8/Pokémon+Kindred+Gold+Version+(v1.1.2).zip/file"
+    },
+    {
+      "name": "Multiplayer",
+      "url": "https://kindredgold.net/"
+    }
+  ],
+  "screenshots": "[\"https://images.hackdex.app/pokemon-kindred-gold-version/1795974580641-3.png\",\"https://drive.google.com/file/d/1_rJlgiHUtBqnGRQyBm1iFLtAtk2h3qqi/view?usp=drive_link\",\"https://drive.google.com/file/d/1KxCnkB8hRwFOj81Y9btaCae4hofB0atH/view?usp=drive_link\",\"https://drive.google.com/file/d/1FVlPZJDA8hH_87aKXF6XGn1rE3Vkh_-1/view?usp=drive_link\",\"https://drive.google.com/file/d/1DtWsQ-MOlddsN0EUVGkXs6I4-0k5sXe0/view?usp=drive_link\",\"https://images.hackdex.app/pokemon-kindred-gold-version/1795974582855-5.png\",\"https://images.hackdex.app/pokemon-kindred-gold-version/1795974584960-7.png\",\"https://drive.google.com/file/d/1Wz8s6i5aDRyxJt30USEJm6P5PWCtLTpL/view?usp=drive_link\"]",
+  "features": [
+    "Explore both Johto and Kanto with a revamped storyline, earlier access to Kanto, and 12 Gym Badges to collect before challenging the Pokémon League.",
+    "Discover new storylines for familiar characters, with Team Rocket playing a much bigger role throughout the adventure.",
+    "Encounter Pokémon from all nine generations across two expanded regional Pokédexes, each featuring around 400 Pokémon.",
+    "Mega Evolution featuring Pokémon from newer generations, including Mega Evolutions introduced in Pokémon Legends: Z-A.",
+    "Connect with friends through Kindred Link and follow their adventures, check their Pokémon teams, view statistics, and compare rankings.",
+    "Trade Pokémon privately with friends or use the public Global Trade Station (GTS) to exchange Pokémon with other players.",
+    "Battle friends through an integrated Pokémon Showdown server using the game's own Pokémon data and battle mechanics.",
+    "Participate in online challenges individually or with friends, compete in rankings, and earn special Pokémon gifts and rewards.",
+    "Use the Pokéwalker with Pokémon from newer generations, including Pokémon stored in any of your 30 PC boxes.",
+    "Enjoy quality-of-life improvements including rotating starter choices, level scaling in open-world areas, toggleable Gen 6 EXP Share, customisable UI themes, and HMs without teaching the actual moves."
+  ]
+}

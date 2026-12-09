@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useReducedMotionSafe } from "../../lib/motion";
+import { useMotionPrefs } from "../../lib/motion";
 
 const DUST = [
   { x: 9, y: 67, delay: 0.2 },
@@ -22,7 +22,8 @@ const ISLANDS = [
 
 /** A restrained, decorative landscape behind the hero. It never touches data. */
 export default function LivingWorld() {
-  const reduced = useReducedMotionSafe();
+  const { reduced, coarse } = useMotionPrefs();
+  const animateDecorations = !reduced && !coarse;
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
@@ -32,8 +33,8 @@ export default function LivingWorld() {
       <motion.div
         className="absolute -right-[5%] top-[2%] h-[min(72vw,42rem)] max-h-[75%] w-[min(72vw,42rem)] rounded-full border border-teal-100/10"
         style={{ boxShadow: "inset 0 0 80px rgba(66, 177, 163, 0.08), 0 0 110px rgba(66, 177, 163, 0.08)" }}
-        animate={reduced ? undefined : { opacity: [0.32, 0.55, 0.32], scale: [0.98, 1.02, 0.98] }}
-        transition={reduced ? undefined : { duration: 18, repeat: Infinity, ease: "easeInOut" }}
+        animate={animateDecorations ? { opacity: [0.32, 0.55, 0.32], scale: [0.98, 1.02, 0.98] } : undefined}
+        transition={animateDecorations ? { duration: 18, repeat: Infinity, ease: "easeInOut" } : undefined}
       >
         <span className="absolute inset-[8%] rounded-full border border-teal-100/[0.07]" />
         <span className="absolute inset-[18%] rounded-full border border-teal-100/[0.05]" />
@@ -62,8 +63,12 @@ export default function LivingWorld() {
           key={index}
           className="absolute"
           style={{ left: island.left, top: island.top, width: island.width, height: island.width * 0.45 }}
-          animate={reduced ? undefined : { y: [0, -8 - index * 2, 0], rotate: [0, index % 2 ? -1 : 1, 0] }}
-          transition={reduced ? undefined : { duration: island.duration, repeat: Infinity, ease: "easeInOut", delay: island.delay }}
+          animate={!reduced && (!coarse || index === 2)
+            ? { y: [0, coarse ? -4 : -8 - index * 2, 0], rotate: coarse ? 0 : [0, index % 2 ? -1 : 1, 0] }
+            : undefined}
+          transition={!reduced && (!coarse || index === 2)
+            ? { duration: coarse ? 24 : island.duration, repeat: Infinity, ease: "easeInOut", delay: island.delay }
+            : undefined}
         >
           <span className="absolute left-[12%] top-0 h-[45%] w-[76%] rounded-[50%] border border-white/[0.08] bg-[radial-gradient(ellipse_at_48%_30%,rgba(118,157,126,0.28),rgba(29,51,49,0.55)_68%,rgba(13,23,27,0.8))] shadow-[0_14px_24px_rgba(0,0,0,0.28)]" />
           <span className="absolute left-[24%] top-[30%] h-[52%] w-[52%] -skew-x-12 rounded-b-[55%] bg-gradient-to-b from-[#293b39] to-[#101719]" />
@@ -72,13 +77,13 @@ export default function LivingWorld() {
       ))}
 
       {/* A few fixed, deterministic motes: no random render churn or canvas. */}
-      {DUST.map((particle, index) => (
+      {!coarse && DUST.map((particle, index) => (
         <motion.span
           key={index}
           className="absolute h-1 w-1 rounded-full bg-[#d6ead5]/60 shadow-[0_0_10px_rgba(172,224,188,0.7)]"
           style={{ left: `${particle.x}%`, top: `${particle.y}%` }}
-          animate={reduced ? undefined : { y: [0, -18, 0], opacity: [0.08, 0.62, 0.08] }}
-          transition={reduced ? undefined : { duration: 6 + (index % 3) * 2, repeat: Infinity, ease: "easeInOut", delay: particle.delay }}
+          animate={animateDecorations ? { y: [0, -18, 0], opacity: [0.08, 0.62, 0.08] } : undefined}
+          transition={animateDecorations ? { duration: 6 + (index % 3) * 2, repeat: Infinity, ease: "easeInOut", delay: particle.delay } : undefined}
         />
       ))}
 

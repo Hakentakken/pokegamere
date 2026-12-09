@@ -65,7 +65,7 @@ export default function CoverImage({
           setLoaded(true);
         }}
         style={{ objectPosition: position }}
-        className={`h-full w-full object-cover transition-[opacity,transform] duration-[900ms] ease-cinematic will-change-transform ${
+        className={`h-full w-full object-cover transition-[opacity,transform] duration-[900ms] ease-cinematic ${
           loaded ? "scale-100 opacity-100" : zoom ? "scale-[1.06] opacity-0" : "opacity-0"
         } ${imgClassName}`}
       />

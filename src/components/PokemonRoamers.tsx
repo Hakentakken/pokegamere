@@ -55,21 +55,18 @@ export default function PokemonRoamers() {
     <div className="pokemon-roam-layer" aria-hidden="true">
       {SLOTS.map((slot, index) => {
         const pokemon = ROSTER[(routeSeed + index * 3) % ROSTER.length];
-        const x = coarse ? slot.x.map((value) => value * 0.55) : [...slot.x];
-        const y = coarse ? slot.y.map((value) => value * 0.65) : [...slot.y];
-
         return (
           <motion.div
             key={`${slot.name}-${pokemon.id}`}
             className={`pokemon-roamer pokemon-roamer--${slot.name}`}
             initial={false}
-            animate={reduced ? { x: 0, y: 0, rotateY: 0, rotateZ: 0 } : {
-              x,
-              y,
+            animate={reduced || coarse ? false : {
+              x: [...slot.x],
+              y: [...slot.y],
               rotateY: [...slot.rotateY],
               rotateZ: [...slot.rotateZ],
             }}
-            transition={reduced ? { duration: 0 } : {
+            transition={reduced || coarse ? { duration: 0 } : {
               duration: slot.duration,
               delay: slot.delay,
               repeat: Infinity,

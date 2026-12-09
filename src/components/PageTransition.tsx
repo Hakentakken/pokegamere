@@ -1,4 +1,4 @@
-import { useLocation, useNavigation, useRef } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 
@@ -14,35 +14,16 @@ import { useEffect, useState } from "react";
  */
 export default function PageTransition() {
   const location = useLocation();
-  const navigate = useNavigation();
-  const ballRef = useRef<HTMLDivElement>(null);
-  const [transitionComplete, setTransitionComplete] = useState(false);
-
-  // Listen for navigation changes from React Router
-  useEffect(() => {
-    const handler = () => {
-      setTransitionComplete(false);
-      // Schedule the animation after the new page mounts
-      setTimeout(() => {
-        // Trigger the entering ball animation
-        if (ballRef.current) {
-          ballRef.current.style.transition = "transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.6s ease";
-          ballRef.current.style.transform = "translateX(0) scale(1)";
-        }
-      }, 100);
-    };
-
-    // "onNavigation" fires when the router changes URL
-    const unlisten = navigate.onTransition(handler);
-    return () => unlisten();
-  }, [navigate]);
+  const [settledPath, setSettledPath] = useState(location.pathname);
+  const transitioning = settledPath !== location.pathname;
 
   useEffect(() => {
-    // After the transition completes, reset state
-    return () => setTransitionComplete(true);
-  }, [transitionComplete]);
+    if (!transitioning) return;
+    const timeout = window.setTimeout(() => setSettledPath(location.pathname), 900);
+    return () => window.clearTimeout(timeout);
+  }, [location.pathname, transitioning]);
 
-  if (!transitionComplete) return null;
+  if (!transitioning) return null;
 
   return (
     <div
@@ -60,12 +41,10 @@ export default function PageTransition() {
     >
       {/* Departing ball — scales up and "rolls" off */}
       <motion.div
-        ref={ballRef}
         className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 poke-ball-size"
-        style={{
-          transition: "none",
-          opacity: 1,
-        }}
+        initial={{ x: -120, rotate: -180, scale: 0.4, opacity: 0 }}
+        animate={{ x: 120, rotate: 360, scale: 1, opacity: [0, 1, 0] }}
+        transition={{ duration: 0.9, ease: "easeInOut" }}
       >
         <svg
           width="48"
@@ -87,11 +66,9 @@ export default function PageTransition() {
       {/* Arriving ball — fades in after the departing one leaves */}
       <motion.div
         className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 poke-ball-size"
-        style={{
-          transition: "transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.6s ease",
-          transform: "translateX(-100%) scale(0)",
-          opacity: 0,
-        }}
+        initial={{ x: -120, rotate: -180, scale: 0.4, opacity: 0 }}
+        animate={{ x: 0, rotate: 0, scale: 1, opacity: [0, 1, 0] }}
+        transition={{ duration: 0.9, ease: "easeInOut", delay: 0.15 }}
       >
         <svg
           width="48"

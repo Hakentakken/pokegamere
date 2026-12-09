@@ -3,6 +3,7 @@
   "title": "Pokémon Dreamstone Mysteries",
   "description": "Dreamstone Mysteries is an Emerald-expansion project set in the new region of Cormoria, a place of frozen mountains, fiery craters, misty swamps, cities and shadowy underground areas. It aims to give the classic Pokémon adventure a fresh region and mystery-driven journey while expanding the game engine with modern mechanics.",
   "download_link": "https://github.com/dsmyst/dreamstone-mysteries/releases/tag/release",
+  "download_links": [],
   "screenshots": "[\"https://drive.google.com/file/d/14oKnUm16PDDOqCKQMEyn8Q-ude0GsUlC/view?usp=drivesdk\"]",
   "features": [
     "Original Cormoria region",

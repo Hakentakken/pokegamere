@@ -3,6 +3,7 @@
   "title": "Pokémon Quetzal",
   "description": "Pokémon Quetzal expands the traditional Pokémon Emerald adventure into a broader, multiplayer-focused journey across Kanto, Johto, and Hoenn. Players can explore together, battle and trade, choose from a wide range of characters and starters, and encounter a roster spanning modern generations. Rather than centering on a documented single-player storyline, Quetzal’s appeal is its freedom: cooperative exploration, playable Pokémon, visible overworld encounters, rideable partners, and a large collection of customization and replayability options create a flexible way to experience the Pokémon world with friends.",
   "download_link": "https://pokemonquetzal.app/en/downloads/",
+  "download_links": [],
   "screenshots": "[\"https://cdn.pokemonquetzal.app/assets/images/features/overworld-characters-poster.png\",\"https://cdn.pokemonquetzal.app/assets/images/features/pokedex-mechanics-poster.png\",\"https://cdn.pokemonquetzal.app/assets/images/features/multiplayer-poster.png\",\"https://storage.ghost.io/c/58/fd/58fdc82a-ad84-44e2-ad58-166d1b419bc4/content/images/size/w1600/format/webp/2026/10/Pokemon-quetzal.jpg\",\"https://storage.ghost.io/c/58/fd/58fdc82a-ad84-44e2-ad58-166d1b419bc4/content/images/2026/10/tenma-arceus.jpg\",\"https://drive.google.com/file/d/12Axxnp28--TeakW8I1X32d_Vh6hMAM00/view?usp=drivesdk\"]",
   "features": [
     "Online/co-op multiplayer for 1–4 players",

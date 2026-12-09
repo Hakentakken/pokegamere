@@ -330,7 +330,7 @@ export default function Hacks() {
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-neutral-500">Page {Math.max(1, Math.ceil(visibleHacks.length / PAGE_SIZE))} of {Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))} · {PAGE_SIZE} cards at a time</p>
           </div>
 
-          {loading ? (
+          {recordsLoading ? (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 xl:gap-6" aria-label="Loading adventure cards">
               {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-[31rem] w-full rounded-2xl" />)}
             </div>

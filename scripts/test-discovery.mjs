@@ -7,7 +7,11 @@ import { createServer } from 'vite';
 const catalogue = JSON.parse(await readFile('public/data/catalogue.json', 'utf8'));
 assert(Array.isArray(catalogue.hacks) && catalogue.hacks.length > 0, 'Static catalogue has hacks');
 
-const vite = await createServer({ server: { middlewareMode: true, hmr: false }, logLevel: 'error' });
+const vite = await createServer({
+  server: { middlewareMode: true, hmr: false },
+  optimizeDeps: { noDiscovery: true, include: [] },
+  logLevel: 'error',
+});
 try {
   const { renderFeed } = await vite.ssrLoadModule('/server/discovery.ts');
   const feed = renderFeed(catalogue.hacks.map((hack) => ({
