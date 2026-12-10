@@ -20,15 +20,17 @@ const DROP_TOLERANCE = 0.2;
 
 function readEnvFile(filePath) {
   if (!existsSync(filePath)) return {};
-  return Object.fromEntries(
-    readFileSync(filePath, "utf8")
-      .split(/\r?\n/)
-      .filter((line) => line.includes("=") && !line.trim().startsWith("#"))
-      .map((line) => {
-        const separator = line.indexOf("=");
-        return [line.slice(0, separator).trim(), line.slice(separator + 1).trim()];
-      }),
-  );
+  // First occurrence wins (matching Vite's .env handling). Object.fromEntries
+  // would let a later duplicate key silently override an earlier correct one,
+  // which previously pointed exports at a misspelled Supabase project URL.
+  const env = {};
+  for (const line of readFileSync(filePath, "utf8").split(/\r?\n/)) {
+    if (!line.includes("=") || line.trim().startsWith("#")) continue;
+    const separator = line.indexOf("=");
+    const key = line.slice(0, separator).trim();
+    if (!(key in env)) env[key] = line.slice(separator + 1).trim();
+  }
+  return env;
 }
 
 const localEnv = readEnvFile(path.join(root, ".env"));
@@ -240,7 +242,7 @@ async function main() {
         description: safeName(hack.description),
         download_link: safeName(hack.download_link),
         download_links: Array.isArray(hack.download_links)
-          ? hack.download_links.slice(0, 2).map((link) => ({
+          ? hack.download_links.slice(0, 10).map((link) => ({
               name: safeName(link?.name),
               url: safeName(link?.url),
             }))

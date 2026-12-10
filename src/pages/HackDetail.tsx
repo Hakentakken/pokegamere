@@ -268,15 +268,18 @@ export default function HackDetail() {
       <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-ink-950/95 backdrop-blur-xl md:hidden">
         <div className="shell flex items-center justify-between gap-4 px-6 py-4">
           <span className="type-overline text-neutral-500">Ready to play?</span>
-          <div className="flex gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-2">
             {downloadLinks.length > 0 ? (
-              <DownloadLink
-                href={downloadLinks[0].url}
-                target="_blank"
-                className="btn-hero flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]"
-              >
-                Download
-              </DownloadLink>
+              downloadLinks.map((link) => (
+                <DownloadLink
+                  key={link.url}
+                  href={link.url}
+                  target="_blank"
+                  className="btn-hero min-w-0 flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]"
+                >
+                  {link.name} ↗
+                </DownloadLink>
+              ))
             ) : (
               <Link to="/emulators" className="btn-hero-ghost flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]">
                 Get emulator

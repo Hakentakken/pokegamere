@@ -7,15 +7,16 @@ if (!process.argv.includes("--allow-prod")) {
 }
 
 // --- load credentials from .env (never printed) -----------------------------
-const env = Object.fromEntries(
-  readFileSync(new URL("./.env", import.meta.url), "utf8")
-    .split(/\r?\n/)
-    .filter((l) => l.includes("=") && !l.trim().startsWith("#"))
-    .map((l) => {
-      const i = l.indexOf("=");
-      return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
-    })
-);
+// First occurrence wins (matching Vite). Object.fromEntries would let a later
+// duplicate key override an earlier one — that previously pointed this check
+// at a misspelled Supabase project URL.
+const env = {};
+for (const l of readFileSync(new URL("./.env", import.meta.url), "utf8").split(/\r?\n/)) {
+  if (!l.includes("=") || l.trim().startsWith("#")) continue;
+  const i = l.indexOf("=");
+  const key = l.slice(0, i).trim();
+  if (!(key in env)) env[key] = l.slice(i + 1).trim();
+}
 
 const url = env.VITE_SUPABASE_URL;
 const key = env.VITE_SUPABASE_ANON_KEY;

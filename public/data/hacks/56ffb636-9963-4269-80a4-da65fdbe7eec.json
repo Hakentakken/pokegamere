@@ -9,8 +9,8 @@
       "url": "https://www.mediafire.com/file/i4lechaixlqob8w/Boundless+Black+2+-+Definitive+Edition.zip/file"
     },
     {
-      "name": "PokeDaisy",
-      "url": "https://www.mediafire.com/file/o8zf28udnpo4by0/PokeDaisy-1.7.0-beta.3-Boundless-Overworld.apk/file"
+      "name": "Play Multiplayer",
+      "url": "https://linkcable.app/"
     }
   ],
   "screenshots": "[\"https://pokemonboundlessblack2.com/game/mega-excadrill-greninja.jpg\",\"https://i.redd.it/897350o60wvh1.jpg\",\"https://i.redd.it/hnqgf0o60wvh1.jpg\",\"https://pokemonboundlessblack2.com/game/national-dex-list.webp\",\"https://pokemonboundlessblack2.com/game/nebby-dialogue.webp\",\"https://pokemonboundlessblack2.com/game/groudon-desolate-land.webp\",\"https://pokemonboundlessblack2.com/game/yancy-curtis-choice.webp\",\"https://pokemonboundlessblack2.com/game/distortion-world-giratina.webp\",\"https://pokemonboundlessblack2.com/game/aether-dialogue.webp\",\"https://pokemonboundlessblack2.com/game/starry-vortex.webp\",\"https://pokemonboundlessblack2.com/game/xtransceiver-serena.webp\",\"https://pokemonboundlessblack2.com/game/double-battle.webp\",\"https://pokemonboundlessblack2.com/game/kalos-leaders-bracket.webp\",\"https://pokemonboundlessblack2.com/game/johto-new-bark-map-640.webp\",\"https://pokemonboundlessblack2.com/game/town-follower-384.webp\"]",
@@ -24,6 +24,8 @@
     "Challenge stronger trainers with increased difficulty and level caps.",
     "An expanded storyline featuring legendary and mythical Pokémon, including an adventure through the Distortion World and a battle against Red at Mt. Silver.",
     "Return to the Pokémon World Tournament for full 6v6 Singles battles, including a special Kalos Gym Leaders tournament.",
-    "Quality-of-life improvements including Global EXP Share, portable Move Relearner, HM usage directly from the Bag, and IV/EV stat viewers."
+    "Quality-of-life improvements including Global EXP Share, portable Move Relearner, HM usage directly from the Bag, and IV/EV stat viewers.",
+    "3D Dynamic Battle Backgrounds, Overworld Catching + EV/IV Editor",
+    "Multiplayer With Friends"
   ]
 }

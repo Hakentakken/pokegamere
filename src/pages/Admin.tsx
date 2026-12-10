@@ -20,15 +20,35 @@ type AdminEmulator = { id: AdminId; created_at?: string; name: string; platform:
 
 const emptyDownloadFields = (): DownloadLinkOption[] => [
   { name: "Download 1", url: "" },
-  { name: "Download 2", url: "" },
 ];
+
+/** Always keep at least one (possibly blank) field so the form never renders
+ * an empty list the user cannot fill in. */
+const withBlankField = (fields: DownloadLinkOption[]): DownloadLinkOption[] =>
+  fields.length > 0 ? fields : emptyDownloadFields();
+
+/** PostgREST/Postgres errors carry a string `code`; plain Errors do not. */
+const errorCode = (error: unknown): string | undefined =>
+  error && typeof error === "object" && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : undefined;
+
+/** True when a Supabase error means the required column does not exist yet. */
+const isMissingColumnError = (error: unknown): boolean => {
+  const code = errorCode(error);
+  return code === "42703" || code === "PGRST204";
+};
+
+/** Self-diagnosing SQL hint shown when the download_links migration hasn't run. */
+const MISSING_DOWNLOAD_LINKS_SQL =
+  "\n\nThe download_links column is missing. Run this in Supabase → SQL Editor:\nALTER TABLE public.hacks ADD COLUMN IF NOT EXISTS download_links jsonb NOT NULL DEFAULT '[]'::jsonb;";
 
 type DownloadFieldsProps = {
   fields: DownloadLinkOption[];
   idPrefix: string;
   onChange: (index: number, key: keyof DownloadLinkOption, value: string) => void;
   onAdd: () => void;
-  onRemove: () => void;
+  onRemove: (index: number) => void;
 };
 
 function DownloadFields({ fields, idPrefix, onChange, onAdd, onRemove }: DownloadFieldsProps) {
@@ -59,26 +79,25 @@ function DownloadFields({ fields, idPrefix, onChange, onAdd, onRemove }: Downloa
               className="input mt-2"
             />
           </label>
+          {fields.length > 1 && (
+            <button
+              type="button"
+              onClick={() => onRemove(index)}
+              aria-label={`Remove download button ${index + 1}`}
+              className="text-sm text-red-400 underline hover:text-red-300 mt-2 justify-self-end sm:col-span-2"
+            >
+              Remove Download {index + 1}
+            </button>
+          )}
         </div>
       ))}
-      {fields.length < 2 && (
-        <button
-          type="button"
-          onClick={onAdd}
-          className="text-sm text-brand-400 underline hover:text-brand-300 mt-2"
-        >
-          + Add Download Button
-        </button>
-      )}
-      {fields.length > 1 && (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="text-sm text-red-400 underline hover:text-red-300 mt-2"
-        >
-          Remove Download Button
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onAdd}
+        className="text-sm text-brand-400 underline hover:text-brand-300 mt-2"
+      >
+        + Add Download Button
+      </button>
     </div>
   );
 }
@@ -166,6 +185,14 @@ export default function Admin() {
       ["cheats", cheatsResult.error],
       ["emulators", emulatorsResult.error],
     ] as const).flatMap(([table, error]) => error ? [`${table} (${error.message})`] : []);
+
+    if (isMissingColumnError(hacksResult.error)) {
+      setLoadError(
+        "The hacks table is missing the download_links column. Run this in Supabase → SQL Editor:\n" +
+        "ALTER TABLE public.hacks ADD COLUMN IF NOT EXISTS download_links jsonb NOT NULL DEFAULT '[]'::jsonb;",
+      );
+      return false;
+    }
 
     if (failures.length > 0) {
       setLoadError(`Could not load admin records: ${failures.join("; ")}`);
@@ -269,10 +296,7 @@ export default function Admin() {
       alert("Download links must be valid http:// or https:// URLs.");
       return null;
     }
-    if (cleaned[1]?.url && !cleaned[0]?.url) {
-      alert("Add Download 1 before adding Download 2.");
-      return null;
-    }
+    
     const links = cleaned.filter(({ url }) => url);
     if (requireFirst && links.length === 0) {
       alert("Add a download link.");
@@ -292,7 +316,7 @@ export default function Admin() {
     setEditRating(hack.rating || 0);
     setEditDescription(hack.description || "");
     const savedDownloads = parseDownloadLinks(hack.download_links, hack.download_link);
-    setEditDownloadLinks([...savedDownloads, ...emptyDownloadFields().slice(savedDownloads.length)]);
+    setEditDownloadLinks(withBlankField([...savedDownloads, { name: "", url: "" }]));
     setEditCoverUrl(hack.cover_image || "");
     setEditCoverFile(null);
     setEditScreenshots(parseList(hack.screenshots));
@@ -358,7 +382,10 @@ export default function Admin() {
       }
 
       if (updateError) {
-        alert(`Update failed ❌ (${updateError.message})`);
+        alert(
+          `Update failed ❌ (${updateError.message})` +
+          (isMissingColumnError(updateError) ? MISSING_DOWNLOAD_LINKS_SQL : ""),
+        );
         console.error(updateError);
         return;
       }
@@ -466,7 +493,10 @@ export default function Admin() {
       }
 
       if (insertError) {
-        alert(`Upload failed ❌ (${insertError.message})`);
+        alert(
+          `Upload failed ❌ (${insertError.message})` +
+          (isMissingColumnError(insertError) ? MISSING_DOWNLOAD_LINKS_SQL : ""),
+        );
         console.error(insertError);
         return;
       }
@@ -703,7 +733,9 @@ export default function Admin() {
                       current.map((field, i) => i === index ? { ...field, [key]: value } : field)
                     )}
                     onAdd={() => setEditDownloadLinks((current) => [...current, { name: "", url: "" }])}
-                    onRemove={() => setEditDownloadLinks((current) => current.slice(0, -1))}
+                    onRemove={(index) => setEditDownloadLinks((current) =>
+                      withBlankField(current.filter((_, i) => i !== index))
+                    )}
                   />
 
                   <label className={labelCls}>Features</label>
@@ -877,7 +909,9 @@ export default function Admin() {
                   current.map((field, i) => i === index ? { ...field, [key]: value } : field)
                 )}
                 onAdd={() => setDownloadLinks((current) => [...current, { name: "", url: "" }])}
-                onRemove={() => setDownloadLinks((current) => current.slice(0, -1))}
+                onRemove={(index) => setDownloadLinks((current) =>
+                  withBlankField(current.filter((_, i) => i !== index))
+                )}
               />
 
               <label className={labelCls}>Features</label>
