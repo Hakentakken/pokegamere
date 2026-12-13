@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import CoverImage from "./CoverImage";
 import { MetaChips, Stars } from "./HackMeta";
 import { DUR, EASE, useMotionPrefs } from "../lib/motion";
+import { effectiveRating, useHackStats } from "../lib/hackStats";
 
 type Props = {
   id: string;
@@ -50,6 +51,8 @@ export default function HackCard({
   variant = "grid", index = 0, showActions = true, tilt = false,
 }: Props) {
   const { reduced, coarse } = useMotionPrefs();
+  const { stats } = useHackStats();
+  const shown = effectiveRating(stats, id, rating);
   const useTilt = tilt && !reduced && !coarse;
   const [resolvedSlug, setResolvedSlug] = useState(slug);
   useEffect(() => { let active = true; if (!slug) void slugForId(id, title).then(value => { if (active) setResolvedSlug(value); }); return () => { active = false; }; }, [id, title, slug]);
@@ -137,7 +140,7 @@ export default function HackCard({
         </div>
 
         <MetaChips baseGame={baseGame} platform={platform} />
-        <Stars rating={rating} />
+        <Stars rating={shown.value} votes={shown.votes} />
 
         {!compact && (
           <p className="line-clamp-2 text-sm leading-relaxed text-neutral-400">{description || "No description available."}</p>

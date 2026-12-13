@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { useReducedMotionSafe } from "../../lib/motion";
+import { useElementVisible, usePageVisible, useReducedMotionSafe } from "../../lib/motion";
 import Atmosphere from "../Atmosphere";
 import HeroArt from "./HeroArt";
 import HeroCopy from "./HeroCopy";
@@ -23,6 +23,8 @@ type Props = {
 export default function Hero({ covers, stats }: Props) {
   const sectionRef = useRef<HTMLElement>(null);
   const reduced = useReducedMotionSafe();
+  const sectionVisible = useElementVisible(sectionRef);
+  const pageVisible = usePageVisible();
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -73,7 +75,7 @@ export default function Hero({ covers, stats }: Props) {
           <span className="relative block h-10 w-px overflow-hidden bg-white/10">
             <motion.span
               className="absolute top-0 left-0 block h-4 w-px bg-brand-400"
-              animate={{ y: ["-100%", "250%"] }}
+              animate={sectionVisible && pageVisible ? { y: ["-100%", "250%"] } : false}
               transition={{ duration: 1.9, repeat: Infinity, ease: "easeInOut" }}
             />
           </span>

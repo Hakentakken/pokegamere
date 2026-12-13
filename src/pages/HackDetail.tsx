@@ -15,7 +15,9 @@ import { useCatalogue, catalogueIndex, type PublicHack } from "../lib/catalogue"
 import { findIdBySlug } from "../lib/slug";
 import { useSeo } from "../lib/seo";
 import { gameMetadata } from "../lib/gameMetadata";
-import { getDownloadSourceLabel, parseDownloadLinks } from "../lib/downloadLinks";
+import { parseDownloadLinks } from "../lib/downloadLinks";
+import HackRatingPanel from "../components/hack/HackRatingPanel";
+import { unlockOnDownload } from "../lib/hackStats";
 
 const HOW_TO_PLAY = ["Check the required base game and revision in the release notes", "Use your own lawfully obtained base-game file", "Follow the creator instructions for the patch format", "Back up your save and use a compatible emulator"];
 const FAN_GAME_STEPS = ["Check the supported operating system and release notes", "Use the creator's installation instructions for this version", "Keep the supplied game files together when extracting an archive", "Back up your saves before installing an update"];
@@ -84,16 +86,21 @@ export default function HackDetail() {
         const card = recordId ? cards.find((row) => row.id === recordId) : undefined;
         if (!recordId || !card) return;
 
-        const detail = await catalogueStatic.getHackDetail(recordId);
-        if (!detail) return;
-        const row = withReviewedContent({ ...card, ...detail, detail_loaded: true } as PublicHack);
         const canonical = index.get(recordId) || null;
-        if (!active || request !== requestId.current) return;
+        const relatedRows = cards.filter((other) => other.id !== recordId && other.base_game === card.base_game).slice(0, 3);
+        const applyDetail = (detail: Awaited<ReturnType<typeof catalogueStatic.getHackDetail>>) => {
+          if (!detail || !active || request !== requestId.current) return;
+          const row = withReviewedContent({ ...card, ...detail, detail_loaded: true } as PublicHack);
+          setHack(row);
+          setCanonicalSlug(canonical);
+          setRelated(relatedRows.map(withReviewedContent));
+          setLoading(false);
+          if (canonical && slug !== canonical) navigate(`/hacks/${canonical}`, { replace: true });
+        };
 
-        setHack(row);
-        setCanonicalSlug(canonical);
-        setRelated(cards.filter((other) => other.id !== row.id && other.base_game === row.base_game).slice(0, 3).map(withReviewedContent));
-        if (canonical && slug !== canonical) navigate(`/hacks/${canonical}`, { replace: true });
+        const detail = await catalogueStatic.getHackDetail(recordId).catch(() => null);
+        if (detail) applyDetail(detail);
+        else setLoadError(true);
       } catch (error) {
         if (active && request === requestId.current) setLoadError(true);
         console.error(error);
@@ -228,6 +235,9 @@ export default function HackDetail() {
         steps={/fangame|fan game|windows|rpg maker|pc/i.test(hack.platform || '') ? FAN_GAME_STEPS : HOW_TO_PLAY}
       />
 
+      {/* PLAYER VERDICT — rating + reactions, unlocked by a download click */}
+      <HackRatingPanel hackId={hack.id} title={hack.title} catalogueRating={hack.rating} />
+
       {/* RELATED */}
       <section className="relative border-t border-white/10">
         <div className="shell band-tight">
@@ -276,9 +286,10 @@ export default function HackDetail() {
                   href={link.url}
                   target="_blank"
                   className="btn-hero min-w-0 flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]"
-                  aria-label={`${getDownloadSourceLabel(link.url)} ${index + 1} for ${hack.title}`}
+                  aria-label={`Download ${index + 1} for ${hack.title}`}
+                  onClick={() => unlockOnDownload(hack.id)}
                 >
-                  {getDownloadSourceLabel(link.url)}{downloadLinks.length > 1 ? ` ${index + 1}` : ""} ↗
+                  {index + 1} ↗
                 </DownloadLink>
               ))
             ) : (

@@ -7,9 +7,11 @@ import Reveal from "../Reveal";
 import { MetaChips, Stars } from "../HackMeta";
 import { DUR, EASE, stagger } from "../../lib/motion";
 import type { DownloadLinkOption } from "../../lib/downloadLinks";
+import { effectiveRating, useHackStats } from "../../lib/hackStats";
 
 /** The fields of a `hacks` row this page renders. */
 export type DetailHack = {
+  id?: string;
   title: string;
   author?: string;
   rating?: number;
@@ -34,13 +36,20 @@ type Props = {
  * screenshots, the overview and the download information below.
  */
 export default function DetailHero({ hack }: Props) {
+  const { stats } = useHackStats();
+  const shown = effectiveRating(stats, hack.id, hack.rating);
   const description = hack.description?.replace(/\s+/g, ' ').trim() || '';
   const summary = description.length > 260 ? `${description.slice(0, 260).replace(/\s+\S*$/, '')}…` : description;
   const fields = [
     { term: "Base game", value: hack.base_game || "—" },
     { term: "Platform", value: hack.platform || "—" },
     { term: "Status", value: hack.status || "—" },
-    { term: "Catalogue rating", value: `${hack.rating || 0} / 5` },
+    {
+      term: shown.source === "community" ? "Player rating" : "Catalogue rating",
+      value: shown.source === "community"
+        ? `${shown.value.toFixed(1)} / 5 · ${shown.votes} ${shown.votes === 1 ? "player" : "players"}`
+        : `${shown.value || 0} / 5`,
+    },
   ];
 
   return (
@@ -101,7 +110,7 @@ export default function DetailHero({ hack }: Props) {
                 <MetaChips baseGame={hack.base_game || ""} platform={hack.platform || ""} />
               </div>
               <div className="mt-5">
-                <Stars rating={hack.rating || 0} size={16} />
+                <Stars rating={shown.value} votes={shown.votes} size={16} />
               </div>
             </Reveal>
           </div>

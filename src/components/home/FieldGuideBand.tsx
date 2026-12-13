@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 const chapters = [
   { number: '01', title: 'Find your kind of adventure', text: 'Compare story progress, changes to the base game and the platform before starting a new save.', anchor: 'choose' },
-  { number: '02', title: 'Know what you are downloading', text: 'A patch, a standalone fan game and a patched ROM have different requirements. Check the release format first.', anchor: 'formats' },
+  { number: '02', title: 'Know what you are downloading', text: 'A patch for a base game you own and a standalone fan game have different requirements. Check the release format first.', anchor: 'formats' },
   { number: '03', title: 'Keep your progress', text: 'Read update notes, keep a copy of your save and check compatibility before switching versions.', anchor: 'saves' },
 ];
 

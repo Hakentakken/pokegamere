@@ -9,6 +9,9 @@ import { findIdBySlug } from './lib/slug';
 // bundle. Export them for the Worker, without requiring paid bindings or secrets.
 export const publicBackend = {
   origin: import.meta.env.VITE_SUPABASE_URL as string,
+  // The anon key is already public in the browser bundle; the Worker uses it
+  // only for server-to-server RPCs that also require its private gateway token.
+  key: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
 };
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

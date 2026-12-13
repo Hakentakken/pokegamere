@@ -3,8 +3,13 @@
   "title": "Pokemon Petalburg Dynasty",
   "description": "You've become the Champion of Hoenn, and now Norman is handing over the Petalburg Gym to you! Instead of collecting badges, you'll be building your own Gym career, choosing a specialty type, recruiting staff, training Pokémon, and taking on 24 challengers every season.\n\nBut running a Gym isn't just about winning battles. Pokémon can get injured and miss upcoming matches, your finances need careful management, and poor results can see you drop down the rankings. With extra modes like Double Battles, Gymlocke, New Game+, Random Type, and optional Mega Evolution, Pokemon Petalburg Dynasty offers a fresh twist on Pokémon Emerald where you're the Gym Leader, not the challenger.",
   "download_link": "https://github.com/mogawinch/Pokemon-Petalburg-Dynasty/releases/tag/1.10.0",
-  "download_links": [],
-  "screenshots": "[\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/01-the-handover.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/02-the-desk.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/03-the-shop.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/04-the-season.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/05-the-standings.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/06-the-leader-card.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/07-a-challenger-arrives.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/08-match-their-team.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/09-the-battle.png\",\"https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/screenshots/10-the-guide.png\"]",
+  "download_links": [
+    {
+      "name": "Download 1",
+      "url": "https://github.com/mogawinch/Pokemon-Petalburg-Dynasty/releases/tag/1.10.0"
+    }
+  ],
+  "screenshots": "[\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119134-0.png\",\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119152-1.png\",\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119161-2.png\",\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119168-3.png\",\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119215-4.png\",\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119259-5.png\",\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119297-6.png\",\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119333-7.png\",\"https://images.hackdex.app/pokemon-petalburg-dynasty/1793147119358-8.png\",\"https://i.imgur.com/b1Q4DyM.png\"]",
   "features": [
     "Take Over Petalburg Gym After Becoming Hoenn Champion",
     "Choose Your Gym's Specialisation Type",
@@ -17,6 +22,5 @@
     "Expeditions to Explore Locations Across Hoenn",
     "Gymlocke, Double Battles, Random Type and New Game+",
     "Terrastalization, Z-Moves, Legends ZA Megas"
-  ],
-  "cover_image": "https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/title.png"
+  ]
 }

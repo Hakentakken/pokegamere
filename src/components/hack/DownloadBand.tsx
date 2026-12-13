@@ -6,11 +6,8 @@ import DownloadLink from "../DownloadLink";
 import SplitHeading from "../SplitHeading";
 import { DUR, EASE, stagger } from "../../lib/motion";
 import type { DetailHack } from "./DetailHero";
-import {
-  getDownloadSourceHost,
-  getDownloadSourceLabel,
-  parseDownloadLinks,
-} from "../../lib/downloadLinks";
+import { parseDownloadLinks } from "../../lib/downloadLinks";
+import { unlockOnDownload } from "../../lib/hackStats";
 
 type Props = {
   hack: DetailHack;
@@ -22,10 +19,12 @@ type Props = {
  *
  * The numbered steps draw in one after another down a vertical rail, then the
  * download CTA rises last — the page resolves on the thing you came for.
+ *
+ * Download buttons deliberately keep a generic label: the destination host
+ * is not exposed in visible text, aria-labels, or the page markup.
  */
 export default function DownloadBand({ hack, steps }: Props) {
   const downloadLinks = parseDownloadLinks(hack.download_links, hack.download_link);
-  const destinations = [...new Set(downloadLinks.map((link) => getDownloadSourceHost(link.url)))];
   const hasExternalSource = downloadLinks.length > 0;
   return (
     <section id="downloads" className="scroll-mt-24 grain relative isolate overflow-hidden border-t border-white/10">
@@ -40,9 +39,9 @@ export default function DownloadBand({ hack, steps }: Props) {
               className="type-display font-display font-bold text-white"
             />
             <p className="type-lede mt-4 max-w-md">
-              Check the release instructions first. If the release is a patch, it requires
-              the specified base-game version. Standalone fan games have their own system
-              requirements. Back up your save before updating.
+              Check the release instructions first. If the release is a patch file, it requires
+              your own legally obtained copy of the specified base game. Standalone fan games have their own system
+              requirements. PokéSmith does not host or distribute complete game images. Back up your save before updating.
             </p>
 
             <ol className="relative mt-9 space-y-6">
@@ -88,7 +87,6 @@ export default function DownloadBand({ hack, steps }: Props) {
               </p>
 
               {hasExternalSource && <dl className="mt-6 divide-y divide-white/10 border-y border-white/10 text-sm">
-                <div className="grid gap-1 py-3 sm:grid-cols-[7rem_1fr]"><dt className="text-neutral-500">Destinations</dt><dd className="break-all text-neutral-200">{destinations.join(", ")}</dd></div>
                 <div className="grid gap-1 py-3 sm:grid-cols-[7rem_1fr]"><dt className="text-neutral-500">File format</dt><dd className="text-neutral-300">Check the external release page. <Link to="/guides#formats" className="link-underline text-brand-400">Understand the formats</Link></dd></div>
               </dl>}
 
@@ -99,9 +97,10 @@ export default function DownloadBand({ hack, steps }: Props) {
                     href={download.url}
                     target="_blank"
                     className="btn-hero group"
-                    aria-label={`${getDownloadSourceLabel(download.url)} ${index + 1} for ${hack.title}`}
+                    aria-label={`Download ${index + 1} for ${hack.title}`}
+                    onClick={() => unlockOnDownload(hack.id)}
                   >
-                    {getDownloadSourceLabel(download.url)}{downloadLinks.length > 1 ? ` ${index + 1}` : ""} ↗
+                    {index + 1} ↗
                   </DownloadLink>
                 ))}
                 <Link to="/emulators" className="btn-hero-ghost">

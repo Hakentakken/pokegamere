@@ -11,9 +11,10 @@ const SECTIONS: LegalSection[] = [
     heading: "What this site is",
     body: (
       <p>
-        PokéSmith is a fan-made catalogue of Pokémon ROM hacks, cheat codes and emulator
-        downloads. It is a hobby project maintained for fans. The site links to content that
-        already exists elsewhere; it may display advertising.
+        PokéSmith is a fan-made catalogue of Pokémon fan modifications, cheat codes and emulator
+        guides. It is a hobby project maintained for fans. The site links to content that
+        already exists elsewhere; it may display advertising. PokéSmith does not host or
+        distribute complete game images.
       </p>
     ),
   },
@@ -21,12 +22,11 @@ const SECTIONS: LegalSection[] = [
     heading: "External releases and file formats",
     body: (
       <p>
-        Download links on PokéSmith point to external sources; PokéSmith does not host those
-        linked files. The catalogue includes patch
-        files, standalone fan games and patched ROM files. These formats are different:
-        a patched ROM can contain original game data as well as a creator’s modifications.
-        A listing, creator credit or external hosting location does not establish permission
-        to redistribute all material in a release.
+        Download links on PokéSmith point to external creator sources; PokéSmith does not host
+        or distribute complete game images. A listed release is either a patch file to apply to
+        a base game you lawfully own, or a standalone fan game. A patch file describes changes
+        and does not itself contain the base game. A listing, creator credit or external hosting
+        location does not establish permission to redistribute all material in a release.
       </p>
     ),
   },
@@ -47,10 +47,11 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Read the source’s release notes, file format and permissions before downloading.
-        A patch generally requires a specified base-game version; a standalone fan game has
-        its own system requirements. PokéSmith does not provide a blanket legal or safety
-        certification for linked releases. Obtain any required base game lawfully and check
-        the permissions and laws applicable to your use.
+        A patch generally requires a specified base-game version that you lawfully own; a
+        standalone fan game has its own system requirements. PokéSmith does not provide a
+        blanket legal or safety certification for linked releases. Obtain any required base
+        game lawfully from your own copy and check the permissions and laws applicable to
+        your use.
       </p>
     ),
   },
@@ -68,8 +69,10 @@ const SECTIONS: LegalSection[] = [
     heading: "Accuracy and availability",
     body: (
       <p>
-        Listings, ratings and download links are maintained on a best-effort basis and may change
-        or become outdated. Features may be added, altered or removed without notice.
+        Listings, ratings and external links are maintained on a best-effort basis and may change
+        or become outdated. If a linked release does not match a listing’s stated patch-file or
+        standalone format, report it so the entry can be corrected or removed. Features may be
+        added, altered or removed without notice.
       </p>
     ),
   },

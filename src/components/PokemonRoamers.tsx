@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { useLocation } from "react-router-dom";
-import { useMotionPrefs } from "../lib/motion";
+import { useMotionPrefs, usePageVisible } from "../lib/motion";
 
 // Official artwork is bundled locally so ambient creatures never rely on a
 // third-party image server while a visitor is browsing.
@@ -49,6 +49,7 @@ const SLOTS = [
 export default function PokemonRoamers() {
   const { pathname } = useLocation();
   const { reduced, coarse } = useMotionPrefs();
+  const pageVisible = usePageVisible();
   const routeSeed = [...pathname].reduce((seed, character) => seed + character.charCodeAt(0), 0);
 
   return (
@@ -60,13 +61,13 @@ export default function PokemonRoamers() {
             key={`${slot.name}-${pokemon.id}`}
             className={`pokemon-roamer pokemon-roamer--${slot.name}`}
             initial={false}
-            animate={reduced || coarse ? false : {
+            animate={reduced || coarse || !pageVisible ? false : {
               x: [...slot.x],
               y: [...slot.y],
               rotateY: [...slot.rotateY],
               rotateZ: [...slot.rotateZ],
             }}
-            transition={reduced || coarse ? { duration: 0 } : {
+            transition={reduced || coarse || !pageVisible ? { duration: 0 } : {
               duration: slot.duration,
               delay: slot.delay,
               repeat: Infinity,
@@ -74,20 +75,30 @@ export default function PokemonRoamers() {
             }}
           >
             <span className="pokemon-roamer__shadow" />
-            <img
-              src={`/pokemon/${pokemon.id}.png`}
-              alt=""
-              width="475"
-              height="475"
-              loading={slot.name === "left" ? "eager" : "lazy"}
-              decoding="async"
-              draggable={false}
-              onError={(event) => {
-                event.currentTarget.onerror = null;
-                event.currentTarget.src = "/pokemon/pikachu.png";
-              }}
-              className="pokemon-roamer__art"
-            />
+            <picture className="pokemon-roamer__picture">
+              <source type="image/webp" srcSet={`/pokemon/${pokemon.id}.webp`} />
+              <img
+                src={`/pokemon/${pokemon.id}.png`}
+                alt=""
+                width="475"
+                height="475"
+                loading={slot.name === "left" ? "eager" : "lazy"}
+                decoding="async"
+                draggable={false}
+                onError={(event) => {
+                  const image = event.currentTarget;
+                  if (image.currentSrc.endsWith(".webp") && !image.dataset.pngFallback) {
+                    image.dataset.pngFallback = "true";
+                    image.closest("picture")?.querySelector("source")?.remove();
+                    image.src = `/pokemon/${pokemon.id}.png`;
+                    return;
+                  }
+                  image.onerror = null;
+                  image.src = "/pokemon/pikachu.png";
+                }}
+                className="pokemon-roamer__art"
+              />
+            </picture>
             <span className="sr-only">{pokemon.name}</span>
           </motion.div>
         );

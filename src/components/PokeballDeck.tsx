@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import CoverImage from "./CoverImage";
 import SceneBoundary from "./SceneBoundary";
 import type { HackRecord } from "../lib/catalogue";
-import { useMotionPrefs } from "../lib/motion";
+import { useMotionPrefs, usePageVisible } from "../lib/motion";
+import { effectiveRating, useHackStats } from "../lib/hackStats";
 
 const PokeballScene = lazy(() => import("./PokeballScene"));
 
@@ -35,6 +36,8 @@ export default function PokeballDeck({
   description,
 }: Props) {
   const { reduced, coarse } = useMotionPrefs();
+  const { stats } = useHackStats();
+  const pageVisible = usePageVisible();
   const [manualOrder, setManualOrder] = useState<DeckOrder | null>(null);
   const [selection, setSelection] = useState<Selection>({ scope: shuffleKey, index: 0 });
   const [direction, setDirection] = useState(1);
@@ -60,6 +63,7 @@ export default function PokeballDeck({
     ? selection.index % total
     : 0;
   const active = orderedHacks[currentIndex] ?? null;
+  const activeShown = active ? effectiveRating(stats, active.id, active.rating) : null;
   const reduce = reduced;
 
   const move = (step: -1 | 1) => {
@@ -145,7 +149,7 @@ export default function PokeballDeck({
               </div>
               <SceneBoundary onError={() => setBallReady(false)}>
                 <Suspense fallback={null}>
-                  {sceneEnabled && !coarse && <PokeballScene reducedMotion={reduce} visible={ballVisible} onReady={markBallReady} />}
+                  {sceneEnabled && !coarse && <PokeballScene reducedMotion={reduce} visible={ballVisible && pageVisible} onReady={markBallReady} />}
                 </Suspense>
               </SceneBoundary>
             </motion.div>
@@ -199,8 +203,19 @@ export default function PokeballDeck({
                     <div className="poke-deck__card-inner">
                       <div className="poke-deck__card-topline">
                         <span>POKÉSMITH · ADVENTURE CARD</span>
-                        <span className="poke-deck__rating" aria-label={`Rating ${active.rating.toFixed(1)} out of 5`}>
-                          <span aria-hidden="true">★</span>{active.rating.toFixed(1)}
+                        <span
+                          className="poke-deck__rating"
+                          aria-label={
+                            activeShown?.source === "community"
+                              ? `Community rating ${activeShown.value.toFixed(1)} out of 5 from ${activeShown.votes} players`
+                              : `Rating ${activeShown?.value.toFixed(1) ?? active.rating.toFixed(1)} out of 5`
+                          }
+                        >
+                          <span aria-hidden="true">★</span>
+                          {(activeShown?.value ?? active.rating).toFixed(1)}
+                          {activeShown?.source === "community" && (
+                            <span className="poke-deck__rating-votes">({activeShown.votes})</span>
+                          )}
                         </span>
                       </div>
 

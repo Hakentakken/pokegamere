@@ -3,7 +3,7 @@ export default function PublishingChecklist({ title, description, author, baseGa
   const words = description.trim().split(/\s+/).filter(Boolean).length;
   return <aside className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-neutral-400">
     <h3 className="font-semibold text-white">Before publishing</h3>
-    <p className="mt-2">Use a clear game title and an original description: explain the setting, the changes from the base game, release progress and any known limitations. Credit the creator and check the download source. State whether the release is a patch, a standalone game or a patched ROM. Check redistribution permissions for the actual file, including any original game data it contains.</p>
+    <p className="mt-2">Use a clear game title and an original description: explain the setting, the changes from the base game, release progress and any known limitations. Credit the creator and check the download source. State whether the release is a patch for a base game the player owns or a standalone fan game. PokéSmith does not host or distribute complete game images that contain copyrighted game data.</p>
     <p className="mt-2">Description: {words} words. There is no Google word-count requirement; useful, accurate detail matters more than length.</p>
     <ul className="mt-2 list-disc space-y-1 pl-5">
       <li>{title.trim() ? 'Game title entered' : 'Add the game title'}</li>

@@ -1,4 +1,5 @@
-import { useMotionPrefs } from "../lib/motion";
+import { useRef } from "react";
+import { useElementVisible, useMotionPrefs, usePageVisible } from "../lib/motion";
 
 type Props = {
   /** Density of the light field. */
@@ -29,18 +30,23 @@ export default function Atmosphere({
   vignette = true,
   className = "",
 }: Props) {
+  const atmosphereRef = useRef<HTMLDivElement>(null);
   const { reduced } = useMotionPrefs();
+  const sectionVisible = useElementVisible(atmosphereRef);
+  const pageVisible = usePageVisible();
+  const loopsActive = !reduced && sectionVisible && pageVisible;
   const loop = (name: string) => (reduced ? "" : name);
 
   const scale = tone === "hero" ? 1 : tone === "page" ? 0.55 : 0.78;
 
   return (
-    <div aria-hidden="true" className={`atmosphere pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
+    <div ref={atmosphereRef} aria-hidden="true" className={`atmosphere pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
       {/* Key light — brand red, drifting */}
       <div
         className={`absolute -right-[12%] -top-[28%] h-[78%] w-[68%] rounded-full blur-3xl ${loop("animate-drift-a")}`}
         style={{
           background: `radial-gradient(closest-side, rgba(239,68,68,${0.26 * scale}), transparent)`,
+          animationPlayState: loopsActive ? "running" : "paused",
         }}
       />
 
@@ -49,6 +55,7 @@ export default function Atmosphere({
         className={`absolute -bottom-[34%] -left-[14%] h-[70%] w-[62%] rounded-full blur-3xl ${loop("animate-drift-b")}`}
         style={{
           background: `radial-gradient(closest-side, rgba(249,115,22,${0.13 * scale}), transparent)`,
+          animationPlayState: loopsActive ? "running" : "paused",
         }}
       />
 
@@ -57,6 +64,7 @@ export default function Atmosphere({
         className={`absolute top-[18%] left-[32%] h-[52%] w-[46%] rounded-full blur-3xl ${loop("animate-drift-c")}`}
         style={{
           background: `radial-gradient(closest-side, rgba(190,24,93,${0.12 * scale}), transparent)`,
+          animationPlayState: loopsActive ? "running" : "paused",
         }}
       />
 
@@ -70,6 +78,7 @@ export default function Atmosphere({
               "linear-gradient(rgb(var(--c-white) / 0.05) 1px, transparent 1px)," +
               "linear-gradient(90deg, rgb(var(--c-white) / 0.05) 1px, transparent 1px)",
             backgroundSize: "72px 72px",
+            animationPlayState: loopsActive ? "running" : "paused",
           }}
         />
       )}
@@ -80,6 +89,7 @@ export default function Atmosphere({
           className={`absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/[0.05] to-transparent blur-xl ${loop(
             "animate-sweep-x"
           )}`}
+          style={{ animationPlayState: loopsActive ? "running" : "paused" }}
         />
       )}
 

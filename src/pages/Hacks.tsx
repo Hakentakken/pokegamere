@@ -12,6 +12,7 @@ import { useSeo } from "../lib/seo";
 import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
 
 import { useCatalogue, catalogueCards, type HackRecord } from "../lib/catalogue";
+import { effectiveRating, useHackStats } from "../lib/hackStats";
 import { PLATFORM_GROUPS, platformGroupFor } from "../lib/platforms";
 import { baseGameFamily, matchesBaseGameFamily } from "../lib/baseGameFamilies";
 import { buildSlugIndex } from "../lib/slug";
@@ -63,10 +64,11 @@ const randomRank = (id: string, seed: string) => {
 export default function Hacks() {
   const reduced = useReducedMotionSafe();
   const initial = useCatalogue();
+  const { stats } = useHackStats();
   useSeo({
     title: "Browse Pokémon ROM Hacks",
     description:
-      "Browse the full catalogue of fan-made Pokémon ROM hacks by base game, rating and release date.",
+      "Browse the full catalogue of fan-made Pokémon adventures and modifications by base game, rating and release date.",
     canonicalPath: "/hacks",
   });
   const [hacks, setHacks] = useState<Hack[]>([]);
@@ -163,7 +165,11 @@ export default function Hacks() {
 
   const sorted = [...filtered].sort((a, b) => {
     if (sort === "name") return a.title.localeCompare(b.title);
-    if (sort === "rating") return b.rating - a.rating;
+    if (sort === "rating")
+      return (
+        effectiveRating(stats, b.id, b.rating).value -
+        effectiveRating(stats, a.id, a.rating).value
+      );
     if (sort === "random") return randomRank(a.id, randomSeed) - randomRank(b.id, randomSeed) || a.title.localeCompare(b.title);
     // Newest upload first (same direction as every other page's created_at
     // order); title breaks ties so equal timestamps keep a stable order.
@@ -369,7 +375,7 @@ export default function Hacks() {
           <div className="max-w-3xl">
             <p className="eyebrow">Before you start a new save</p>
             <h2 id="hack-player-guide" className="mt-4 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">Three checks make a better playthrough.</h2>
-            <p className="type-lede mt-4">ROM hacks are fan projects with different formats and requirements. A quick check before downloading can save time and protect your progress.</p>
+            <p className="type-lede mt-4">Fan modifications come as patch files for a base game you own or as standalone fan games, each with different requirements. A quick check before visiting the creator's release page can save time and protect your progress.</p>
           </div>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {[

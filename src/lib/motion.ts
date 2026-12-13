@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 
 /**
  * ============================================================
@@ -106,6 +106,39 @@ export function useMotionPrefs() {
   const reduced = useReducedMotionSafe();
   const coarse = useCoarsePointer();
   return { reduced, coarse, parallax: !reduced && !coarse };
+}
+
+/** Keep decorative loops idle when their section cannot be seen. Browsers
+ * without IntersectionObserver keep the previous always-visible behaviour. */
+export function useElementVisible(ref: RefObject<Element | null>) {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting);
+    }, { threshold: 0.01 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return visible;
+}
+
+/** Avoid spending animation work while this tab is in the background. */
+export function usePageVisible() {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState !== "hidden");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  return visible;
 }
 
 /** True on narrow viewports — used to simplify choreography on phones. */

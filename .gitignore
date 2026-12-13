@@ -12,6 +12,7 @@ dist
 server-dist
 worker-dist
 .wrangler/
+supabase/.temp/
 .dev.vars
 .dev.vars.*
 dist-ssr

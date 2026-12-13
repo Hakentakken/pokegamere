@@ -1071,6 +1071,13 @@ html.light .keyart {
   filter: blur(7px);
   transform: rotateX(62deg) translateZ(-16px);
 }
+.pokemon-roamer__picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
 .pokemon-roamer__art {
   position: relative;
   z-index: 1;
@@ -1426,6 +1433,7 @@ html.light .keyart {
   letter-spacing: 0;
 }
 .poke-deck__rating span { font-size: 0.8rem; }
+.poke-deck__rating-votes { color: rgb(255 255 255 / 0.55); font-size: 0.66rem; }
 .poke-deck__art-link {
   position: relative;
   display: block;

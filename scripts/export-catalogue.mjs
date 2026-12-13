@@ -1,8 +1,11 @@
-import { createClient } from "@supabase/supabase-js";
+import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const allowProd = process.argv.includes("--allow-prod");
 if (!allowProd) {
@@ -51,29 +54,51 @@ function readEnvFile(filePath) {
 
 const localEnv = readEnvFile(path.join(root, ".env"));
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || localEnv.SUPABASE_URL || localEnv.VITE_SUPABASE_URL;
-const key = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || localEnv.SUPABASE_ANON_KEY || localEnv.VITE_SUPABASE_ANON_KEY;
-if (!url || !key) {
-  console.error("FATAL: SUPABASE_URL / SUPABASE_ANON_KEY are missing (VITE_ aliases are also accepted).");
+const configuredProjectRef = process.env.SUPABASE_PROJECT_REF || localEnv.SUPABASE_PROJECT_REF;
+if (!url && !configuredProjectRef) {
+  console.error("FATAL: set SUPABASE_URL (or VITE_SUPABASE_URL) and log in with the Supabase CLI.");
   process.exit(1);
 }
 
-const supabase = createClient(url, key);
-
-async function fetchAll(table, columns, orderBy) {
-  const rows = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await supabase
-      .from(table)
-      .select(columns)
-      .order(orderBy, { ascending: false })
-      .order("id", { ascending: true })
-      .range(offset, offset + 499);
-    if (error) throw new Error(`Could not export ${table}: ${error.message}`);
-    if (!Array.isArray(data)) throw new Error(`Could not export ${table}: response was not a row array.`);
-    rows.push(...data);
-    if (data.length < 500) break;
+async function fetchCatalogueFromDatabase() {
+  const projectRef = configuredProjectRef || new URL(url).hostname.split(".")[0];
+  if (!/^[a-z0-9]{10,30}$/i.test(projectRef)) {
+    throw new Error("Could not determine the Supabase project ref; set SUPABASE_PROJECT_REF explicitly.");
   }
-  return rows;
+  const queryPath = path.join(root, ".wrangler", "catalogue-export.sql");
+  const query = `select jsonb_build_object(
+    'hacks', coalesce((select jsonb_agg(to_jsonb(h) order by h.created_at desc, h.id asc) from (
+      select id, created_at, title, author, base_game, platform, status, rating, cover_image, description,
+        download_link, download_links, screenshots, features from public.hacks
+    ) h), '[]'::jsonb),
+    'cheats', coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at desc, c.id asc) from (
+      select id, created_at, title, game, code, description from public.cheats
+    ) c), '[]'::jsonb),
+    'emulators', coalesce((select jsonb_agg(to_jsonb(e) order by e.created_at desc, e.id asc) from (
+      select id, created_at, name, platform, description from public.emulators
+    ) e), '[]'::jsonb)
+  ) as catalogue;`;
+  await mkdir(path.dirname(queryPath), { recursive: true });
+  await writeFile(queryPath, query, "utf8");
+  try {
+    const command = process.platform === "win32" ? "npx.cmd" : "npx";
+    const { stdout } = await execFileAsync(command, [
+      "supabase", "db", "query", `--remote=${projectRef}`, "--read-only", "--output-format", "json", "--file", queryPath,
+    ], { cwd: root, windowsHide: true, shell: process.platform === "win32", maxBuffer: 32 * 1024 * 1024 });
+    const jsonStart = stdout.indexOf("{");
+    if (jsonStart < 0) throw new Error("Supabase CLI did not return JSON.");
+    const result = JSON.parse(stdout.slice(jsonStart));
+    const catalogue = result.rows?.[0]?.catalogue;
+    if (!catalogue || !Array.isArray(catalogue.hacks) || !Array.isArray(catalogue.cheats) || !Array.isArray(catalogue.emulators)) {
+      throw new Error("Supabase CLI returned an invalid catalogue export.");
+    }
+    return catalogue;
+  } catch (error) {
+    const detail = error && typeof error === "object" && "stderr" in error ? String(error.stderr) : String(error);
+    throw new Error(`Could not export with the Supabase CLI. Confirm it is installed and logged in with database_read access. ${detail.slice(-1200)}`);
+  } finally {
+    await rm(queryPath, { force: true });
+  }
 }
 
 async function readPreviousCatalogue() {
@@ -224,14 +249,10 @@ async function publishStagedData(stagedDir) {
 
 async function main() {
   const previous = await readPreviousCatalogue();
-  console.log("Fetching public catalogue data with the Supabase anon key...");
+  console.log("Fetching public catalogue data with the authenticated Supabase CLI...");
 
   // Fetch and validate every dataset before touching the current generated files.
-  const [hacks, cheats, emulators] = await Promise.all([
-    fetchAll("hacks", "id, created_at, title, author, base_game, platform, status, rating, cover_image, description, download_link, download_links, screenshots, features", "created_at"),
-    fetchAll("cheats", "id, created_at, title, game, code, description", "created_at"),
-    fetchAll("emulators", "id, created_at, name, platform, description", "created_at"),
-  ]);
+  const { hacks, cheats, emulators } = await fetchCatalogueFromDatabase();
 
   if (hacks.length === 0) throw new Error("Supabase returned 0 hacks; refusing to replace the existing export.");
   if (hacks.length < MIN_EXPECTED_HACKS) {

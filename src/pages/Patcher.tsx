@@ -11,13 +11,14 @@ import PatcherRoom, {
 } from "../components/patcher/PatcherRoom";
 import type { RoomStationId } from "../components/patcher/roomLayout";
 import { DUR, EASE, stagger } from "../lib/motion";
-import { getDownloadSourceLabel } from "../lib/downloadLinks";
 import { supabase } from "../lib/supabase";
 import { loadRomPatcherWeb, type RpBinFile } from "../lib/romPatcher";
 import { useSeo } from "../lib/seo";
+import HackRatingPanel from "../components/hack/HackRatingPanel";
+import { unlockOnDownload } from "../lib/hackStats";
 
 const STAGES = [
-  { label: "Drag in your legally obtained base ROM", done: true },
+  { label: "Drag in your legally obtained base game", done: true },
   { label: "Drop the patch on top", done: true },
   { label: "Apply, then load the result in an emulator", done: false },
 ];
@@ -33,6 +34,7 @@ type HackRow = {
   base_game: string;
   platform: string;
   download_link: string | null;
+  rating?: number;
 };
 
 type RoomStation = RoomStationId;
@@ -58,7 +60,7 @@ const formatBytes = (n: number) =>
 export default function Patcher() {
   useSeo({
     title: "ROM Patcher — Patch in Your Browser",
-    description: "Drag in your legally obtained base ROM, drop the patch on top, and play in minutes — all client-side.",
+    description: "Apply a patch file to your own legally obtained base game in your browser — nothing is uploaded.",
     canonicalPath: "/patcher",
   });
   const romRef = useRef<HTMLInputElement>(null);
@@ -134,12 +136,12 @@ export default function Patcher() {
   };
 
   /* Real hacks from the existing table — the picker's options and the
-     patched file's output name come from this data, nothing invented. */
+     output file's name come from this data, nothing invented. */
   useEffect(() => {
     let alive = true;
     supabase
       .from("hacks")
-      .select("id, title, base_game, platform, download_link")
+      .select("id, title, base_game, platform, download_link, rating")
       .order("created_at", { ascending: false })
       .limit(100)
       .then(({ data, error }) => {
@@ -151,6 +153,7 @@ export default function Patcher() {
             base_game: row.base_game || "",
             platform: row.platform || "",
             download_link: row.download_link || null,
+            rating: Number(row.rating) || 0,
           }))
         );
       });
@@ -196,6 +199,9 @@ export default function Patcher() {
         // Output naming from the selected hack's real metadata; the engine
         // saves (downloads) the file right after this callback returns.
         const hack = selectedHackRef.current;
+        // A completed patch is stronger proof of engagement than a click:
+        // unlock rating/reactions for this hack on this device too.
+        if (hack?.id) unlockOnDownload(hack.id);
         if (hack?.title) {
           try {
             patchedRom.setName(hack.title); // keeps the ROM's own extension
@@ -355,14 +361,14 @@ export default function Patcher() {
 
           <Reveal as="up" delay={0.3}>
             <p className="type-lede mx-auto mt-6 max-w-xl">
-              Patch a ROM in your browser, with nothing uploaded anywhere. Choose your hack, drop
-              in your ROM and its patch, apply, then download the result.
+              Apply a patch to your own base game in your browser, with nothing uploaded anywhere. Choose your hack, drop
+              in your legally obtained base file and its patch, apply, then save the result.
             </p>
           </Reveal>
 
           {/* Hack picker — real rows from the existing `hacks` table. Choosing
-              one names the patched output; the source link opens the
-              release destination saved for that listing. */}
+              one names the output you create; the source link opens the
+              external creator release saved for that listing. */}
           <Reveal as="up" delay={0.35}>
             <div className="glass patcher-panel relative mx-auto mt-9 max-w-3xl overflow-hidden rounded-xl p-5 text-left">
               <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-brand-500/80 to-transparent" />
@@ -398,16 +404,17 @@ export default function Patcher() {
                     href={selectedHack.download_link}
                     target="_blank"
                     className="btn-hero-ghost shrink-0"
-                    aria-label={`${getDownloadSourceLabel(selectedHack.download_link)} for ${selectedHack.title}`}
+                    aria-label={`Download for ${selectedHack.title}`}
+                    onClick={() => unlockOnDownload(selectedHack.id)}
                   >
-                    {getDownloadSourceLabel(selectedHack.download_link)}
+                    ↗
                   </DownloadLink>
                 )}
               </div>
               {selectedHack && (
                 <p className="mt-2 text-xs leading-relaxed text-neutral-500">
                   {[selectedHack.base_game, selectedHack.platform].filter(Boolean).join(" · ")}
-                  {" — the link opens the listed external source. Check its page to confirm the release format; the patched output created here uses this hack's name."}
+                  {" — the link opens the listed external creator source. Check its page to confirm it is a patch file for a base game you own; the output you create here uses this hack's name."}
                 </p>
               )}
             </div>
@@ -636,6 +643,16 @@ export default function Patcher() {
           </Reveal>
         </div>
       </section>
+
+      {/* Player verdict for the selected hack — unlocks when its download
+          link above is clicked (or after a successful patch on this device). */}
+      {selectedHack && (
+        <HackRatingPanel
+          hackId={selectedHack.id}
+          title={selectedHack.title}
+          catalogueRating={selectedHack.rating ?? 0}
+        />
+      )}
     </PageWrapper>
   );
 }

@@ -1,3 +1,6 @@
+import { useRef } from "react";
+import { useElementVisible, usePageVisible } from "../lib/motion";
+
 type Props = {
   items: string[];
   /** Loop speed. */
@@ -26,16 +29,23 @@ export default function Marquee({
   className = "",
   label = "PokéSmith highlights",
 }: Props) {
+  const marqueeRef = useRef<HTMLDivElement>(null);
+  const elementVisible = useElementVisible(marqueeRef);
+  const pageVisible = usePageVisible();
+  const isVisible = elementVisible && pageVisible;
   const duration =
     speed === "slow" ? "animate-marquee-slow" : speed === "fast" ? "animate-marquee" : "animate-marquee-slow";
 
   return (
-    <div className={`mask-fade-x relative overflow-hidden ${className}`}>
+    <div ref={marqueeRef} className={`mask-fade-x relative overflow-hidden ${className}`}>
       <span className="sr-only">{label}</span>
       <div
         aria-hidden="true"
         className={`flex w-max ${duration}`}
-        style={reverse ? { animationDirection: "reverse" } : undefined}
+        style={{
+          animationPlayState: isVisible ? "running" : "paused",
+          ...(reverse ? { animationDirection: "reverse" as const } : {}),
+        }}
       >
         {[0, 1].map((half) => (
           <div key={half} className="flex shrink-0 items-center gap-10 pr-10">

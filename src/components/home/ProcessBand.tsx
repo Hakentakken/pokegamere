@@ -11,7 +11,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Check the release",
-    body: "Check whether the release is a patch, a standalone game or a patched ROM, then read its requirements and source information.",
+    body: "Check whether the release is a patch for a base game you own or a standalone fan game, then read its requirements and source information.",
     to: "/guides#formats",
     action: "Understand release formats",
   },

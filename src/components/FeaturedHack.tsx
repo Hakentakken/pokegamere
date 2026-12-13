@@ -8,6 +8,7 @@ import SplitHeading from "./SplitHeading";
 import CoverImage from "./CoverImage";
 import { Stars } from "./HackMeta";
 import { DUR, EASE, stagger } from "../lib/motion";
+import { effectiveRating, useHackStats } from "../lib/hackStats";
 
 export type HackRecord = {
   id: string;
@@ -43,7 +44,16 @@ export default function FeaturedHack({ hack, index = "01 — Featured" }: Props)
   const [resolvedSlug, setResolvedSlug] = useState(hack.slug);
   useEffect(() => { let active = true; if (!hack.slug) void slugForId(hack.id, hack.title).then(value => { if (active) setResolvedSlug(value); }); return () => { active = false; }; }, [hack.id, hack.title, hack.slug]);
   const to = (hack.slug || resolvedSlug) ? `/hacks/${hack.slug || resolvedSlug}` : `/hack/${hack.id}`;
-  const values = [hack.baseGame, hack.platform, hack.status, `${hack.rating || 0} / 5`];
+  const { stats } = useHackStats();
+  const shown = effectiveRating(stats, hack.id, hack.rating);
+  const fields = [...FIELDS];
+  if (shown.source === "community") fields[3] = "Player rating";
+  const values = [
+    hack.baseGame, hack.platform, hack.status,
+    shown.source === "community"
+      ? `${shown.value.toFixed(1)} / 5 · ${shown.votes} ${shown.votes === 1 ? "player" : "players"}`
+      : `${shown.value || 0} / 5`,
+  ];
 
   return (
     <article className="group relative grid items-center gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
@@ -98,7 +108,7 @@ export default function FeaturedHack({ hack, index = "01 — Featured" }: Props)
 
         <Reveal as="up" delay={0.28}>
           <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
-            {FIELDS.map((term, i) => (
+            {fields.map((term, i) => (
               <motion.div
                 key={term}
                 initial={{ opacity: 0, y: 14 }}
@@ -114,7 +124,7 @@ export default function FeaturedHack({ hack, index = "01 — Featured" }: Props)
         </Reveal>
 
         <Reveal as="fade" delay={0.36}>
-          <Stars rating={hack.rating} size={15} />
+          <Stars rating={shown.value} votes={shown.votes} size={15} />
         </Reveal>
 
         <Reveal as="up" delay={0.42}>

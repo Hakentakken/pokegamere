@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T16:39:47.154Z",
+  "updatedAt": "2026-12-13T14:04:05.009Z",
   "counts": {
     "hacks": 94,
     "cheats": 54,
@@ -309,7 +309,7 @@
       "platform": "GBA",
       "status": "completed",
       "rating": 4.2,
-      "cover_image": "https://www.pokecommunity.com/attachments/pokeemerald-2026-10-19-22-36-02-webp.199509/",
+      "cover_image": "https://images.hackdex.app/pokemon-ceruleum/1792635476256-0.png",
       "description": "Ever wanted to explore a completely new Pokémon region instead of taking the same familiar journey again? Pokémon Ceruleum might be just the adventure you're looking for!\n\nYour story begins in Thura, a secluded region where you play as a young Pokémon prodigy who's made it all the way to the final challenge of their journey alongside their partner, Xatu. But things don't go quite as planned, and a very different adventure awaits.\n\nThere's plenty to discover along the way, from a brand-new region and an original story to side quests, Mega Evolutions, and a Pokédex filled with Pokémon from across generations. You can even customise your character, explore Thura during different times of day, and uncover more of the world through optional quests and activities.\n\nWith 30 quests, a mining minigame, and a story that continues into the post-game, Ceruleum offers plenty of reasons to keep exploring. If you're looking for an Emerald-based hack that gives you a fresh world to get lost in, this one deserves a spot on your list."
     },
     {
@@ -321,7 +321,7 @@
       "platform": "GBA",
       "status": "completed",
       "rating": 4.1,
-      "cover_image": "https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/title.png",
+      "cover_image": "https://images.hackdex.app/pokemon-petalburg-dynasty/1793294078766-0.gif",
       "description": "You've become the Champion of Hoenn, and now Norman is handing over the Petalburg Gym to you! Instead of collecting badges, you'll be building your own Gym career, choosing a specialty type, recruiting staff, training Pokémon, and taking on 24 challengers every season.\n\nBut running a Gym isn't just about winning battles. Pokémon can get injured and miss upcoming matches, your finances need careful management, and poor results can see you drop down the rankings. With extra modes like Double Battles, Gymlocke, New Game+, Random Type, and optional Mega Evolution, Pokemon Petalburg Dynasty offers a fresh twist on Pokémon Emerald where you're the Gym Leader, not the challenger."
     },
     {
@@ -705,8 +705,8 @@
       "platform": "GBA",
       "status": "completed",
       "rating": 4.4,
-      "cover_image": "https://www.gamebrew.org/thumb.php?f=Pokemonorangeislands2.png&width=300",
-      "description": "Orange Islands follows the Orange Archipelago adventure inspired by the Pokémon anime. Instead of the usual eight-Gym journey, the player explores island challenges and faces the Orange Crew, with Ash and Pikachu-style story beats, new maps and distinctive island obstacles. Its gameplay also adjusts how field moves and catches work to better suit the island setting."
+      "cover_image": "https://images.hackdex.app/pokemon-orange-islands/1771423704057-0.gif",
+      "description": "Pokémon Orange Islands adapts the anime's Orange Archipelago adventure into a FireRed-based game. Ash and Pikachu's island journey provides the framework, with new maps, familiar companions and challenges built around the Orange Crew. Four League badges replace the usual eight-Gym circuit, giving the campaign a different scale and rhythm from a standard Kanto adventure.\n\nIsland obstacles and item-based field actions support exploration, while the physical/special move split updates combat. The Pokémon selection stays close to the anime-era setting, including Kanto species and Tracey's Marill, rather than trying to include every generation. Kalarie's Beta 5.7 retains a beta label in its name, but its documented story content is complete, including the Movie 2000 event on Shamouti Island. It is a good fit for players who want to explore this particular anime chapter in a traditional GBA RPG format."
     },
     {
       "id": "174f5ef5-b3d0-4717-ab40-39c09643e2e0",
@@ -873,8 +873,8 @@
       "platform": "GBA",
       "status": "completed",
       "rating": 4.7,
-      "cover_image": "https://romhackguides.com/hacks/super-mariomon/shots/01.png",
-      "description": "This crossover swaps the usual Pokémon journey for a trip through the Mushroom Kingdom. Instead of collecting Gym Badges and building a traditional Pokémon team, players gather Power Stars, capture Mario-inspired creatures, explore themed worlds and challenge an assortment of familiar characters. It keeps the structure of a Pokémon RPG while making the world, cast and encounters unmistakably Mario."
+      "cover_image": "https://supermariomon.com/wp-content/uploads/2025/04/super-mariomon-cover-art.png",
+      "description": "Super Mariomon transforms Emerald into a journey through the Mushroom Kingdom. Mario-inspired creatures become your collectible battle partners, and Power Stars take the place of the familiar Gym Badge chase. Themed worlds and recognisable characters give the adventure a playful crossover identity while preserving the pleasure of assembling a team and finding ways through tough encounters.\n\nLuigi and other familiar faces appear in competitive roles, with a full campaign and post-game battles providing more than a short novelty tour. Optional level caps, level scaling, EV controls and plentiful levelling resources let you adjust the amount of preparation and challenge. A built-in Nuzlocke mode supports a more restrictive run, while rematches and additional battle content give established teams further tests. This listing covers the v1.5.2 Anniversary edition; use its matching release notes and patches when checking compatibility with earlier Mariomon saves or translations."
     },
     {
       "id": "67e6e781-b815-4e1a-b157-c26f2a808c28",
@@ -910,7 +910,7 @@
       "status": "completed",
       "rating": 4,
       "cover_image": "https://pokeplus.org/wp-content/uploads/2026/09/tagteamtrials_v1.2.2-0.png",
-      "description": "Team Aqua and Team Magma have put their rivalry aside, at least for now. Two grunts from the opposing teams find themselves forced to work together, relying on each other's abilities to overcome a series of obstacles and challenges. Switch between the Aqua and Magma members, use their combined tools to solve puzzles, and work together as you make your way through the adventure. What begins as an unlikely partnership puts both trainers in situations where neither can succeed alone."
+      "description": "Pokémon Tag Team Trials asks an Aqua grunt and a Magma grunt to put their rivalry aside and solve problems together. Each character brings different abilities to the partnership, and obstacles are designed around combining those tools. In single-player, switching between the two lets you plan both halves of a solution, giving the adventure the feel of a cooperative puzzle even when you play alone.\n\nThe Emerald-based game favours compact challenges and coordination over a conventional journey through Gyms. Battles and environmental puzzles grow out of the unlikely alliance, making the characters' dependence on one another the central idea. Later 2.0-series releases add two-player cooperation through a compatible multiplayer emulator setup. The existing download here is not version-labelled, so confirm its release notes before expecting that feature. The core appeal remains the same: understanding what each partner can do and finding a way forward together."
     },
     {
       "id": "aff98dbe-e998-4854-9c2e-b669f515f431",

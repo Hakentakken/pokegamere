@@ -1,5 +1,6 @@
+import { useRef } from "react";
 import { motion } from "framer-motion";
-import { useMotionPrefs } from "../../lib/motion";
+import { useElementVisible, useMotionPrefs, usePageVisible } from "../../lib/motion";
 
 const DUST = [
   { x: 9, y: 67, delay: 0.2 },
@@ -22,18 +23,21 @@ const ISLANDS = [
 
 /** A restrained, decorative landscape behind the hero. It never touches data. */
 export default function LivingWorld() {
+  const worldRef = useRef<HTMLDivElement>(null);
   const { reduced, coarse } = useMotionPrefs();
-  const animateDecorations = !reduced && !coarse;
+  const sectionVisible = useElementVisible(worldRef);
+  const pageVisible = usePageVisible();
+  const animateDecorations = !reduced && !coarse && sectionVisible && pageVisible;
 
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+    <div ref={worldRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_70%_at_76%_36%,rgba(42,75,74,0.22),transparent_72%),linear-gradient(180deg,rgba(9,12,18,0.44)_0%,rgba(11,16,22,0.22)_62%,rgba(16,20,23,0.4)_100%)]" />
 
       {/* Far portal: a quiet light source behind the cover art. */}
       <motion.div
         className="absolute -right-[5%] top-[2%] h-[min(72vw,42rem)] max-h-[75%] w-[min(72vw,42rem)] rounded-full border border-teal-100/10"
         style={{ boxShadow: "inset 0 0 80px rgba(66, 177, 163, 0.08), 0 0 110px rgba(66, 177, 163, 0.08)" }}
-        animate={animateDecorations ? { opacity: [0.32, 0.55, 0.32], scale: [0.98, 1.02, 0.98] } : undefined}
+        animate={animateDecorations ? { opacity: [0.32, 0.55, 0.32], scale: [0.98, 1.02, 0.98] } : false}
         transition={animateDecorations ? { duration: 18, repeat: Infinity, ease: "easeInOut" } : undefined}
       >
         <span className="absolute inset-[8%] rounded-full border border-teal-100/[0.07]" />
@@ -63,10 +67,10 @@ export default function LivingWorld() {
           key={index}
           className="absolute"
           style={{ left: island.left, top: island.top, width: island.width, height: island.width * 0.45 }}
-          animate={!reduced && (!coarse || index === 2)
+          animate={!reduced && (!coarse || index === 2) && sectionVisible && pageVisible
             ? { y: [0, coarse ? -4 : -8 - index * 2, 0], rotate: coarse ? 0 : [0, index % 2 ? -1 : 1, 0] }
-            : undefined}
-          transition={!reduced && (!coarse || index === 2)
+            : false}
+          transition={!reduced && (!coarse || index === 2) && sectionVisible && pageVisible
             ? { duration: coarse ? 24 : island.duration, repeat: Infinity, ease: "easeInOut", delay: island.delay }
             : undefined}
         >
@@ -82,7 +86,7 @@ export default function LivingWorld() {
           key={index}
           className="absolute h-1 w-1 rounded-full bg-[#d6ead5]/60 shadow-[0_0_10px_rgba(172,224,188,0.7)]"
           style={{ left: `${particle.x}%`, top: `${particle.y}%` }}
-          animate={animateDecorations ? { y: [0, -18, 0], opacity: [0.08, 0.62, 0.08] } : undefined}
+          animate={animateDecorations ? { y: [0, -18, 0], opacity: [0.08, 0.62, 0.08] } : false}
           transition={animateDecorations ? { duration: 6 + (index % 3) * 2, repeat: Infinity, ease: "easeInOut", delay: particle.delay } : undefined}
         />
       ))}

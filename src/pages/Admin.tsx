@@ -13,7 +13,6 @@ import { SPRING } from "../lib/motion";
 import { isHttpDownloadUrl, parseDownloadLinks, type DownloadLinkOption } from "../lib/downloadLinks";
 import { useSeo } from "../lib/seo";
 import type { PublicHack } from "../lib/catalogue";
-import { notifyCatalogueChanged } from "../lib/liveCatalogue";
 
 type AdminId = string | number;
 type AdminCheat = { id: AdminId; created_at?: string; title: string; game: string; code: string; description: string };
@@ -246,7 +245,6 @@ export default function Admin() {
     if (table === 'hacks') {
       setHacks(hacks.filter(h => h.id !== id));
       setHacksCount(hacksCount - 1);
-      notifyCatalogueChanged();
     } else if (table === 'cheats') {
       setCheats(cheats.filter(c => c.id !== id));
       setCheatsCount(cheatsCount - 1);
@@ -397,7 +395,6 @@ export default function Admin() {
       // Update the hack in local state instead of full refetch
       const updatedHack = hacks.map(h => h.id === editingHack.id ? { ...h, ...payload } : h);
       setHacks(updatedHack);
-      notifyCatalogueChanged();
       showPublishReminder("saved", "hacks");
     } catch (err) {
       console.error(err);
@@ -505,7 +502,6 @@ export default function Admin() {
       setCoverUrl(""); setDownloadLinks(emptyDownloadFields()); setScreenshots([""]); setFeatures([""]);
       setHacksCount((count) => count + 1);
       fetchAll();
-      notifyCatalogueChanged();
       showPublishReminder("saved", "hacks");
     } catch (err) {
       console.error(err);

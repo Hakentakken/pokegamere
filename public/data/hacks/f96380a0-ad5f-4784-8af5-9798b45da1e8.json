@@ -1,10 +1,15 @@
 {
   "id": "f96380a0-ad5f-4784-8af5-9798b45da1e8",
   "title": "Pokémon Super Mariomon — v1.5.2 Anniversary",
-  "description": "This crossover swaps the usual Pokémon journey for a trip through the Mushroom Kingdom. Instead of collecting Gym Badges and building a traditional Pokémon team, players gather Power Stars, capture Mario-inspired creatures, explore themed worlds and challenge an assortment of familiar characters. It keeps the structure of a Pokémon RPG while making the world, cast and encounters unmistakably Mario.",
+  "description": "Super Mariomon transforms Emerald into a journey through the Mushroom Kingdom. Mario-inspired creatures become your collectible battle partners, and Power Stars take the place of the familiar Gym Badge chase. Themed worlds and recognisable characters give the adventure a playful crossover identity while preserving the pleasure of assembling a team and finding ways through tough encounters.\n\nLuigi and other familiar faces appear in competitive roles, with a full campaign and post-game battles providing more than a short novelty tour. Optional level caps, level scaling, EV controls and plentiful levelling resources let you adjust the amount of preparation and challenge. A built-in Nuzlocke mode supports a more restrictive run, while rematches and additional battle content give established teams further tests. This listing covers the v1.5.2 Anniversary edition; use its matching release notes and patches when checking compatibility with earlier Mariomon saves or translations.",
   "download_link": "https://www.hackdex.app/hack/super-mariomon",
-  "download_links": [],
-  "screenshots": "[\"https://romhackguides.com/hacks/super-mariomon/shots/02.png\",\"https://romhackguides.com/hacks/super-mariomon/shots/04.png\",\"https://romhackguides.com/hacks/super-mariomon/shots/05.png\",\"https://romhackguides.com/hacks/super-mariomon/shots/06.png\",\"https://romhackguides.com/hacks/super-mariomon/shots/07.png\"]",
+  "download_links": [
+    {
+      "name": "Download 1",
+      "url": "https://www.hackdex.app/hack/super-mariomon"
+    }
+  ],
+  "screenshots": "[\"https://supermariomon.com/wp-content/uploads/2025/03/Super_Mariomon_intro_screen.png\",\"https://supermariomon.com/wp-content/uploads/2025/03/Professor-E.-Gadd-in-Super-Mariomon.png\",\"https://supermariomon.com/wp-content/uploads/2025/03/Mario-and-Luigi-in-Super-mariomon.png\",\"https://supermariomon.com/wp-content/uploads/2025/03/Super-Mariomon-Gameplay.png\",\"https://supermariomon.com/wp-content/uploads/2025/03/Super-Mariomon-1st-Strter.png\",\"https://supermariomon.com/wp-content/uploads/2025/03/Super-Mariomon-2nd-Starter.png\"]",
   "features": [
     "Mushroom Kingdom setting",
     "152 custom “Captures” in place of standard Pokémon",

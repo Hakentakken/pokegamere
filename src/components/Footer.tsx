@@ -68,8 +68,8 @@ export default function Footer() {
               </Link>
 
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-neutral-500">
-                A home for fan-made Pokémon adventures — discover ROM hacks, grab cheats,
-                and get emulators in one place.
+                A home for fan-made Pokémon adventures — discover fan games and modifications,
+                find cheats, and get emulators in one place.
               </p>
               <a href="mailto:pokesmithoriginal@gmail.com" className="link-underline mt-3 inline-block break-all text-sm text-neutral-300 hover:text-brand-400">pokesmithoriginal@gmail.com</a>
 

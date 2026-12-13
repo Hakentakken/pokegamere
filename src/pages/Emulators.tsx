@@ -12,7 +12,7 @@ import { catalogueStatic, type Emulator } from "../lib/catalogueStatic";
 export default function Emulators() {
   useSeo({
     title: "Pokémon Emulators",
-    description: "Everything you need to run your patched Pokémon adventures on any device.",
+    description: "Everything you need to run fan-made Pokémon adventures on any device.",
     canonicalPath: "/emulators",
   });
   const [emulators, setEmulators] = useState<Emulator[]>([]);
@@ -39,7 +39,7 @@ export default function Emulators() {
       <PageHero
         eyebrow="Toolkit"
         title="Emulators"
-        lede="Everything you need to run your patched adventures on any device."
+        lede="Everything you need to run your fan-made adventures on any device."
       />
 
       <EmulatorGuide />

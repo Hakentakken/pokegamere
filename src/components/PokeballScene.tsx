@@ -1,30 +1,42 @@
-import { useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import type { Group } from "three";
 
 type Props = { reducedMotion: boolean; visible: boolean; onReady: () => void };
+const FRAME_INTERVAL_MS = 1000 / 30;
 
-function PokeballMesh({ reducedMotion }: Pick<Props, "reducedMotion">) {
+function PokeballMesh({ reducedMotion, visible }: Pick<Props, "reducedMotion" | "visible">) {
   const ball = useRef<Group | null>(null);
+  const invalidate = useThree((state) => state.invalidate);
+
+  useEffect(() => {
+    if (reducedMotion || !visible) return;
+
+    invalidate();
+    const interval = window.setInterval(invalidate, FRAME_INTERVAL_MS);
+    return () => window.clearInterval(interval);
+  }, [invalidate, reducedMotion, visible]);
 
   useFrame((_, delta) => {
-    if (!ball.current || reducedMotion) return;
-    ball.current.rotation.y += delta * 0.13;
+    if (!ball.current || reducedMotion || !visible) return;
+    // The ball turns slowly, so 30 scheduled frames per second keeps the
+    // movement smooth while avoiding work at 60/120 Hz on high-refresh screens.
+    ball.current.rotation.y += Math.min(delta, 1 / 15) * 0.13;
     ball.current.rotation.x = Math.sin(performance.now() * 0.00022) * 0.035;
   });
 
   return (
     <group ref={ball}>
       <mesh>
-        <sphereGeometry args={[2.18, 56, 36, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <sphereGeometry args={[2.18, 40, 28, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <meshStandardMaterial color="#ec4548" roughness={0.34} metalness={0.1} />
       </mesh>
       <mesh>
-        <sphereGeometry args={[2.18, 56, 36, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+        <sphereGeometry args={[2.18, 40, 28, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
         <meshStandardMaterial color="#d7d9dd" roughness={0.38} metalness={0.14} />
       </mesh>
       <mesh>
-        <cylinderGeometry args={[2.19, 2.19, 0.16, 56]} />
+        <cylinderGeometry args={[2.19, 2.19, 0.16, 40]} />
         <meshStandardMaterial color="#17181c" roughness={0.38} metalness={0.56} />
       </mesh>
       <mesh position={[0, 0, 2.15]} rotation={[Math.PI / 2, 0, 0]}>
@@ -40,7 +52,7 @@ function PokeballMesh({ reducedMotion }: Pick<Props, "reducedMotion">) {
         <meshStandardMaterial color="#fffdfa" metalness={0.08} roughness={0.22} />
       </mesh>
       <mesh position={[0, 0, 2.25]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.47, 0.045, 10, 40]} />
+        <torusGeometry args={[0.47, 0.045, 8, 32]} />
         <meshStandardMaterial color="#74777d" metalness={0.78} roughness={0.24} />
       </mesh>
     </group>
@@ -51,8 +63,8 @@ export default function PokeballScene({ reducedMotion, visible, onReady }: Props
   return (
     <Canvas
       aria-hidden="true"
-      dpr={[1, 1.35]}
-      frameloop={reducedMotion || !visible ? "demand" : "always"}
+      dpr={[1, 1.2]}
+      frameloop="demand"
       camera={{ position: [0, 0, 8], fov: 36 }}
       gl={{ alpha: true, antialias: false, powerPreference: "low-power" }}
       fallback={null}
@@ -62,7 +74,7 @@ export default function PokeballScene({ reducedMotion, visible, onReady }: Props
       <ambientLight intensity={1.45} />
       <directionalLight position={[4, 5, 6]} intensity={2.7} />
       <pointLight position={[-4, 1, 3]} color="#ff8980" intensity={10} distance={10} />
-      <PokeballMesh reducedMotion={reducedMotion} />
+      <PokeballMesh reducedMotion={reducedMotion} visible={visible} />
     </Canvas>
   );
 }

@@ -4,10 +4,17 @@ import { fetchCatalogue, HACK_FIELDS, type CatalogueConfig } from '../server/cat
 import { FEED_URL, renderFeed } from '../server/discovery';
 import { buildSlugIndex, findIdBySlug } from '../src/lib/slug';
 import snapshots from '../server-dist/cloudflare-snapshots.json';
+import { VoteGateway } from './voteGateway';
+export { VoteGateway } from './voteGateway';
 
 type Env = {
   ASSETS: Fetcher;
   SUPABASE_URL?: string;
+  VOTE_GATEWAY: DurableObjectNamespace;
+  RATINGS_READ_LIMITER?: RateLimit;
+  RATINGS_WRITE_LIMITER?: RateLimit;
+  IMAGE_LIMITER?: RateLimit;
+  SITE_PAGE_LIMITER?: RateLimit;
   DEPLOYMENT?: { id: string };
 };
 
@@ -18,7 +25,7 @@ const xmlEscape = (value: string) => value.replace(/[&<>"']/g,
 
 const IMAGE_CACHE_CONTROL = 'public, max-age=31536000, s-maxage=31536000, immutable';
 
-async function cachedImageResponse(request: Request, config: CatalogueConfig, ctx: ExecutionContext) {
+async function cachedImageResponse(request: Request, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
   const url = new URL(request.url);
   if (!config.origin) return new Response('Image service unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
   const rawPath = url.pathname.slice('/img/'.length);
@@ -42,10 +49,23 @@ async function cachedImageResponse(request: Request, config: CatalogueConfig, ct
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
 
+  if (!env.VOTE_GATEWAY) return new Response('Image service unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  const budget = await env.VOTE_GATEWAY.get(env.VOTE_GATEWAY.idFromName('pokesmith-ratings-global-v1'))
+    .fetch(new Request('https://vote-gateway/image-budget', { method: 'POST' }));
+  if (!budget.ok) return new Response(budget.body, { status: budget.status, headers: budget.headers });
+
   const source = new URL(`/storage/v1/object/public/${objectPath}`, config.origin);
-  const upstream = await fetch(source, { headers: { Accept: request.headers.get('Accept') || 'image/*' } });
+  const upstream = await fetch(source, { headers: { Accept: 'image/*' } });
   const contentType = upstream.headers.get('Content-Type') || '';
   if (!upstream.ok || !contentType.toLowerCase().startsWith('image/')) {
+    if (upstream.status === 404) {
+      const missing = new Response('Image unavailable', {
+        status: 404,
+        headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300', 'X-Content-Type-Options': 'nosniff' },
+      });
+      ctx.waitUntil(caches.default.put(cacheKey, missing.clone()));
+      return missing;
+    }
     return new Response('Image unavailable', { status: upstream.ok ? 502 : upstream.status, headers: { 'Cache-Control': 'no-store' } });
   }
 
@@ -58,12 +78,125 @@ async function cachedImageResponse(request: Request, config: CatalogueConfig, ct
   return response;
 }
 
+const API_JSON_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+};
+const API_ORIGIN = 'https://www.pokesmith.com';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const VALID_REACTIONS = new Set(['love', 'enjoy', 'meh', 'dislike']);
+
+async function ratingsApi(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  if (url.hostname !== 'www.pokesmith.com' || url.search) return apiJson({ error: 'Not found.' }, 404);
+  if (request.method !== 'GET' && request.method !== 'POST') {
+    return apiJson({ error: 'Method not allowed.' }, 405, { Allow: 'GET, POST' });
+  }
+
+  const isRead = request.method === 'GET' && url.pathname === '/api/ratings/stats';
+  const isWrite = request.method === 'POST' && url.pathname === '/api/ratings/vote';
+  if (!isRead && !isWrite) return apiJson({ error: 'Not found.' }, 404);
+
+  if (isRead) {
+    const origin = request.headers.get('Origin');
+    const fetchSite = request.headers.get('Sec-Fetch-Site');
+    if ((origin && origin !== API_ORIGIN) || (fetchSite && fetchSite !== 'same-origin')) {
+      return apiJson({ error: 'Request origin rejected.' }, 403);
+    }
+  }
+
+  let body: Record<string, unknown> | undefined;
+  if (isWrite) {
+    if (request.headers.get('Origin') !== API_ORIGIN) return apiJson({ error: 'Request origin rejected.' }, 403);
+    if (!(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) {
+      return apiJson({ error: 'Expected JSON.' }, 415);
+    }
+    const contentLength = Number(request.headers.get('Content-Length') || 0);
+    if (contentLength > 1024) return apiJson({ error: 'Request is too large.' }, 413);
+    let rawBody: string;
+    try {
+      rawBody = await readLimitedBody(request, 1024);
+      body = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      return apiJson({ error: 'Invalid request.' }, 400);
+    }
+    if (!isValidVote(body)) return apiJson({ error: 'Invalid vote.' }, 400);
+  }
+
+  const limiter = isRead ? env.RATINGS_READ_LIMITER : env.RATINGS_WRITE_LIMITER;
+  if (limiter) {
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const { success } = await limiter.limit({ key: ip });
+    if (!success) return apiJson({ error: 'Too many requests. Please wait and try again.' }, 429, { 'Retry-After': '60' });
+  }
+
+  if (!env.VOTE_GATEWAY) return apiJson({ error: 'Ratings are temporarily unavailable.' }, 503);
+  const id = env.VOTE_GATEWAY.idFromName('pokesmith-ratings-global-v1');
+  const gateway = env.VOTE_GATEWAY.get(id);
+  const forwarded = isRead
+    ? new Request('https://vote-gateway/stats', { method: 'GET' })
+    : new Request('https://vote-gateway/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  try {
+    const response = await gateway.fetch(forwarded);
+    return new Response(response.body, { status: response.status, headers: response.headers });
+  } catch {
+    return apiJson({ error: 'Ratings are temporarily unavailable.' }, 503, { 'Retry-After': '60' });
+  }
+}
+
+async function readLimitedBody(request: Request, maxBytes: number): Promise<string> {
+  if (!request.body) throw new Error('Missing body.');
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error('Request body exceeds limit.');
+    }
+    chunks.push(value);
+  }
+  const combined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { combined.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(combined);
+}
+
+function isValidVote(body: Record<string, unknown>): boolean {
+  if (typeof body.hackId !== 'string' || !UUID_PATTERN.test(body.hackId)) return false;
+  if (typeof body.voterId !== 'string' || !UUID_PATTERN.test(body.voterId)) return false;
+  if (body.action === 'rating') return Number.isInteger(body.rating) && Number(body.rating) >= 1 && Number(body.rating) <= 5;
+  if (body.action === 'reaction') return body.reaction === null || (typeof body.reaction === 'string' && VALID_REACTIONS.has(body.reaction));
+  return false;
+}
+
+function apiJson(body: unknown, status: number, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...API_JSON_HEADERS, ...extraHeaders } });
+}
+
 async function dynamicResponse(request: Request, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
   const url = new URL(request.url);
   const pathname = url.pathname;
+  if (pathname.startsWith('/api/ratings/')) return ratingsApi(request, env);
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
   if (pathname === '/index.html') return new Response(null, { status: 301, headers: { Location: '/' + url.search } });
-  if (pathname.startsWith('/img/')) return cachedImageResponse(request, config, ctx);
+  if (pathname.startsWith('/img/')) {
+    if (env.IMAGE_LIMITER) {
+      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      const { success } = await env.IMAGE_LIMITER.limit({ key: ip });
+      if (!success) return new Response('Too many image requests. Please wait and try again.', { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
+    }
+    return cachedImageResponse(request, config, env, ctx);
+  }
 
   if (pathname === '/feed.xml' || pathname === '/api/feed') {
     const rows = await fetchCatalogue('id,title,description,created_at', config);
@@ -135,6 +268,15 @@ export default {
       url.hostname = 'www.pokesmith.com';
       url.protocol = 'https:';
       return Response.redirect(url.href, 301);
+    }
+    const pageRequest = ['GET', 'HEAD'].includes(request.method)
+      && !url.pathname.startsWith('/api/')
+      && !url.pathname.startsWith('/img/')
+      && (!/\.[a-zA-Z0-9]+$/.test(url.pathname) || url.pathname === '/index.html' || url.pathname.startsWith('/_render/'));
+    if (pageRequest && env.SITE_PAGE_LIMITER) {
+      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      const { success } = await env.SITE_PAGE_LIMITER.limit({ key: ip });
+      if (!success) return new Response('Too many page requests. Please wait and try again.', { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
     }
     const config = { origin: env.SUPABASE_URL || publicBackend.origin };
     // Public catalogue content comes from the static export and ignores cookies.

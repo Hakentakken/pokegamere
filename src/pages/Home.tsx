@@ -141,11 +141,11 @@ export default function Home() {
               <p className="eyebrow mb-4">Ready to play?</p>
               <h2 className="type-display font-display font-bold text-white mb-6">Start your next adventure today</h2>
               <p className="type-lede text-neutral-400 mb-10 max-w-lg mx-auto">
-                Browse the full library of ROM hacks, grab cheat codes, or find an emulator to get started.
+                Browse the full library of fan-made adventures, find cheat codes, or get an emulator to get started.
               </p>
               <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
                 <Link to="/hacks" className="btn-hero group">
-                  Browse ROM Hacks
+                  Browse Fan Games
                   <svg width="15" height="15" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">
                     <path d="M2 7h10M8.5 3.5 12 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>

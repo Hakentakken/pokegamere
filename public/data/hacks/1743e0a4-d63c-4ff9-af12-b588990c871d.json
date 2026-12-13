@@ -1,9 +1,14 @@
 {
   "id": "1743e0a4-d63c-4ff9-af12-b588990c871d",
   "title": "Pokémon Orange Islands — Beta 5.7",
-  "description": "Orange Islands follows the Orange Archipelago adventure inspired by the Pokémon anime. Instead of the usual eight-Gym journey, the player explores island challenges and faces the Orange Crew, with Ash and Pikachu-style story beats, new maps and distinctive island obstacles. Its gameplay also adjusts how field moves and catches work to better suit the island setting.",
+  "description": "Pokémon Orange Islands adapts the anime's Orange Archipelago adventure into a FireRed-based game. Ash and Pikachu's island journey provides the framework, with new maps, familiar companions and challenges built around the Orange Crew. Four League badges replace the usual eight-Gym circuit, giving the campaign a different scale and rhythm from a standard Kanto adventure.\n\nIsland obstacles and item-based field actions support exploration, while the physical/special move split updates combat. The Pokémon selection stays close to the anime-era setting, including Kanto species and Tracey's Marill, rather than trying to include every generation. Kalarie's Beta 5.7 retains a beta label in its name, but its documented story content is complete, including the Movie 2000 event on Shamouti Island. It is a good fit for players who want to explore this particular anime chapter in a traditional GBA RPG format.",
   "download_link": "https://www.pokecommunity.com/showthread.php?t=402242",
-  "download_links": [],
+  "download_links": [
+    {
+      "name": "Download 1",
+      "url": "https://www.pokecommunity.com/showthread.php?t=402242"
+    }
+  ],
   "screenshots": "[\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands3.png\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands4.png\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands5.png\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands6.gif\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands7.gif\",\"https://dlhb.gamebrew.org/gbahomebrews/pokemonorangeislands8.gif\"]",
   "features": [
     "Orange Archipelago and anime-inspired story",

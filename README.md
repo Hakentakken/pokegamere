@@ -10,7 +10,7 @@ Vercel files are retained as a legacy fallback and use the same static catalogue
 export.
 
 ```bash
-npm run build              # export catalogue, generate sitemaps and build assets
+npm run build              # authenticated CLI export, generate sitemaps and build assets
 npm run check:cloudflare   # snapshot, Worker type-check and local workerd check
 npm run preview:cloudflare # local Worker preview
 npm run deploy:cloudflare  # export, build, check and deploy with Wrangler
@@ -119,7 +119,7 @@ No paid service, billing activation, quota purchase or scheduled indexing job is
 ```bash
 npm install        # install dependencies
 npm run dev        # start dev server → http://localhost:5173
-npm run build      # export static data, type-check and build to dist/
+npm run build      # export static data with Supabase CLI, type-check and build to dist/
 npm run preview    # serve the production build
 npm run lint       # eslint
 npm run check:db -- --allow-prod      # verify Supabase connection and schema
@@ -135,9 +135,9 @@ Copy `.env.example` to `.env` and fill in your Supabase project values
 | Variable | Description |
 | --- | --- |
 | `VITE_SUPABASE_URL` | e.g. `https://<project-ref>.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | the public `anon` API key (safe for the browser) |
+| `VITE_SUPABASE_ANON_KEY` | public browser key; direct anonymous table access is revoked |
 
-`.env` is git-ignored — never commit real keys. Only `VITE_*` variables are exposed to the client bundle, so only use the **anon** key (protected by RLS), never the `service_role` key.
+`.env` is git-ignored — never commit real keys. The public app serves static catalogue data and sends ratings through a capped Cloudflare Worker; it does not query Supabase tables directly. Catalogue export during a build uses the Supabase CLI's authenticated, read-only database access, so run `supabase login` first or set `SUPABASE_PROJECT_REF` if the project ref cannot be read from the URL. Never put the `service_role` key in the browser or build environment.
 
 The Supabase client is created in `src/lib/supabase.ts`.
 
