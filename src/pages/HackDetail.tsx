@@ -286,10 +286,10 @@ export default function HackDetail() {
                   href={link.url}
                   target="_blank"
                   className="btn-hero min-w-0 flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]"
-                  aria-label={`Download ${index + 1} for ${hack.title}`}
+                  aria-label={`Download for ${hack.title}`}
                   onClick={() => unlockOnDownload(hack.id)}
                 >
-                  {index + 1} ↗
+                  Download ↗
                 </DownloadLink>
               ))
             ) : (

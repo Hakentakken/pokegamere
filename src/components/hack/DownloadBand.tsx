@@ -97,10 +97,10 @@ export default function DownloadBand({ hack, steps }: Props) {
                     href={download.url}
                     target="_blank"
                     className="btn-hero group"
-                    aria-label={`Download ${index + 1} for ${hack.title}`}
+                    aria-label={`Download for ${hack.title}`}
                     onClick={() => unlockOnDownload(hack.id)}
                   >
-                    {index + 1} ↗
+                    Download ↗
                   </DownloadLink>
                 ))}
                 <Link to="/emulators" className="btn-hero-ghost">
