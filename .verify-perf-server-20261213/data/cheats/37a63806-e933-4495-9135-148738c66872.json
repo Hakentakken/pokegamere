@@ -1,0 +1,7 @@
+{
+  "id": "37a63806-e933-4495-9135-148738c66872",
+  "title": "Walk Through Walls",
+  "game": "FireRed-based ROM Hacks",
+  "code": "509197D3 542975F4\n78DA95DF 44018CB4",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Allows the player to walk through walls and other normally solid obstacles. Use carefully because entering inaccessible areas can cause glitches or freezes."
+}

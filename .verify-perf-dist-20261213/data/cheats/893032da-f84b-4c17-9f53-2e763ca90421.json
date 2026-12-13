@@ -1,0 +1,7 @@
+{
+  "id": "893032da-f84b-4c17-9f53-2e763ca90421",
+  "title": "Infinite PP",
+  "game": "Emerald-based ROM Hacks",
+  "code": "6E249471 5369\n17D4F397 12D9",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Prevents the player's moves from running out of PP."
+}

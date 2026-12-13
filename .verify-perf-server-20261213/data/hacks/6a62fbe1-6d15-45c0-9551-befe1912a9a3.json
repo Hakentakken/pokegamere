@@ -1,0 +1,19 @@
+{
+  "id": "6a62fbe1-6d15-45c0-9551-befe1912a9a3",
+  "title": "Pokemon Tag Team Trials",
+  "description": "Pokémon Tag Team Trials asks an Aqua grunt and a Magma grunt to put their rivalry aside and solve problems together. Each character brings different abilities to the partnership, and obstacles are designed around combining those tools. In single-player, switching between the two lets you plan both halves of a solution, giving the adventure the feel of a cooperative puzzle even when you play alone.\n\nThe Emerald-based game favours compact challenges and coordination over a conventional journey through Gyms. Battles and environmental puzzles grow out of the unlikely alliance, making the characters' dependence on one another the central idea. Later 2.0-series releases add two-player cooperation through a compatible multiplayer emulator setup. The existing download here is not version-labelled, so confirm its release notes before expecting that feature. The core appeal remains the same: understanding what each partner can do and finding a way forward together.",
+  "download_link": "https://drive.google.com/file/d/1rm2zWjCsyNFBmTKs1vkL_ZVe0ntqUHWn/view?usp=drivesdk",
+  "download_links": [
+    {
+      "name": "Download 1",
+      "url": "https://drive.google.com/file/d/1rm2zWjCsyNFBmTKs1vkL_ZVe0ntqUHWn/view?usp=drivesdk"
+    }
+  ],
+  "screenshots": "[\"https://pokeplus.org/wp-content/uploads/2026/09/tagteamtrials_v1.2.2-1.png\",\"https://pokeplus.org/wp-content/uploads/2026/09/tagteamtrials_v1.2.2-2.png\",\"https://pokeplus.org/wp-content/uploads/2026/09/tagteamtrials_v1.2.2-3.png\",\"https://images.hackdex.app/pokemon-tag-team-trials/1788808180148-7.png\"]",
+  "features": [
+    "Play as two agents from Team Aqua and Team Magma simultaneously",
+    "Switch between both heroes to solve puzzles",
+    "Single-player with planned co-op",
+    "Double battles against key opponents"
+  ]
+}

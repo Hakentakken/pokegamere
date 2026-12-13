@@ -1,0 +1,7 @@
+{
+  "id": "47679d92-f188-4f41-ae0c-39097d1b003a",
+  "title": "No Random Battles",
+  "game": "FireRed-based ROM Hacks",
+  "code": "D41DD0CA 33A629E5\n8E883EFF 92E9660D",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Prevents random wild Pokémon encounters while exploring."
+}

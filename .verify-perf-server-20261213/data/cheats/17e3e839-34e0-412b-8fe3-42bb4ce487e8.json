@@ -1,0 +1,7 @@
+{
+  "id": "17e3e839-34e0-412b-8fe3-42bb4ce487e8",
+  "title": "Walk Through Walls",
+  "game": "Emerald-based ROM Hacks",
+  "code": "7881A409 E2026E0C\n8E883EFF 92E9660D",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Allows the player to walk through walls and other normally solid obstacles. Disable it after use because entering inaccessible areas can cause glitches or freezes."
+}

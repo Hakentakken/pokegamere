@@ -1,0 +1,7 @@
+{
+  "id": "fb9971df-36d1-440f-9c74-8641c9d59899",
+  "title": "Infinite Money",
+  "game": "FireRed-based ROM Hacks",
+  "code": "29C78059 96542194",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Gives the player 999,999 money. Compatibility depends on the individual ROM hack and its memory layout."
+}

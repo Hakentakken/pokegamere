@@ -1,0 +1,7 @@
+{
+  "id": "036a2e8e-2ffb-4c5c-a834-16384ea052a4",
+  "title": "Rare Candy",
+  "game": "Emerald-based ROM Hacks",
+  "code": "82005274 0044",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Changes the relevant item slot to Rare Candy. Withdraw the item and disable the cheat afterwards."
+}

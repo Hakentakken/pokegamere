@@ -1,0 +1,7 @@
+{
+  "id": "5d80927a-49df-402d-824a-b4a6a6d5a2db",
+  "title": "Unlimited Master Balls",
+  "game": "Emerald-based ROM Hacks",
+  "code": "958D8046 A7151D70\n8BB602F7 8CEB681A",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Allows the player to obtain unlimited Master Balls through the relevant item/shop function."
+}

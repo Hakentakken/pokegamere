@@ -1,0 +1,7 @@
+{
+  "id": "0f981191-dbe4-478f-8dcf-7599379de505",
+  "title": "Bike Over Water",
+  "game": "FireRed-based ROM Hacks",
+  "code": "72036E3C 0100\n32036E43 0000",
+  "description": "CodeBreaker cheat commonly used on Pokémon ROM hacks based on FireRed. Allows the player to ride a bicycle across water without using Surf. Compatibility depends on the individual ROM hack."
+}

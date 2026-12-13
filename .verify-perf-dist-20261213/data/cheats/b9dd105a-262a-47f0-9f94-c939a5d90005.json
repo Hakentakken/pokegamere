@@ -1,0 +1,7 @@
+{
+  "id": "b9dd105a-262a-47f0-9f94-c939a5d90005",
+  "title": "All Poké Balls",
+  "game": "Emerald-based ROM Hacks",
+  "code": "085938BB 99FF313D\n2DAFD739 5D796510",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Gives the player all types of Poké Balls."
+}

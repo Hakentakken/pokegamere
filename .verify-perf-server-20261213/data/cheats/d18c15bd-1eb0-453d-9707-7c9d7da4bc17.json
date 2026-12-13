@@ -1,0 +1,7 @@
+{
+  "id": "d18c15bd-1eb0-453d-9707-7c9d7da4bc17",
+  "title": "Run From Trainer Battles",
+  "game": "FireRed-based ROM Hacks",
+  "code": "4D83B1BF E0F5F507\n8E883EFF 92E9660D\nB6C5368A 08BE8FF4\n90B4977C C0151DC2",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on FireRed. Allows the player to run from Trainer battles. During battle, press L + R and select RUN. Compatibility depends on the individual ROM hack."
+}

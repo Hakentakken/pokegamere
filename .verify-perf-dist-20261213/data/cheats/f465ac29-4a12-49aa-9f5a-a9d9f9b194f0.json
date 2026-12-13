@@ -1,0 +1,7 @@
+{
+  "id": "f465ac29-4a12-49aa-9f5a-a9d9f9b194f0",
+  "title": "Teleport to Major Locations",
+  "game": "Emerald-based ROM Hacks",
+  "code": "6266061B C8C9D80F\n6178C413 3E2FF736\n16830A6F EEFE51C8\n734D21AC ABA1D48F\n4CF78722 99D85A9F\nB49EB935 5B46BF8B\n93DF5785 8CD8CE27\nB6D1DB88 5987C390\nEF6C4684 7B994DBB\n872D5923 BC0EB4CF\n1DE2E5F2 55690815\nF89BD08B ED8D449E\n8F7BB880 613514DE\n26FE9036 CFBAF75B\n05DF8009 6EB6EEA8\n7F7F34B1 DC5CFBD6\n453A42B4 BE47C4F9\n9697749C BF836364",
+  "description": "GameShark/Action Replay teleport cheats commonly used on Pokémon ROM hacks based on Emerald. The listed codes teleport the player to various major locations including the player's house, Ever Grande City, Petalburg, Slateport, Mauville, Rustboro, Fortree, Lilycove, Mossdeep, Sootopolis, Littleroot, Oldale, Dewford, Lavaridge, Fallarbor, Verdanturf and Pacifidlog. Use carefully because teleporting into inaccessible or unfinished areas can cause glitches."
+}

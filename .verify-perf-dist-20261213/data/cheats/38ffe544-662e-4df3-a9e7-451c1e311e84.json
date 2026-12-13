@@ -1,0 +1,7 @@
+{
+  "id": "38ffe544-662e-4df3-a9e7-451c1e311e84",
+  "title": "Rare Candy",
+  "game": "FireRed-based ROM Hacks",
+  "code": "82025840 0044",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Places Rare Candies in the first PC item slot. Withdraw the Rare Candies and disable the cheat afterwards. Compatibility depends on the individual ROM hack and how much its memory layout has been modified."
+}

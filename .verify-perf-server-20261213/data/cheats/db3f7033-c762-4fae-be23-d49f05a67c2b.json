@@ -1,0 +1,7 @@
+{
+  "id": "db3f7033-c762-4fae-be23-d49f05a67c2b",
+  "title": "Pokémon Always Obey",
+  "game": "FireRed-based ROM Hacks",
+  "code": "315BC385 F329F1D1\nAD86124F 2823D8DA",
+  "description": "Commonly used on Pokémon ROM hacks based on FireRed. Makes Pokémon obey the player's commands regardless of their usual obedience restrictions."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "811efb71-b661-4470-a39f-ca86be18b72d",
+  "title": "No Random Battles",
+  "game": "Emerald-based ROM Hacks",
+  "code": "B505DB41 6E39EA4E",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Prevents random wild Pokémon encounters while exploring."
+}

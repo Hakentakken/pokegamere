@@ -1,0 +1,7 @@
+{
+  "id": "248a0cb6-6a85-4d55-98c5-7254ae9c1a76",
+  "title": "1-Hit Kill",
+  "game": "Emerald-based ROM Hacks",
+  "code": "95EDFBBA A5A72A78\nC833D1A0 02FA7205",
+  "description": "Commonly used on Pokémon ROM hacks based on Emerald. Causes the player's attacks to instantly defeat opposing Pokémon."
+}

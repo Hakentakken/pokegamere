@@ -1,0 +1,7 @@
+{
+  "id": "c8f7e18c-464e-46ca-a51b-a8abff2cd59b",
+  "title": "Wild Pokémon Modifier",
+  "game": "Emerald-based ROM Hacks",
+  "code": "D8BAE4D9 4864DCE5\nA86CDBA5 19BA49B3\nB749822B CE9BFAC1\nA86CDBA5 19BA49B3\nYYYYYYYY YYYYYYYY",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Activate the master code first, then use the modifier code with the desired Pokémon's encounter code. Replace the final line with the Pokémon code you want. Compatibility depends on the individual ROM hack and its memory layout."
+}

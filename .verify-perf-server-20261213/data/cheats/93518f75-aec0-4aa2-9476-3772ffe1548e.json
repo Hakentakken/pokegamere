@@ -1,0 +1,7 @@
+{
+  "id": "93518f75-aec0-4aa2-9476-3772ffe1548e",
+  "title": "Wild Pokémon Nature Modifier",
+  "game": "Emerald-based ROM Hacks",
+  "code": "6658C989 89518A0F\nYYYYYYYY YYYYYYYY",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on Emerald. Replace the second line with the desired Nature code. Activate the cheat before entering a wild battle. Turn the cheat off after obtaining the desired Pokémon."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "a46d259b-02f8-4628-9091-a50b2345657a",
+  "title": "Wild Pokémon Gender Modifier — Female",
+  "game": "FireRed-based ROM Hacks",
+  "code": "EB34F751 A96B854D\n78DA95DF 44018CB4",
+  "description": "GameShark/Action Replay cheat commonly used on Pokémon ROM hacks based on FireRed. Forces wild Pokémon encounters to be female. Compatibility depends on the individual ROM hack."
+}
