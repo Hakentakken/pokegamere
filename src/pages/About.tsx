@@ -23,7 +23,8 @@ const SECTIONS: LegalSection[] = [
       <p>
         We organize fan projects by base game and platform so players can compare screenshots,
         features and release status. Our player guide explains file formats, compatibility and
-        save backups, while each listing brings together the available details about a project.
+        save backups. Release links open third-party sources; PokéSmith does not host the linked
+        game files.
       </p>
     ),
   },
@@ -31,10 +32,9 @@ const SECTIONS: LegalSection[] = [
     heading: "Understanding external releases",
     body: (
       <p>
-        Downloads open external sources. The catalogue includes patches, standalone fan games
-        and patched ROM files, so check each release’s format and requirements. We credit listed
-        creators without claiming ownership of their work or certifying the distribution rights
-        of every linked file.
+        Download links open third-party sources. Check the creator’s release notes and the
+        destination’s file details before using a release. We credit listed creators without
+        claiming ownership of their work or certifying the distribution rights of linked files.
       </p>
     ),
   },

@@ -12,6 +12,19 @@ export function isHttpDownloadUrl(value: string): boolean {
   }
 }
 
+/** Visible label for a link that opens an external release or file-host page. */
+export function getDownloadSourceHost(value: string): string {
+  try {
+    return new URL(value.trim()).hostname.replace(/^www\./i, "");
+  } catch {
+    return "external site";
+  }
+}
+
+export function getDownloadSourceLabel(value: string): string {
+  return `Open source at ${getDownloadSourceHost(value)}`;
+}
+
 /** Reads the new JSON field and falls back to the legacy single URL. */
 export function parseDownloadLinks(value: unknown, legacyUrl?: unknown): DownloadLinkOption[] {
   let entries: unknown = value;

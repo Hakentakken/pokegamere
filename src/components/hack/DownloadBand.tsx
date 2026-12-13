@@ -6,7 +6,11 @@ import DownloadLink from "../DownloadLink";
 import SplitHeading from "../SplitHeading";
 import { DUR, EASE, stagger } from "../../lib/motion";
 import type { DetailHack } from "./DetailHero";
-import { parseDownloadLinks } from "../../lib/downloadLinks";
+import {
+  getDownloadSourceHost,
+  getDownloadSourceLabel,
+  parseDownloadLinks,
+} from "../../lib/downloadLinks";
 
 type Props = {
   hack: DetailHack;
@@ -21,11 +25,8 @@ type Props = {
  */
 export default function DownloadBand({ hack, steps }: Props) {
   const downloadLinks = parseDownloadLinks(hack.download_links, hack.download_link);
-  let source: URL | null = null;
-  try {
-    const parsed = new URL(downloadLinks[0]?.url || '');
-    if (['https:', 'http:'].includes(parsed.protocol)) source = parsed;
-  } catch { /* Missing or malformed external URL: don't render an actionable link. */ }
+  const destinations = [...new Set(downloadLinks.map((link) => getDownloadSourceHost(link.url)))];
+  const hasExternalSource = downloadLinks.length > 0;
   return (
     <section id="downloads" className="scroll-mt-24 grain relative isolate overflow-hidden border-t border-white/10">
       <Atmosphere tone="hero" grid={false} />
@@ -81,20 +82,26 @@ export default function DownloadBand({ hack, steps }: Props) {
               </h3>
 
               <p className="mt-4 leading-relaxed text-neutral-400">
-                {source
-                  ? "The external download page opens in a new tab. Check the publisher, release version and file type there; linked files are not hosted or independently verified by PokéSmith."
+                {hasExternalSource
+                  ? "These links open external release sources in a new tab. Check the publisher, release version and file type there; linked files are not hosted or independently verified by PokéSmith."
                   : "This entry has no download link yet — check back soon or follow the channel for updates."}
               </p>
 
-              {source && <dl className="mt-6 divide-y divide-white/10 border-y border-white/10 text-sm">
-                <div className="grid gap-1 py-3 sm:grid-cols-[7rem_1fr]"><dt className="text-neutral-500">Destination</dt><dd className="break-all text-neutral-200">{source.hostname}</dd></div>
+              {hasExternalSource && <dl className="mt-6 divide-y divide-white/10 border-y border-white/10 text-sm">
+                <div className="grid gap-1 py-3 sm:grid-cols-[7rem_1fr]"><dt className="text-neutral-500">Destinations</dt><dd className="break-all text-neutral-200">{destinations.join(", ")}</dd></div>
                 <div className="grid gap-1 py-3 sm:grid-cols-[7rem_1fr]"><dt className="text-neutral-500">File format</dt><dd className="text-neutral-300">Check the external release page. <Link to="/guides#formats" className="link-underline text-brand-400">Understand the formats</Link></dd></div>
               </dl>}
 
               <div className="mt-8 flex flex-wrap gap-3">
-                {downloadLinks.map((download) => (
-                  <DownloadLink key={download.url} href={download.url} target="_blank" className="btn-hero group">
-                    {download.name} ↗
+                {downloadLinks.map((download, index) => (
+                  <DownloadLink
+                    key={download.url}
+                    href={download.url}
+                    target="_blank"
+                    className="btn-hero group"
+                    aria-label={`${getDownloadSourceLabel(download.url)} ${index + 1} for ${hack.title}`}
+                  >
+                    {getDownloadSourceLabel(download.url)}{downloadLinks.length > 1 ? ` ${index + 1}` : ""} ↗
                   </DownloadLink>
                 ))}
                 <Link to="/emulators" className="btn-hero-ghost">

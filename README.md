@@ -19,17 +19,17 @@ npm run deploy:cloudflare  # export, build, check and deploy with Wrangler
 The export reads Supabase with the anon key only. It writes the hack cards and
 counts to `public/data/catalogue.json`, detail records to `public/data/hacks/`,
 and cheat/emulator data to `public/data/cheats/` and `public/data/emulators/`.
-Those JSON files are committed as a build fallback. The Worker imports the card
-catalogue at build time and pre-renders the public routes from the same files.
-Public page, feed and sitemap requests do not read Supabase tables. The Worker
-uses its Cache API for ten-minute HTML and sitemap caching and one-year caching
-of images proxied through `/img/*`.
+Those JSON files are committed as a build fallback and are used to render the
+initial HTML. The browser then refreshes the hacks catalogue directly from
+Supabase using the public anon key and the table's existing read policy. This
+means new, edited, and deleted hacks appear without rebuilding or deploying;
+when a live read fails, the saved catalogue remains available. Cheats,
+emulators, the RSS feed, and the generated sitemap still use the saved export.
 
-After saving catalogue changes in `/admin`, run `npm run deploy:cloudflare`
-locally from PowerShell to export and publish them. The Admin page does not
-trigger a deployment. This command uses the Supabase anon key for the export and
-Wrangler credentials already configured on the local machine; no Cloudflare
-API token is included in browser code.
+After changing the app itself, use the normal Cloudflare deployment command to
+publish that code. Routine game-listing edits in `/admin` do not trigger a deployment.
+The deployment uses Wrangler credentials already configured on the local
+machine; no Cloudflare API token is included in browser code.
 
 The repository has no GitHub Actions workflow, npm `prebuild` or `postinstall`
 hook. The `build:cloudflare:ci` command is manual and only runs if explicitly
@@ -46,7 +46,7 @@ are ignored by Git.
 
 The canonical host is `https://www.pokesmith.com`. Wrangler owns the Worker routes and hostname redirects; deploy through `npm run deploy:cloudflare`.
 
-`src/lib/catalogueStatic.ts` loads the committed JSON under `public/data/` and caches it in memory for the current page session. `server/catalogue.ts`, the Worker, and the Vercel fallback import or read the same static files. Public pages, the feed and sitemaps do not read Supabase tables. Admin writes remain in Supabase and become public after the next local export and deploy.
+`src/lib/catalogueStatic.ts` loads the committed JSON under `public/data/` as a fallback. `src/lib/liveCatalogue.ts` refreshes hack rows from Supabase in the browser on page load and after admin changes. `server/catalogue.ts`, the Worker snapshots, and the Vercel fallback still use the static files for server rendering. The RSS feed and generated sitemap still require an export and deploy to include catalogue changes.
 
 The export also generates `public/sitemap.xml` and `public/sitemap-hacks.xml`. Public HTML and sitemap responses use a ten-minute edge cache; the RSS feed is served from static data. Keep published titles stable: slugs are derived from titles, and a title edit changes the URL. When renaming a published game, preserve its old slug in `LEGACY_HACK_SLUGS` in `src/lib/slug.ts`, mapped to the same record ID. Server requests return a permanent redirect for legacy UUID URLs, while deleted records remain 404.
 
@@ -96,7 +96,7 @@ After deployment has been verified, submit the two existing sitemap URLs using S
 
 The `audit` command inspects every canonical URL in both current live sitemaps and saves per-URL results to the git-ignored `reports.local/indexing-audit.json`. It also checks game links in the catalogue HTML. It reads Google's historical index records; it does **not** request indexing or perform Google's live test. Missing sitemap associations in inspection results are recorded separately from actual sitemap membership. An inspection error is never counted as a non-indexed page.
 
-Catalogue changes saved in `/admin` are stored in Supabase. They enter the public catalogue, RSS feed and sitemap when `npm run deploy:cloudflare` is run locally. Google chooses when to crawl and index those deployed URLs; no per-game submission is needed, and no build or indexing request guarantees inclusion. Keep Google credentials out of the admin frontend.
+Hack changes saved in `/admin` appear in the browser catalogue from Supabase without a deploy. RSS and sitemap files remain build outputs and update on the next deployment. Google chooses when to crawl and index URLs; no per-game submission is needed, and no build or indexing request guarantees inclusion. Keep Google credentials out of the admin frontend.
 
 `/feed.xml` is an RSS feed generated from the static export and advertised in `robots.txt` and the HTML head. It updates with the next local export and deploy, alongside `sitemap.xml` and `sitemap-hacks.xml`.
 

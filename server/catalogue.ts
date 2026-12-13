@@ -1,5 +1,6 @@
 import catalogueJson from '../public/data/catalogue.json' assert { type: 'json' };
 import { withReviewedContent } from '../src/lib/catalogueContent.js';
+import { withCreatorHostedMedia } from '../src/lib/catalogueMedia.js';
 import type { PublicHack } from '../src/lib/catalogue';
 
 // Public rows are imported at build time from the committed static export.
@@ -12,12 +13,12 @@ type CardRow = (typeof catalogueJson.hacks)[number];
 export async function fetchCatalogue(_fields = HACK_FIELDS, _config?: CatalogueConfig): Promise<PublicHack[]> {
   void _config;
   const includeDescription = _fields.split(',').includes('description');
-  return catalogueJson.hacks.map((row: CardRow) => withReviewedContent({
+  return catalogueJson.hacks.map((row: CardRow) => withReviewedContent(withCreatorHostedMedia({
     ...row,
     description: includeDescription ? row.description || '' : '',
     download_link: '',
     download_links: [],
     screenshots: [],
     features: [],
-  } as PublicHack));
+  } as PublicHack)));
 }

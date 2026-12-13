@@ -17,6 +17,22 @@ const dataDir = path.join(publicDir, "data");
 const cataloguePath = path.join(dataDir, "catalogue.json");
 const MIN_EXPECTED_HACKS = 50;
 const DROP_TOLERANCE = 0.2;
+const PETALBURG_DYNASTY_ID = "4c72466f-d55f-4231-b793-c364a1466f3f";
+const PETALBURG_LEGACY_HOST = "https://petalburgdynasty.com/images/";
+const PETALBURG_REPOSITORY = "https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main";
+const PETALBURG_COVER = `${PETALBURG_REPOSITORY}/title.png`;
+const PETALBURG_SCREENSHOTS = [
+  "01-the-handover.png",
+  "02-the-desk.png",
+  "03-the-shop.png",
+  "04-the-season.png",
+  "05-the-standings.png",
+  "06-the-leader-card.png",
+  "07-a-challenger-arrives.png",
+  "08-match-their-team.png",
+  "09-the-battle.png",
+  "10-the-guide.png",
+].map((filename) => `${PETALBURG_REPOSITORY}/screenshots/${filename}`);
 
 function readEnvFile(filePath) {
   if (!existsSync(filePath)) return {};
@@ -104,6 +120,42 @@ function publicCoverUrl(raw) {
   } catch {
     return raw;
   }
+}
+
+function publicCoverForHack(hack) {
+  const cover = safeName(hack.cover_image);
+  if (
+    String(hack.id) === PETALBURG_DYNASTY_ID &&
+    cover.toLowerCase().startsWith(PETALBURG_LEGACY_HOST)
+  ) return PETALBURG_COVER;
+  return publicCoverUrl(cover);
+}
+
+function parseScreenshotArray(value) {
+  let parsed = value;
+  for (let depth = 0; depth < 4 && typeof parsed === "string"; depth += 1) {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return null;
+    }
+  }
+  return Array.isArray(parsed) ? parsed.map((entry) => String(entry ?? "")) : null;
+}
+
+function publicScreenshotsForHack(hack) {
+  const value = hack.screenshots ?? [];
+  if (String(hack.id) !== PETALBURG_DYNASTY_ID) return value;
+
+  const screenshots = parseScreenshotArray(value);
+  if (!screenshots?.some((image) => image.toLowerCase().startsWith(PETALBURG_LEGACY_HOST))) {
+    return value;
+  }
+
+  return JSON.stringify([
+    ...screenshots.filter((image) => !image.toLowerCase().startsWith(PETALBURG_LEGACY_HOST)),
+    ...PETALBURG_SCREENSHOTS,
+  ]);
 }
 
 function safeName(value) {
@@ -224,7 +276,7 @@ async function main() {
       platform: safeName(hack.platform),
       status: safeName(hack.status),
       rating: Number(hack.rating) || 0,
-      cover_image: publicCoverUrl(hack.cover_image),
+      cover_image: publicCoverForHack(hack),
       description: safeName(hack.description),
     })),
   };
@@ -247,7 +299,7 @@ async function main() {
               url: safeName(link?.url),
             }))
           : [],
-        screenshots: hack.screenshots ?? [],
+        screenshots: publicScreenshotsForHack(hack),
         features: hack.features ?? [],
       });
     }

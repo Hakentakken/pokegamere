@@ -128,7 +128,7 @@ export default function FeaturedBand({ hacks, loading }: Props) {
         ) : hacks.length === 0 ? (
           <div className="panel mt-14 flex flex-col items-center gap-3 px-6 py-16 text-center">
             <span className="text-3xl" aria-hidden="true">🚧</span>
-            <p className="text-neutral-400">No hacks uploaded yet</p>
+            <p className="text-neutral-400">No game listings yet</p>
           </div>
         ) : (
           <>

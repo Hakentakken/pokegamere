@@ -14,7 +14,7 @@ function hackHref(hack: HackRecord) {
   return hack.slug ? `/hacks/${hack.slug}` : `/hack/${hack.id}`;
 }
 
-/** A Poké Ball inspired reveal for the newest catalogue upload. */
+/** A Poké Ball inspired reveal for the newest catalogue listing. */
 export default function LatestReleaseReveal({ hack, loading }: Props) {
   const [revealed, setRevealed] = useState(false);
   const { reduced, coarse } = useMotionPrefs();

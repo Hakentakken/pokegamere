@@ -21,7 +21,8 @@ const SECTIONS: LegalSection[] = [
     heading: "External releases and file formats",
     body: (
       <p>
-        Download links on PokéSmith point to external sources. The catalogue includes patch
+        Download links on PokéSmith point to external sources; PokéSmith does not host those
+        linked files. The catalogue includes patch
         files, standalone fan games and patched ROM files. These formats are different:
         a patched ROM can contain original game data as well as a creator’s modifications.
         A listing, creator credit or external hosting location does not establish permission
@@ -102,7 +103,7 @@ const SECTIONS: LegalSection[] = [
 export default function Terms() {
   useSeo({
     title: "Terms & Disclaimer",
-    description: "The plain-language version of how this project works, what it hosts, and what it does not.",
+    description: "The plain-language version of how this project works, what it links to, and what it does not host.",
     canonicalPath: "/terms",
   });
   return (
@@ -110,7 +111,7 @@ export default function Terms() {
       <PageHero
         eyebrow="Legal"
         title="Terms & Disclaimer"
-        lede="The plain-language version of how this project works, what it hosts, and what it does not."
+        lede="The plain-language version of how this project works, what it links to, and what it does not host."
       />
 
       <div className="shell pb-24">

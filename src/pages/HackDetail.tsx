@@ -15,7 +15,7 @@ import { useCatalogue, catalogueIndex, type PublicHack } from "../lib/catalogue"
 import { findIdBySlug } from "../lib/slug";
 import { useSeo } from "../lib/seo";
 import { gameMetadata } from "../lib/gameMetadata";
-import { parseDownloadLinks } from "../lib/downloadLinks";
+import { getDownloadSourceLabel, parseDownloadLinks } from "../lib/downloadLinks";
 
 const HOW_TO_PLAY = ["Check the required base game and revision in the release notes", "Use your own lawfully obtained base-game file", "Follow the creator instructions for the patch format", "Back up your save and use a compatible emulator"];
 const FAN_GAME_STEPS = ["Check the supported operating system and release notes", "Use the creator's installation instructions for this version", "Keep the supplied game files together when extracting an archive", "Back up your saves before installing an update"];
@@ -42,7 +42,7 @@ export default function HackDetail() {
     return findIdBySlug(initialIndex, catalogue, slug || id);
   }, [catalogue, id, initialIndex, slug]);
   const initialRow = catalogue?.find(row => row.id === initialId);
-  const initialHasDetail = (initialRow as (PublicHack & { detail_loaded?: boolean }) | undefined)?.detail_loaded === true;
+  const initialHasDetail = initialRow?.detail_loaded === true;
   const initialHack = useMemo(
     () => initialRow && initialHasDetail ? withReviewedContent(initialRow) : null,
     [initialHasDetail, initialRow],
@@ -270,14 +270,15 @@ export default function HackDetail() {
           <span className="type-overline text-neutral-500">Ready to play?</span>
           <div className="flex min-w-0 flex-1 flex-wrap gap-2">
             {downloadLinks.length > 0 ? (
-              downloadLinks.map((link) => (
+              downloadLinks.map((link, index) => (
                 <DownloadLink
                   key={link.url}
                   href={link.url}
                   target="_blank"
                   className="btn-hero min-w-0 flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]"
+                  aria-label={`${getDownloadSourceLabel(link.url)} ${index + 1} for ${hack.title}`}
                 >
-                  {link.name} ↗
+                  {getDownloadSourceLabel(link.url)}{downloadLinks.length > 1 ? ` ${index + 1}` : ""} ↗
                 </DownloadLink>
               ))
             ) : (

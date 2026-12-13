@@ -13,6 +13,7 @@ import { SPRING } from "../lib/motion";
 import { isHttpDownloadUrl, parseDownloadLinks, type DownloadLinkOption } from "../lib/downloadLinks";
 import { useSeo } from "../lib/seo";
 import type { PublicHack } from "../lib/catalogue";
+import { notifyCatalogueChanged } from "../lib/liveCatalogue";
 
 type AdminId = string | number;
 type AdminCheat = { id: AdminId; created_at?: string; title: string; game: string; code: string; description: string };
@@ -46,7 +47,7 @@ const MISSING_DOWNLOAD_LINKS_SQL =
 type DownloadFieldsProps = {
   fields: DownloadLinkOption[];
   idPrefix: string;
-  onChange: (index: number, key: keyof DownloadLinkOption, value: string) => void;
+  onChange: (index: number, value: string) => void;
   onAdd: () => void;
   onRemove: (index: number) => void;
 };
@@ -54,27 +55,20 @@ type DownloadFieldsProps = {
 function DownloadFields({ fields, idPrefix, onChange, onAdd, onRemove }: DownloadFieldsProps) {
   return (
     <div className="mt-5 space-y-3">
-      <p className="type-overline text-neutral-500">Download buttons</p>
+      <p className="type-overline text-neutral-500">External release sources</p>
+      <p className="text-xs leading-relaxed text-neutral-500">
+        Public button labels show each destination host so visitors can see where a link opens.
+      </p>
       {fields.map((field, index) => (
-        <div key={index} className="grid gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:grid-cols-2">
-          <label htmlFor={`${idPrefix}-${index}-name`} className="block text-sm text-neutral-300">
-            Download {index + 1} button name
-            <input
-              id={`${idPrefix}-${index}-name`}
-              value={field.name}
-              onChange={(event) => onChange(index, "name", event.target.value)}
-              placeholder={`Download ${index + 1}`}
-              className="input mt-2"
-            />
-          </label>
+        <div key={index} className="grid gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-4">
           <label htmlFor={`${idPrefix}-${index}-url`} className="block text-sm text-neutral-300">
-            Download {index + 1} link {index === 0 ? "(required)" : "(optional)"}
+            External source {index + 1} URL {index === 0 ? "(required)" : "(optional)"}
             <input
               id={`${idPrefix}-${index}-url`}
               type="url"
               inputMode="url"
               value={field.url}
-              onChange={(event) => onChange(index, "url", event.target.value)}
+              onChange={(event) => onChange(index, event.target.value)}
               placeholder="https://..."
               className="input mt-2"
             />
@@ -112,9 +106,11 @@ export default function Admin() {
   const [publishNotice, setPublishNotice] = useState("");
   const [loadError, setLoadError] = useState("");
 
-  const showPublishReminder = (action: "saved" | "deleted") => {
+  const showPublishReminder = (action: "saved" | "deleted", resource: "hacks" | "other" = "other") => {
     const verb = action === "deleted" ? "Deleted" : "Saved";
-    setPublishNotice(`${verb} in Supabase. Run npm run deploy:cloudflare locally to publish the updated catalogue.`);
+    setPublishNotice(resource === "hacks"
+      ? `${verb} in Supabase. The public hacks catalogue refreshes automatically; reload any catalogue page that was already open.`
+      : `${verb} in Supabase. Run npm run deploy:cloudflare locally to publish the updated catalogue.`);
   };
 
   const [hacks, setHacks] = useState<PublicHack[]>([]);
@@ -250,6 +246,7 @@ export default function Admin() {
     if (table === 'hacks') {
       setHacks(hacks.filter(h => h.id !== id));
       setHacksCount(hacksCount - 1);
+      notifyCatalogueChanged();
     } else if (table === 'cheats') {
       setCheats(cheats.filter(c => c.id !== id));
       setCheatsCount(cheatsCount - 1);
@@ -257,7 +254,7 @@ export default function Admin() {
       setEmulators(emulators.filter(e => e.id !== id));
       setEmulatorsCount(emulatorsCount - 1);
     }
-    showPublishReminder("deleted");
+    showPublishReminder("deleted", table === "hacks" ? "hacks" : "other");
   };
 
   // 🔧 PARSE LIST COLUMNS — shared codec (src/lib/imageList.ts) understands real
@@ -400,7 +397,8 @@ export default function Admin() {
       // Update the hack in local state instead of full refetch
       const updatedHack = hacks.map(h => h.id === editingHack.id ? { ...h, ...payload } : h);
       setHacks(updatedHack);
-      showPublishReminder("saved");
+      notifyCatalogueChanged();
+      showPublishReminder("saved", "hacks");
     } catch (err) {
       console.error(err);
       alert("Update failed ❌");
@@ -433,7 +431,7 @@ export default function Admin() {
     setEditFeatures(updated);
   };
 
-  // 🚀 UPLOAD HACK
+  // 🚀 ADD GAME LISTING
   const uploadHack = async () => {
     if (!title.trim() || !description.trim()) { alert("Add a game title and an original description before publishing."); return; }
     const links = collectDownloadLinks(downloadLinks, true);
@@ -494,23 +492,24 @@ export default function Admin() {
 
       if (insertError) {
         alert(
-          `Upload failed ❌ (${insertError.message})` +
+          `Could not save the game listing ❌ (${insertError.message})` +
           (isMissingColumnError(insertError) ? MISSING_DOWNLOAD_LINKS_SQL : ""),
         );
         console.error(insertError);
         return;
       }
 
-      alert("Hack uploaded 🚀");
+      alert("Hack saved. The public catalogue is refreshing automatically.");
       setTitle(""); setAuthor(""); setBaseGame(""); setPlatform("");
       setStatus(""); setRating(0); setDescription(""); setCoverFile(null);
       setCoverUrl(""); setDownloadLinks(emptyDownloadFields()); setScreenshots([""]); setFeatures([""]);
       setHacksCount((count) => count + 1);
       fetchAll();
-      showPublishReminder("saved");
+      notifyCatalogueChanged();
+      showPublishReminder("saved", "hacks");
     } catch (err) {
       console.error(err);
-      alert("Upload failed ❌");
+      alert("Could not save the game listing ❌");
     }
   };
 
@@ -729,8 +728,8 @@ export default function Admin() {
                   <DownloadFields
                     fields={editDownloadLinks}
                     idPrefix="edit-download"
-                    onChange={(index, key, value) => setEditDownloadLinks((current) =>
-                      current.map((field, i) => i === index ? { ...field, [key]: value } : field)
+                    onChange={(index, value) => setEditDownloadLinks((current) =>
+                      current.map((field, i) => i === index ? { ...field, url: value } : field)
                     )}
                     onAdd={() => setEditDownloadLinks((current) => [...current, { name: "", url: "" }])}
                     onRemove={(index) => setEditDownloadLinks((current) =>
@@ -837,8 +836,8 @@ export default function Admin() {
               </div>
             ))}
 
-            {/* UPLOAD NEW HACK */}
-            <h2 className="mt-12 mb-2 font-display text-xl font-bold text-white">Upload New Hack</h2>
+            {/* ADD A GAME LISTING */}
+            <h2 className="mt-12 mb-2 font-display text-xl font-bold text-white">Add a game listing</h2>
             <div className="panel p-6">
 
               <label className={labelCls}>Title</label>
@@ -905,8 +904,8 @@ export default function Admin() {
               <DownloadFields
                 fields={downloadLinks}
                 idPrefix="new-download"
-                onChange={(index, key, value) => setDownloadLinks((current) =>
-                  current.map((field, i) => i === index ? { ...field, [key]: value } : field)
+                onChange={(index, value) => setDownloadLinks((current) =>
+                  current.map((field, i) => i === index ? { ...field, url: value } : field)
                 )}
                 onAdd={() => setDownloadLinks((current) => [...current, { name: "", url: "" }])}
                 onRemove={(index) => setDownloadLinks((current) =>
@@ -955,8 +954,8 @@ export default function Admin() {
                 + Add Screenshot
               </button>
 
-              <button onClick={uploadHack} className={`${btnCls} mt-6 w-full`}>
-                Upload Hack 🚀
+                <button onClick={uploadHack} className={`${btnCls} mt-6 w-full`}>
+                  Save game listing
               </button>
             </div>
           </>

@@ -81,7 +81,10 @@ export default function Home() {
     let active = true;
     void catalogueStatic.getCatalogue()
       .then((catalogue) => {
-        if (active) setHomeData(buildHomeData(catalogue.hacks, catalogue.counts));
+        if (active) {
+          const hacks = initial || catalogue.hacks;
+          setHomeData(buildHomeData(hacks, { ...catalogue.counts, hacks: hacks.length }));
+        }
       })
       .catch((error: unknown) => {
         if (active) console.error(error);
@@ -90,7 +93,7 @@ export default function Home() {
         if (active) setHomeData((current) => current ?? buildHomeData([]));
       });
     return () => { active = false; };
-  }, []);
+  }, [initial]);
 
   const covers = latestHacks
     .map((hack) => normalizeImageUrl(hack.coverImage))

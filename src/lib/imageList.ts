@@ -1,4 +1,4 @@
-import { isImageRef, isRenderableImageRef, stripUrlArtifacts } from "./imageUrl";
+import { isImageRef, isRenderableImageRef, normalizeImageUrl, stripUrlArtifacts } from "./imageUrl";
 
 /**
  * Decoder for the list-shaped text columns in Supabase (`hacks.screenshots`,
@@ -24,6 +24,12 @@ const URL_PATTERN = /https?:\/\/[^\s"'\\<>[\]{}]+/gi;
 
 /** A ready-to-use reference: absolute http(s) or root-relative, no stray artefacts. */
 const CLEAN_REF_PATTERN = /^(https?:\/\/|\/)[^\s"'`\\[\]{}]*$/i;
+
+/** URLs confirmed to be stale in the public catalogue; keep them out of galleries. */
+const KNOWN_UNAVAILABLE_SCREENSHOTS = new Set([
+  "https://images.hackdex.app/wishes-of-tomorrow/1788801928323-0.gif",
+  "https://images.hackdex.app/wishes-of-tomorrow/1790641614511-3.png",
+]);
 
 /** `JSON.parse` that returns `undefined` instead of throwing. */
 function tryJsonParse(value: string): unknown {
@@ -131,7 +137,12 @@ export function parseImageList(value: unknown): string[] {
     // Page links must never become tiles, and repeats are dropped so the same
     // picture is not requested twice — one legacy row stores its screenshots
     // once inside a markdown blob and then again after it.
-    if (!isImageRef(entry) || seen.has(entry)) continue;
+    if (
+      !isImageRef(entry) ||
+      !normalizeImageUrl(entry) ||
+      KNOWN_UNAVAILABLE_SCREENSHOTS.has(entry.toLowerCase()) ||
+      seen.has(entry)
+    ) continue;
     seen.add(entry);
     urls.push(entry);
   }

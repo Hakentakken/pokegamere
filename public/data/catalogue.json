@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-10T15:52:06.461Z",
+  "updatedAt": "2026-12-10T16:39:47.154Z",
   "counts": {
-    "hacks": 93,
+    "hacks": 94,
     "cheats": 54,
     "emulators": 1
   },
@@ -9,7 +9,7 @@
     "Pokémon Emerald": 19,
     "Pokémon FireRed": 17,
     "Emerald": 13,
-    "FireRed": 8,
+    "FireRed": 9,
     "Fangame": 5,
     "Pokemon Emerald": 5,
     "Pokémon Emerald / pokeemerald-expansion": 3,
@@ -36,6 +36,18 @@
     "RPGXP": 1
   },
   "hacks": [
+    {
+      "id": "fc1dd260-3839-4f86-bb8c-4d7b4a63c2af",
+      "created_at": "2026-12-10T16:21:15.4048+00:00",
+      "title": "Pokemon Journey",
+      "author": "strey",
+      "base_game": "FireRed",
+      "platform": "GBA",
+      "status": "completed",
+      "rating": 4.8,
+      "cover_image": "https://drive.google.com/file/d/1J6QRHIkT6Q1uo4i4dfbzJMo7wFT51vUL/view?usp=drive_link",
+      "description": "Ever wished you could explore Kanto without having to follow the same old route every time? Imagine starting your adventure in whichever town you like, choosing from 29 different starters, and challenging Gym Leaders in any order you want. That's exactly what Pokémon Journey is all about!\n\nInspired by Pokémon Crystal Clear, this ROM hack takes the familiar FireRed adventure and gives you the freedom to play it your way. You can choose from 11 starting locations across Kanto, customise your character, and decide how challenging you want your journey to be. Even better, the game adjusts trainer teams and levels based on your progress, so whether you challenge Brock first or save him for later, the battles remain challenging.\n\nBut there's much more to discover than just Gym battles. Pokémon from all nine generations are available, including Mega Evolutions from Pokémon Legends: Z-A! You can have your favourite Pokémon follow you around, including Partner Pikachu and Partner Eevee, encounter wild Pokémon roaming the overworld, and explore Kanto with a proper day-and-night cycle and changing weather.\n\nAnd when you need a break from battling, there's plenty to keep you occupied. Set up campfires to rest and craft items, cook curries to improve friendship and temporarily change your Pokémon's Ability, try your hand at fishing, explore an underground mining area, or enjoy the revamped Game Corner. You can even fast-travel to places you've already visited without needing Fly!\n\nFor those who love a challenge, Pokémon Journey also includes Randomizer and Nuzlocke modes, along with special challenges such as Monotype, Double Battles, and Inverse Battles. There's even an endless survival challenge in Saffron City. With dozens of customisation options and so many different ways to play, this is a fantastic way to experience Kanto all over again!"
+    },
     {
       "id": "154c7788-331b-4389-8078-34dd56a88586",
       "created_at": "2026-12-06T22:32:21.490393+00:00",
@@ -309,7 +321,7 @@
       "platform": "GBA",
       "status": "completed",
       "rating": 4.1,
-      "cover_image": "https://petalburgdynasty.com/images/title-screen-owner-960.webp",
+      "cover_image": "https://raw.githubusercontent.com/mogawinch/Pokemon-Petalburg-Dynasty/main/title.png",
       "description": "You've become the Champion of Hoenn, and now Norman is handing over the Petalburg Gym to you! Instead of collecting badges, you'll be building your own Gym career, choosing a specialty type, recruiting staff, training Pokémon, and taking on 24 challengers every season.\n\nBut running a Gym isn't just about winning battles. Pokémon can get injured and miss upcoming matches, your finances need careful management, and poor results can see you drop down the rankings. With extra modes like Double Battles, Gymlocke, New Game+, Random Type, and optional Mega Evolution, Pokemon Petalburg Dynasty offers a fresh twist on Pokémon Emerald where you're the Gym Leader, not the challenger."
     },
     {

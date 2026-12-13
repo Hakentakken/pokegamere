@@ -9,6 +9,8 @@ export type PublicHack = {
   status: string; rating: number; cover_image: string; download_link: string;
   download_links?: DownloadLinkOption[];
   screenshots: unknown; features: unknown;
+  /** True when all detail fields were loaded from Supabase or a detail snapshot. */
+  detail_loaded?: boolean;
 };
 
 export type CatalogueCardRow = Pick<PublicHack,

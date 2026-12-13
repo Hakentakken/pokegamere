@@ -11,6 +11,7 @@ import PatcherRoom, {
 } from "../components/patcher/PatcherRoom";
 import type { RoomStationId } from "../components/patcher/roomLayout";
 import { DUR, EASE, stagger } from "../lib/motion";
+import { getDownloadSourceLabel } from "../lib/downloadLinks";
 import { supabase } from "../lib/supabase";
 import { loadRomPatcherWeb, type RpBinFile } from "../lib/romPatcher";
 import { useSeo } from "../lib/seo";
@@ -360,8 +361,8 @@ export default function Patcher() {
           </Reveal>
 
           {/* Hack picker — real rows from the existing `hacks` table. Choosing
-              one names the patched output; "Get the patch file" opens the
-              hack's existing download link so the patch can be picked below. */}
+              one names the patched output; the source link opens the
+              release destination saved for that listing. */}
           <Reveal as="up" delay={0.35}>
             <div className="glass patcher-panel relative mx-auto mt-9 max-w-3xl overflow-hidden rounded-xl p-5 text-left">
               <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-brand-500/80 to-transparent" />
@@ -397,15 +398,16 @@ export default function Patcher() {
                     href={selectedHack.download_link}
                     target="_blank"
                     className="btn-hero-ghost shrink-0"
+                    aria-label={`${getDownloadSourceLabel(selectedHack.download_link)} for ${selectedHack.title}`}
                   >
-                    Get the patch file
+                    {getDownloadSourceLabel(selectedHack.download_link)}
                   </DownloadLink>
                 )}
               </div>
               {selectedHack && (
                 <p className="mt-2 text-xs leading-relaxed text-neutral-500">
                   {[selectedHack.base_game, selectedHack.platform].filter(Boolean).join(" · ")}
-                  {" — the patched file will be named after this hack."}
+                  {" — the link opens the listed external source. Check its page to confirm the release format; the patched output created here uses this hack's name."}
                 </p>
               )}
             </div>
