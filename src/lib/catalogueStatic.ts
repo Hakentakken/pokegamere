@@ -1,5 +1,8 @@
 import { buildSlugIndex, findIdBySlug, type SlugRow } from "./slug";
 import type { DownloadLinkOption } from "./downloadLinks";
+import { supabase } from "./supabase";
+import { withReviewedContent } from "./catalogueContent";
+import { withCreatorHostedMedia } from "./catalogueMedia";
 
 export type HackCard = {
   id: string;
@@ -48,6 +51,7 @@ export type Emulator = {
 
 const inFlight = new Map<string, Promise<unknown>>();
 let catalogueCache: CatalogueData | null = null;
+let catalogueSnapshot: CatalogueData | null = null;
 let cheatsCache: Cheat[] | null = null;
 let emulatorsCache: Emulator[] | null = null;
 const detailCache = new Map<string, HackDetail>();
@@ -70,10 +74,44 @@ function fetchJson<T>(path: string): Promise<T> {
 
 export async function getCatalogue(): Promise<CatalogueData> {
   if (catalogueCache) return catalogueCache;
-  const data = await fetchJson<CatalogueData>("/catalogue.json");
-  if (!Array.isArray(data.hacks) || !data.counts || !data.categories) {
-    throw new Error("Static catalogue data has an invalid shape.");
+  let snapshot = catalogueSnapshot;
+  try {
+    snapshot = await fetchJson<CatalogueData>("/catalogue.json");
+    if (!Array.isArray(snapshot.hacks) || !snapshot.counts || !snapshot.categories) {
+      throw new Error("Static catalogue data has an invalid shape.");
+    }
+    catalogueSnapshot = snapshot;
+  } catch {
+    snapshot = catalogueSnapshot;
   }
+
+  const { data: rows, error } = await supabase.from("hacks")
+    .select("id,created_at,title,author,description,base_game,platform,status,rating,cover_image")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: true });
+  if (error) {
+    if (snapshot) {
+      console.warn("Live hack catalogue unavailable; using the last published snapshot.", error.message);
+      catalogueCache = snapshot;
+      return snapshot;
+    }
+    throw error;
+  }
+
+  const hacks = (rows || []).map((row) => withReviewedContent(withCreatorHostedMedia(row)));
+  const categoryCounts = new Map<string, number>();
+  for (const hack of hacks) {
+    const name = String(hack.base_game || "").trim();
+    if (name) categoryCounts.set(name, (categoryCounts.get(name) || 0) + 1);
+  }
+  const categories = Object.fromEntries([...categoryCounts]
+    .sort(([left, leftCount], [right, rightCount]) => rightCount - leftCount || left.localeCompare(right)));
+  const data: CatalogueData = {
+    updatedAt: new Date().toISOString(),
+    counts: { hacks: hacks.length, cheats: snapshot?.counts.cheats || 0, emulators: snapshot?.counts.emulators || 0 },
+    categories,
+    hacks,
+  };
   catalogueCache = data;
   return data;
 }
@@ -94,12 +132,24 @@ export async function getHackDetail(id: string): Promise<HackDetail | null> {
   const cached = detailCache.get(id);
   if (cached) return cached;
   try {
-    const detail = await fetchJson<HackDetail>(`/hacks/${encodeURIComponent(id)}.json`);
+    const { data, error } = await supabase.from("hacks")
+      .select("id,title,description,download_link,download_links,screenshots,features")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const detail = withReviewedContent(withCreatorHostedMedia(data)) as HackDetail;
     detailCache.set(id, detail);
     return detail;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("HTTP 404")) return null;
-    throw error;
+  } catch (requestError) {
+    try {
+      const detail = await fetchJson<HackDetail>(`/hacks/${encodeURIComponent(id)}.json`);
+      detailCache.set(id, detail);
+      return detail;
+    } catch (fallbackError) {
+      if (fallbackError instanceof Error && fallbackError.message.includes("HTTP 404")) return null;
+      throw requestError;
+    }
   }
 }
 
@@ -130,12 +180,16 @@ export async function resolveSlugToId(slug: string | null | undefined): Promise<
   return findIdBySlug(buildSlugIndex(rows), rows, slug);
 }
 
-export function invalidate() {
+export function invalidate(announce = true) {
   catalogueCache = null;
+  catalogueSnapshot = null;
   cheatsCache = null;
   emulatorsCache = null;
   detailCache.clear();
   inFlight.clear();
+  if (announce && typeof window !== "undefined") {
+    window.dispatchEvent(new Event("pokesmith:catalogue-invalidated"));
+  }
 }
 
 export const catalogueStatic = {

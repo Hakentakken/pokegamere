@@ -280,7 +280,7 @@ export default function HackDetail() {
           <span className="type-overline text-neutral-500">Ready to play?</span>
           <div className="flex min-w-0 flex-1 flex-wrap gap-2">
             {downloadLinks.length > 0 ? (
-              downloadLinks.map((link, index) => (
+              downloadLinks.map((link) => (
                 <DownloadLink
                   key={link.url}
                   href={link.url}

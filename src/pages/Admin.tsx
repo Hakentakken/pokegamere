@@ -1,6 +1,7 @@
 import PublishingChecklist from "../components/PublishingChecklist";
 import ContentReviewQueue from "../components/ContentReviewQueue";
 import { withReviewedContent } from "../lib/catalogueContent";
+import { catalogueStatic } from "../lib/catalogueStatic";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { supabase } from "../lib/supabase";
@@ -108,7 +109,7 @@ export default function Admin() {
   const showPublishReminder = (action: "saved" | "deleted", resource: "hacks" | "other" = "other") => {
     const verb = action === "deleted" ? "Deleted" : "Saved";
     setPublishNotice(resource === "hacks"
-      ? `${verb} in Supabase. The public hacks catalogue refreshes automatically; reload any catalogue page that was already open.`
+      ? `${verb} in Supabase. Open public pages refresh automatically, and new page loads read the live catalogue.`
       : `${verb} in Supabase. Run npm run deploy:cloudflare locally to publish the updated catalogue.`);
   };
 
@@ -245,6 +246,7 @@ export default function Admin() {
     if (table === 'hacks') {
       setHacks(hacks.filter(h => h.id !== id));
       setHacksCount(hacksCount - 1);
+      catalogueStatic.invalidate();
     } else if (table === 'cheats') {
       setCheats(cheats.filter(c => c.id !== id));
       setCheatsCount(cheatsCount - 1);
@@ -391,6 +393,7 @@ export default function Admin() {
 
       alert("Hack updated ✅");
       setEditingHack(null);
+      catalogueStatic.invalidate();
       setEditCoverFile(null);
       // Update the hack in local state instead of full refetch
       const updatedHack = hacks.map(h => h.id === editingHack.id ? { ...h, ...payload } : h);
@@ -496,7 +499,8 @@ export default function Admin() {
         return;
       }
 
-      alert("Hack saved. The public catalogue is refreshing automatically.");
+      catalogueStatic.invalidate();
+      alert("Hack saved. Open public pages refresh automatically, and new page loads read the live catalogue.");
       setTitle(""); setAuthor(""); setBaseGame(""); setPlatform("");
       setStatus(""); setRating(0); setDescription(""); setCoverFile(null);
       setCoverUrl(""); setDownloadLinks(emptyDownloadFields()); setScreenshots([""]); setFeatures([""]);

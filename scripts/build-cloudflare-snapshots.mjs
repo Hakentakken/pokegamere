@@ -1,4 +1,4 @@
-// Pre-render the current static catalogue on the build machine. The export
+// Pre-render the current Supabase catalogue on the build machine. The export
 // runs first, so detail snapshots include their matching per-hack JSON rows.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -8,7 +8,7 @@ process.env.NODE_ENV = 'production';
 try { process.loadEnvFile('.env'); } catch { /* CI uses environment variables. */ }
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, logLevel: 'error' });
 try {
-  const { fetchCatalogue } = await vite.ssrLoadModule('/server/catalogue.ts');
+  const { fetchCatalogue, fetchHackDetail } = await vite.ssrLoadModule('/server/catalogue.ts');
   const { buildSlugIndex, findIdBySlug } = await vite.ssrLoadModule('/src/lib/slug.ts');
   const { render } = await import('../server-dist/entry-server.js');
   const rows = await fetchCatalogue();
@@ -26,7 +26,14 @@ try {
     if (detailRoute && data) {
       const id = findIdBySlug(index, rows, detailRoute[1]);
       if (!id) throw new Error(`Cannot find catalogue record for ${route}`);
-      const detail = JSON.parse(await readFile(`public/data/hacks/${id}.json`, 'utf8'));
+      const detailPath = `public/data/hacks/${id}.json`;
+      let detail;
+      try {
+        detail = JSON.parse(await readFile(detailPath, 'utf8'));
+      } catch {
+        detail = await fetchHackDetail(id);
+      }
+      if (!detail) throw new Error(`Cannot load detail data for ${route}`);
       data = rows.map(row => row.id === id ? { ...row, ...detail, detail_loaded: true } : row);
     }
     const result = render(route, data);
@@ -40,7 +47,7 @@ try {
   await writeFile('server-dist/cloudflare-snapshots.json', JSON.stringify({ catalogueHash, pages }));
   // Local integration fixtures only; never uploaded as a public asset.
   await writeFile('server-dist/cloudflare-catalogue.json', JSON.stringify(rows));
-  console.log(`Pre-rendered ${routes.length} public routes from the committed static catalogue.`);
+  console.log(`Pre-rendered ${routes.length} public routes from the live Supabase catalogue.`);
 } finally {
   await vite.close();
 }

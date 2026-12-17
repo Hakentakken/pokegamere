@@ -91,7 +91,7 @@ export default function DownloadBand({ hack, steps }: Props) {
               </dl>}
 
               <div className="mt-8 flex flex-wrap gap-3">
-                {downloadLinks.map((download, index) => (
+                {downloadLinks.map((download) => (
                   <DownloadLink
                     key={download.url}
                     href={download.url}

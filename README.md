@@ -6,8 +6,8 @@ React 19 + TypeScript + Vite + Tailwind CSS, backed by **Supabase** (auth, datab
 
 `wrangler.jsonc` names `worker/index.ts` as the Worker entry point and serves
 Static Assets from `dist/`. `wrangler deploy` publishes the Worker. The existing
-Vercel files are retained as a legacy fallback and use the same static catalogue
-export.
+Vercel files are retained as a legacy fallback and read live hack rows from
+Supabase as well.
 
 ```bash
 npm run build              # authenticated CLI export, generate sitemaps and build assets
@@ -16,15 +16,17 @@ npm run preview:cloudflare # local Worker preview
 npm run deploy:cloudflare  # export, build, check and deploy with Wrangler
 ```
 
-The export reads Supabase with the anon key only. It writes the hack cards and
-counts to `public/data/catalogue.json`, detail records to `public/data/hacks/`,
-and cheat/emulator data to `public/data/cheats/` and `public/data/emulators/`.
-Those JSON files are committed as a build fallback and are used to render the
-initial HTML. The browser then refreshes the hacks catalogue directly from
-Supabase using the public anon key and the table's existing read policy. This
-means new, edited, and deleted hacks appear without rebuilding or deploying;
-when a live read fails, the saved catalogue remains available. Cheats,
-emulators, the RSS feed, and the generated sitemap still use the saved export.
+The export uses the authenticated Supabase CLI and writes fallback JSON files
+to `public/data/`. Cloudflare reads hack cards and detail records from the live
+`public.hacks` table, then caches rendered pages at the edge for 60 seconds.
+The browser refreshes the hack catalogue directly from Supabase, listens for
+database changes, and rechecks visible tabs every 30 seconds. It falls back to
+the saved JSON if a live read fails. The anon role receives SELECT only on
+public catalogue columns; `patch_file` stays private and RLS remains enabled.
+Apply `supabase/public-hacks-read.sql` to a new project before deploying this
+version. Hack additions, edits, and deletions no longer require a build or
+deployment. The RSS feed and hack sitemap read the live catalogue as well.
+Cheats and emulators continue to use the saved export.
 
 After changing the app itself, use the normal Cloudflare deployment command to
 publish that code. Routine game-listing edits in `/admin` do not trigger a deployment.
@@ -96,9 +98,9 @@ After deployment has been verified, submit the two existing sitemap URLs using S
 
 The `audit` command inspects every canonical URL in both current live sitemaps and saves per-URL results to the git-ignored `reports.local/indexing-audit.json`. It also checks game links in the catalogue HTML. It reads Google's historical index records; it does **not** request indexing or perform Google's live test. Missing sitemap associations in inspection results are recorded separately from actual sitemap membership. An inspection error is never counted as a non-indexed page.
 
-Hack changes saved in `/admin` appear in the browser catalogue from Supabase without a deploy. RSS and sitemap files remain build outputs and update on the next deployment. Google chooses when to crawl and index URLs; no per-game submission is needed, and no build or indexing request guarantees inclusion. Keep Google credentials out of the admin frontend.
+Hack changes saved in `/admin` appear in the browser catalogue from Supabase without a deploy; server-rendered pages refresh within about a minute. Google chooses when to crawl and index URLs; no per-game submission is needed, and no build or indexing request guarantees inclusion. Keep Google credentials out of the admin frontend.
 
-`/feed.xml` is an RSS feed generated from the static export and advertised in `robots.txt` and the HTML head. It updates with the next local export and deploy, alongside `sitemap.xml` and `sitemap-hacks.xml`.
+`/feed.xml` and `/sitemap-hacks.xml` read the live hack catalogue. The general `/sitemap.xml` and static cheat/emulator data are refreshed by the next export.
 
 ### Editorial and launch checks
 
@@ -135,9 +137,9 @@ Copy `.env.example` to `.env` and fill in your Supabase project values
 | Variable | Description |
 | --- | --- |
 | `VITE_SUPABASE_URL` | e.g. `https://<project-ref>.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | public browser key; direct anonymous table access is revoked |
+| `VITE_SUPABASE_ANON_KEY` | public browser key; hack reads are limited by column grants and RLS |
 
-`.env` is git-ignored — never commit real keys. The public app serves static catalogue data and sends ratings through a capped Cloudflare Worker; it does not query Supabase tables directly. Catalogue export during a build uses the Supabase CLI's authenticated, read-only database access, so run `supabase login` first or set `SUPABASE_PROJECT_REF` if the project ref cannot be read from the URL. Never put the `service_role` key in the browser or build environment.
+`.env` is git-ignored — never commit real keys. The public app reads public hack columns with the anon key under RLS and sends ratings through a capped Cloudflare Worker. Catalogue export during a build uses the Supabase CLI's authenticated, read-only database access, so run `supabase login` first or set `SUPABASE_PROJECT_REF` if the project ref cannot be read from the URL. Never put the `service_role` key in the browser or build environment.
 
 The Supabase client is created in `src/lib/supabase.ts`.
 

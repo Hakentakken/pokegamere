@@ -1,12 +1,11 @@
-// Exercise the Worker and its static catalogue in Cloudflare's local workerd
-// runtime. Public page requests must not reach the Supabase fixture.
+// Exercise the Worker and its live Supabase catalogue path in local workerd.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 
-const catalogue = JSON.parse(await readFile('public/data/catalogue.json', 'utf8'));
+const catalogue = { hacks: JSON.parse(await readFile('server-dist/cloudflare-catalogue.json', 'utf8')) };
 const snapshots = JSON.parse(await readFile('server-dist/cloudflare-snapshots.json', 'utf8'));
 assert(Array.isArray(catalogue.hacks) && catalogue.hacks.length > 0, 'Static catalogue has hacks');
 const detailRoute = Object.keys(snapshots.pages).find((route) => route.startsWith('/hacks/'));
@@ -17,6 +16,15 @@ assert(embeddedData, 'Detail snapshot includes its static page data');
 const detailRows = JSON.parse(embeddedData);
 const detailHack = detailRows.find((row) => row.detail_loaded === true);
 assert(detailHack, 'Detail snapshot contains one enriched hack');
+const detailsById = new Map();
+for (const [route, asset] of Object.entries(snapshots.pages)) {
+  if (!route.startsWith('/hacks/')) continue;
+  const html = await readFile(`dist${asset}`, 'utf8');
+  const data = html.match(/<script id="pokesmith-data" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
+  const row = data && JSON.parse(data).find((item) => item.detail_loaded === true);
+  if (row) detailsById.set(row.id, row);
+}
+const databaseCatalogue = catalogue.hacks.map((hack) => ({ ...hack, ...detailsById.get(hack.id) }));
 
 let databaseReads = 0;
 let storageReads = 0;
@@ -30,6 +38,16 @@ const database = createServer((req, res) => {
     storageReads++;
     res.writeHead(200, { 'Content-Type': 'image/webp' });
     return res.end(Buffer.from([0x52, 0x49, 0x46, 0x46]));
+  }
+  if (url.pathname === '/rest/v1/hacks') {
+    databaseReads++;
+    const fields = (url.searchParams.get('select') || '').split(',');
+    const idFilter = url.searchParams.get('id');
+    const rows = databaseCatalogue
+      .filter((row) => !idFilter || row.id === idFilter.slice('eq.'.length))
+      .map((row) => Object.fromEntries(fields.map((field) => [field, row[field]])));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(rows));
   }
   databaseReads++;
   res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -78,7 +96,7 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
-    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=600', route);
+    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=60', route);
     assert.equal(html, await readFile(`dist${snapshots.pages[route]}`, 'utf8'), `Matches its static snapshot: ${route}`);
   }
 
@@ -141,8 +159,8 @@ try {
 
   assert.equal((await get('/api/notify-discovery')).status, 404);
   assert.equal((await get('/api/notify-discovery', { method: 'POST' })).status, 405);
-  assert.equal(databaseReads, 0, 'Public pages, feeds, sitemaps and assets make no Supabase table requests');
-  console.log(`PASS: ${Object.keys(snapshots.pages).length} static SSR routes, 600-second HTML cache, detail data, redirects, 404s, admin noindex, static feed/sitemap, image caching and zero public table reads.`);
+  assert(databaseReads > 0, 'Public pages, feeds and sitemaps read the Supabase catalogue');
+  console.log(`PASS: ${Object.keys(snapshots.pages).length} SSR routes, 60-second HTML cache, live detail data, redirects, 404s, admin noindex, live feed/sitemap and image caching.`);
 } finally {
   if (child.exitCode === null) {
     if (process.platform === 'win32') {

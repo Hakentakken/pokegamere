@@ -1,6 +1,6 @@
 import { render, publicBackend } from '../server-dist/entry-server.js';
 import template from '../dist/index.html';
-import { fetchCatalogue, HACK_FIELDS, type CatalogueConfig } from '../server/catalogue';
+import { fetchCatalogue, fetchHackDetail, HACK_FIELDS, type CatalogueConfig } from '../server/catalogue';
 import { FEED_URL, renderFeed } from '../server/discovery';
 import { buildSlugIndex, findIdBySlug } from '../src/lib/slug';
 import snapshots from '../server-dist/cloudflare-snapshots.json';
@@ -10,6 +10,7 @@ export { VoteGateway } from './voteGateway';
 type Env = {
   ASSETS: Fetcher;
   SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
   VOTE_GATEWAY: DurableObjectNamespace;
   RATINGS_READ_LIMITER?: RateLimit;
   RATINGS_WRITE_LIMITER?: RateLimit;
@@ -216,7 +217,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       return `<url><loc>https://www.pokesmith.com/hacks/${xmlEscape(slug)}</loc>${date}</url>`;
     });
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`, {
-      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300, s-maxage=600' },
+      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=60' },
     });
   }
   if (pathname.startsWith('/api/') || pathname.startsWith('/_render/') || /\.[a-zA-Z0-9]+$/.test(pathname)
@@ -231,7 +232,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     if (!rows || hash === snapshots.catalogueHash) {
       const saved = await env.ASSETS.fetch(new Request(new URL(snapshot, request.url)));
       if (saved.status === 200) return new Response(saved.body, { headers: {
-        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=600',
+        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=60',
       } });
     }
   }
@@ -244,11 +245,8 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       ? param
       : findIdBySlug(index, rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })), param);
     if (id) {
-      const detailResponse = await env.ASSETS.fetch(new Request(new URL(`/data/hacks/${encodeURIComponent(id)}.json`, request.url)));
-      if (detailResponse.ok) {
-        const detail = await detailResponse.json() as Record<string, unknown>;
-        renderRows = rows.map((row) => String(row.id) === id ? { ...row, ...detail, detail_loaded: true } : row);
-      }
+      const detail = await fetchHackDetail(id, config);
+      if (detail) renderRows = rows.map((row) => String(row.id) === id ? { ...row, ...detail, detail_loaded: true } : row);
     }
   }
   const result = render(pathname + url.search, renderRows);
@@ -257,7 +255,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
   return new Response(html, { status: result.status, headers: {
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': result.status === 200 && !/^\/(admin|login)(\/|$)/.test(pathname) ? 'public, max-age=0, s-maxage=600' : 'no-store',
+    'Cache-Control': result.status === 200 && !/^\/(admin|login)(\/|$)/.test(pathname) ? 'public, max-age=0, s-maxage=60' : 'no-store',
   } });
 }
 
@@ -278,8 +276,8 @@ export default {
       const { success } = await env.SITE_PAGE_LIMITER.limit({ key: ip });
       if (!success) return new Response('Too many page requests. Please wait and try again.', { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
     }
-    const config = { origin: env.SUPABASE_URL || publicBackend.origin };
-    // Public catalogue content comes from the static export and ignores cookies.
+    const config = { origin: env.SUPABASE_URL || publicBackend.origin, key: env.SUPABASE_ANON_KEY || publicBackend.key };
+    // Public catalogue content is fetched live and cached briefly at the edge.
     // Analytics cookies must not force every visitor to re-render. Authorization
     // requests bypass shared caching; admin/login/API responses are never shared.
     const cacheable = ['GET', 'HEAD'].includes(request.method)
@@ -294,7 +292,7 @@ export default {
       let response = cacheable ? await caches.default.match(cacheKey) : undefined;
       if (!response) {
         response = await dynamicResponse(request, config, env, ctx);
-        if (cacheable && response.status === 200 && response.headers.get('Cache-Control')?.includes('s-maxage=600')) {
+        if (cacheable && response.status === 200 && response.headers.get('Cache-Control')?.includes('s-maxage=60')) {
           ctx.waitUntil(caches.default.put(cacheKey, response.clone()));
         }
       }
