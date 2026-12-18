@@ -29,11 +29,14 @@ export default function Navbar() {
 
   // 🔐 Auth
   useEffect(() => {
-    const checkUser = async () => {
-      const { data } = await supabase.auth.getUser();
-      setUser(data.user);
+    let active = true;
+    const readSession = async () => {
+      // The navbar only needs a local display hint; protected data is verified separately.
+      const { data } = await supabase.auth.getSession();
+      if (active) setUser(data.session?.user ?? null);
     };
-    checkUser();
+    void readSession();
+    return () => { active = false; };
   }, []);
 
   // 📜 Scroll state → the bar compacts and firms up once the page moves

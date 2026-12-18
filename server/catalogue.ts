@@ -14,7 +14,7 @@ export const HACK_FEED_FIELDS = 'id,title,description,created_at';
 export type CatalogueConfig = { origin?: string; key?: string; snapshotOnly?: boolean };
 const fallbackCatalogues = new WeakSet<PublicHack[]>();
 const snapshotHackIds = new Set((catalogueJson.hacks as PublicHack[]).map((hack) => String(hack.id)));
-const CATALOGUE_RETRY_BACKOFF_MS = 15_000;
+const CATALOGUE_RETRY_BACKOFF_MS = 5 * 60 * 1000;
 const MAX_SNAPSHOT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 let catalogueRetryAt = 0;
 
@@ -34,7 +34,7 @@ export function hasCatalogueSnapshotHack(id: string) {
 export function getFallbackCatalogueCacheControl() {
   const updatedAt = Date.parse(catalogueJson.updatedAt);
   const age = Date.now() - updatedAt;
-  const ttl = Math.min(300, Math.floor((MAX_SNAPSHOT_AGE_MS - age) / 1000));
+  const ttl = Math.min(900, Math.floor((MAX_SNAPSHOT_AGE_MS - age) / 1000));
   if (!Number.isFinite(updatedAt) || age > MAX_SNAPSHOT_AGE_MS || ttl < 1) return 'no-store';
   return `public, max-age=0, s-maxage=${ttl}`;
 }

@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 
-/** Purges same-colo public Worker entries after a confirmed hack mutation. */
-export async function invalidateWorkerCatalogue(hackId: string, slugs: string[] = []): Promise<void> {
+/** Purges the shared Worker cache after a confirmed hack mutation. */
+export async function invalidateWorkerCatalogue(hackId: string, slugs: string[] = []): Promise<boolean> {
   try {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
@@ -18,10 +18,12 @@ export async function invalidateWorkerCatalogue(hackId: string, slugs: string[] 
       body: JSON.stringify({ hackId, slugs: [...new Set(slugs)].slice(0, 2) }),
     });
     if (!response.ok) throw new Error(`Worker cache invalidation returned HTTP ${response.status}.`);
+    return true;
   } catch (error) {
     console.warn(
-      "Worker cache invalidation did not complete; public cached content expires within five minutes.",
+      "Global Worker cache invalidation failed; public cached content expires within fifteen minutes.",
       error instanceof Error ? error.message : "unknown error",
     );
+    return false;
   }
 }

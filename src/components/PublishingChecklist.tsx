@@ -10,6 +10,6 @@ export default function PublishingChecklist({ title, description, author, baseGa
       <li>{author.trim() && baseGame.trim() && platform.trim() ? 'Creator, base game and platform entered' : 'Add the creator, base game and platform'}</li>
       <li>{features.some(f => f.trim()) ? 'Feature list entered — verify it against the release' : 'Add specific, verified features'}</li>
     </ul>
-    <p className="mt-3">After publishing, the live sitemap and page HTML update automatically within the cache window (up to five minutes). Google chooses when to crawl and index the page. Keep the title stable after publication to preserve its URL.</p>
+    <p className="mt-3">After publishing, the shared page and sitemap cache is cleared. If cache invalidation is unavailable, cached pages expire within fifteen minutes. Google chooses when to crawl and index the page. Keep the title stable after publication to preserve its URL.</p>
   </aside>;
 }

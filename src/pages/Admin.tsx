@@ -111,10 +111,16 @@ export default function Admin() {
   const [publishNotice, setPublishNotice] = useState("");
   const [loadError, setLoadError] = useState("");
 
-  const showPublishReminder = (action: "saved" | "deleted", resource: "hacks" | "other" = "other") => {
+  const showPublishReminder = (
+    action: "saved" | "deleted",
+    resource: "hacks" | "other" = "other",
+    cacheRefreshed = true,
+  ) => {
     const verb = action === "deleted" ? "Deleted" : "Saved";
     setPublishNotice(resource === "hacks"
-      ? `${verb} in Supabase. Open public pages refresh automatically, and new page loads read the live catalogue.`
+      ? cacheRefreshed
+        ? `${verb} in Supabase. The shared public cache was cleared; public pages refresh on their next request.`
+        : `${verb} in Supabase, but global cache invalidation failed. Cached public pages may take up to fifteen minutes to update.`
       : `${verb} in Supabase. Run npm run deploy:cloudflare locally to publish the updated catalogue.`);
   };
 
@@ -252,16 +258,18 @@ export default function Admin() {
       setHacks(hacks.filter(h => h.id !== id));
       setHacksCount(hacksCount - 1);
       const oldSlug = buildSlugIndex(hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at }))).get(String(id));
-      await invalidateWorkerCatalogue(String(id), oldSlug ? [oldSlug] : []);
+      const cacheRefreshed = await invalidateWorkerCatalogue(String(id), oldSlug ? [oldSlug] : []);
       catalogueStatic.invalidate();
+      showPublishReminder("deleted", "hacks", cacheRefreshed);
     } else if (table === 'cheats') {
       setCheats(cheats.filter(c => c.id !== id));
       setCheatsCount(cheatsCount - 1);
+      showPublishReminder("deleted", "other");
     } else if (table === 'emulators') {
       setEmulators(emulators.filter(e => e.id !== id));
       setEmulatorsCount(emulatorsCount - 1);
+      showPublishReminder("deleted", "other");
     }
-    showPublishReminder("deleted", table === "hacks" ? "hacks" : "other");
   };
 
   // 🔧 PARSE LIST COLUMNS — shared codec (src/lib/imageList.ts) understands real
@@ -407,13 +415,16 @@ export default function Admin() {
         title: hack.id === changedId ? editTitle : hack.title,
         createdAt: hack.created_at,
       }))).get(changedId);
-      await invalidateWorkerCatalogue(changedId, [oldSlug, newSlug].filter((slug): slug is string => Boolean(slug)));
+      const cacheRefreshed = await invalidateWorkerCatalogue(
+        changedId,
+        [oldSlug, newSlug].filter((slug): slug is string => Boolean(slug)),
+      );
       catalogueStatic.invalidate();
       setEditCoverFile(null);
       // Update the hack in local state instead of full refetch
       const updatedHack = hacks.map(h => h.id === editingHack.id ? { ...h, ...payload } : h);
       setHacks(updatedHack);
-      showPublishReminder("saved", "hacks");
+      showPublishReminder("saved", "hacks", cacheRefreshed);
     } catch (err) {
       console.error(err);
       alert("Update failed ❌");
@@ -490,22 +501,23 @@ export default function Admin() {
       }
 
       let insertError: Error | null = null;
-      let insertedHackId: string | null = null;
+      let insertedHack: { id: string; created_at: string } | null = null;
+      const listingPayload = {
+        title,
+        author,
+        base_game: baseGame,
+        platform,
+        status,
+        rating,
+        description,
+        cover_image: resolvedCover,
+        download_link: links[0].url,
+        download_links: links,
+        screenshots: prepareScreenshots(screenshots, "Screenshots"),
+        features: features.filter((f) => f.trim() !== ""),
+      };
       try {
-        insertedHackId = await saveHackListing(supabase, {
-          title,
-          author,
-          base_game: baseGame,
-          platform,
-          status,
-          rating,
-          description,
-          cover_image: resolvedCover,
-          download_link: links[0].url,
-          download_links: links,
-          screenshots: prepareScreenshots(screenshots, "Screenshots"),
-          features: features.filter((f) => f.trim() !== ""),
-        });
+        insertedHack = await saveHackListing(supabase, listingPayload);
       } catch (e) {
         insertError = e as Error;
       }
@@ -520,24 +532,28 @@ export default function Admin() {
         return;
       }
 
-      if (!insertedHackId) {
+      if (!insertedHack) {
         alert("Supabase did not confirm the created game ID; public cache invalidation was skipped.");
         return;
       }
 
+      const savedHack = withReviewedContent({ ...listingPayload, ...insertedHack } as PublicHack);
       const insertedSlug = buildSlugIndex([
         ...hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at })),
-        { id: insertedHackId, title, createdAt: new Date().toISOString() },
-      ]).get(insertedHackId);
-      await invalidateWorkerCatalogue(insertedHackId, insertedSlug ? [insertedSlug] : []);
+        { id: insertedHack.id, title, createdAt: insertedHack.created_at },
+      ]).get(insertedHack.id);
+      const cacheRefreshed = await invalidateWorkerCatalogue(
+        insertedHack.id,
+        insertedSlug ? [insertedSlug] : [],
+      );
       catalogueStatic.invalidate();
-      alert("Hack saved. Open public pages refresh automatically, and new page loads read the live catalogue.");
+      alert("Hack saved.");
       setTitle(""); setAuthor(""); setBaseGame(""); setPlatform("");
       setStatus(""); setRating(0); setDescription(""); setCoverFile(null);
       setCoverUrl(""); setDownloadLinks(emptyDownloadFields()); setScreenshots([""]); setFeatures([""]);
+      setHacks((current) => [savedHack, ...current]);
       setHacksCount((count) => count + 1);
-      fetchAll();
-      showPublishReminder("saved", "hacks");
+      showPublishReminder("saved", "hacks", cacheRefreshed);
     } catch (err) {
       console.error(err);
       alert("Could not save the game listing ❌");
@@ -550,15 +566,26 @@ export default function Admin() {
   // 🧩 ADD CHEAT
   const addCheat = async () => {
     let cheatError: Error | null = null;
+    let insertedCheat: AdminCheat | null = null;
     try {
       const result = await supabase.from("cheats").insert({
         title: cheatTitle,
         game: cheatGame,
         code: cheatCode,
         description: cheatDesc,
-      }).select("id").maybeSingle();
+      }).select("id,created_at").maybeSingle();
       cheatError = result.error;
       if (!cheatError && !result.data) cheatError = new Error("Supabase did not return a created cheat record.");
+      if (!cheatError && result.data) {
+        insertedCheat = {
+          id: result.data.id,
+          created_at: result.data.created_at,
+          title: cheatTitle,
+          game: cheatGame,
+          code: cheatCode,
+          description: cheatDesc,
+        };
+      }
     } catch (e) {
       cheatError = e as Error;
     }
@@ -569,8 +596,8 @@ export default function Admin() {
     }
     alert("Cheat added ✅");
     setCheatTitle(""); setCheatGame(""); setCheatCode(""); setCheatDesc("");
+    if (insertedCheat) setCheats((current) => [insertedCheat, ...current]);
     setCheatsCount((count) => count + 1);
-    fetchAll();
     showPublishReminder("saved");
   };
 
@@ -578,14 +605,24 @@ export default function Admin() {
   const addEmu = async () => {
     // Only the columns that exist are written.
     let emuError: Error | null = null;
+    let insertedEmulator: AdminEmulator | null = null;
     try {
       const result = await supabase.from("emulators").insert({
         name: emuName,
         platform: emuPlatform,
         description: emuDesc,
-      }).select("id").maybeSingle();
+      }).select("id,created_at").maybeSingle();
       emuError = result.error;
       if (!emuError && !result.data) emuError = new Error("Supabase did not return a created emulator record.");
+      if (!emuError && result.data) {
+        insertedEmulator = {
+          id: result.data.id,
+          created_at: result.data.created_at,
+          name: emuName,
+          platform: emuPlatform,
+          description: emuDesc,
+        };
+      }
     } catch (e) {
       emuError = e as Error;
     }
@@ -596,8 +633,8 @@ export default function Admin() {
     }
     alert("Emulator added ✅");
     setEmuName(""); setEmuPlatform(""); setEmuDesc("");
+    if (insertedEmulator) setEmulators((current) => [insertedEmulator, ...current]);
     setEmulatorsCount((count) => count + 1);
-    fetchAll();
     showPublishReminder("saved");
   };
 

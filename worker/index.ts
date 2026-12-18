@@ -113,7 +113,8 @@ const API_ORIGIN = 'https://www.pokesmith.com';
 const MAX_STALE_SNAPSHOT_MS = 7 * 24 * 60 * 60 * 1000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VALID_REACTIONS = new Set(['love', 'enjoy', 'meh', 'dislike']);
-const PUBLIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=300';
+const PUBLIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=900';
+const PUBLIC_CACHE_TAG = 'pokesmith-public-v1';
 const publicCacheRequests = new Map<string, Promise<Response>>();
 let publicCacheEpoch = 0;
 
@@ -140,7 +141,12 @@ async function cachedPublicResponse(
   }
 
   const cached = await caches.default.match(cacheKey);
-  if (cached) return responseWithHeader(cached, 'X-PokeSmith-Cache', 'HIT');
+  if (cached) {
+    // Workers Cache strips Cache-Tag on Cache API reads. Restore it so the
+    // outer, tiered Workers Cache can still purge this response globally.
+    const tagged = responseWithHeader(cached, 'Cache-Tag', PUBLIC_CACHE_TAG);
+    return responseWithHeader(tagged, 'X-PokeSmith-Cache', 'HIT');
+  }
 
   const key = cacheKey.url;
   const pending = publicCacheRequests.get(key);
@@ -148,10 +154,12 @@ async function cachedPublicResponse(
 
   const epoch = publicCacheEpoch;
   const generated = build().then((response) => {
-    if (epoch === publicCacheEpoch && hasSharedCachePolicy(response)) {
-      const cacheWrite = caches.default.put(cacheKey, response.clone()).catch(() => undefined);
+    if (epoch !== publicCacheEpoch) return responseWithHeader(response, 'Cache-Control', 'no-store');
+    if (hasSharedCachePolicy(response)) {
+      const tagged = responseWithHeader(response, 'Cache-Tag', PUBLIC_CACHE_TAG);
+      const cacheWrite = caches.default.put(cacheKey, tagged.clone()).catch(() => undefined);
       ctx.waitUntil(cacheWrite);
-      return cacheWrite.then(() => response);
+      return cacheWrite.then(() => tagged);
     }
     return response;
   });
@@ -258,7 +266,7 @@ function normalizeSearch(value: string) {
 }
 
 async function cachedDescriptionIndex(request: Request, config: CatalogueConfig, ctx: ExecutionContext) {
-  const indexUrl = new URL('/_catalogue/search-index', API_ORIGIN);
+  const indexUrl = new URL('/api/catalogue/search-index', API_ORIGIN);
   const cacheKey = new Request(indexUrl);
   const indexRequest = new Request(indexUrl, {
     headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
@@ -399,7 +407,7 @@ function apiJson(body: unknown, status: number, extraHeaders: Record<string, str
   return new Response(JSON.stringify(body), { status, headers: { ...API_JSON_HEADERS, ...extraHeaders } });
 }
 
-async function invalidateCatalogueCache(request: Request, env: Env, config: CatalogueConfig): Promise<Response> {
+async function invalidateCatalogueCache(request: Request, env: Env, config: CatalogueConfig, ctx: ExecutionContext): Promise<Response> {
   if (request.method !== 'POST') return apiJson({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
   if (request.headers.get('Origin') !== API_ORIGIN) {
     return apiJson({ error: 'Request origin rejected.' }, 403);
@@ -454,6 +462,7 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
   const keyUrls = new Set<string>([
     new URL('/api/catalogue', API_ORIGIN).href,
     new URL(`/api/catalogue/${encodeURIComponent(body.hackId)}`, API_ORIGIN).href,
+    new URL('/api/catalogue/search-index', API_ORIGIN).href,
     new URL('/_catalogue/search-index', API_ORIGIN).href,
     new URL('/feed.xml', API_ORIGIN).href,
     new URL('/api/feed', API_ORIGIN).href,
@@ -467,7 +476,16 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
   publicCacheEpoch++;
   for (const key of keyUrls) publicCacheRequests.delete(key);
   try {
-    await Promise.all([...keyUrls].map((url) => caches.default.delete(new Request(url, { method: 'GET' }))));
+    if (!ctx.cache) {
+      return apiJson({ error: 'Global cache invalidation is unavailable; cached content will expire automatically.' }, 503);
+    }
+    const [_, purgeResult] = await Promise.all([
+      Promise.all([...keyUrls].map((url) => caches.default.delete(new Request(url, { method: 'GET' })))),
+      ctx.cache.purge({ tags: [PUBLIC_CACHE_TAG] }),
+    ]);
+    if (!purgeResult.success) {
+      return apiJson({ error: 'Global cache invalidation failed; cached content will expire automatically.' }, 503);
+    }
   } catch {
     return apiJson({ error: 'Cache invalidation failed; cached content will expire automatically.' }, 503);
   }
@@ -478,7 +496,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
   const url = new URL(request.url);
   const pathname = url.pathname;
   if (pathname.startsWith('/api/ratings/')) return ratingsApi(request, env);
-  if (pathname === '/api/cache/catalogue-invalidate') return invalidateCatalogueCache(request, env, config);
+  if (pathname === '/api/cache/catalogue-invalidate') return invalidateCatalogueCache(request, env, config, ctx);
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
   if (pathname === '/index.html') return new Response(null, { status: 301, headers: { Location: '/' + url.search } });
   if (pathname.startsWith('/img/')) {
@@ -494,6 +512,20 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     if (url.search) return apiJson({ error: 'Unsupported query parameters.' }, 400);
     const cacheKey = new Request(new URL('/api/catalogue', API_ORIGIN));
     return cachedPublicResponse(request, cacheKey, () => buildCatalogueResponse(config), ctx);
+  }
+
+  if (pathname === '/api/catalogue/search-index') {
+    if (url.search) return apiJson({ error: 'Unsupported query parameters.' }, 400);
+    const cacheKey = new Request(new URL('/api/catalogue/search-index', API_ORIGIN));
+    return cachedPublicResponse(request, cacheKey, async () => {
+      const rows = await fetchCatalogue(HACK_SEARCH_FIELDS, config);
+      const index = rows.map((row) => ({ id: row.id, description: row.description || '' }));
+      const fallback = isFallbackCatalogue(rows);
+      return apiJson(index, 200, {
+        'Cache-Control': fallback ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL,
+        ...(fallback ? { 'X-PokeSmith-Snapshot-Fallback': '1' } : {}),
+      });
+    }, ctx);
   }
 
   if (pathname === '/api/catalogue/search') {

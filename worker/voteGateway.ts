@@ -18,7 +18,7 @@ type StatsCache = { json: string; fetchedAt: number };
 const MAX_STATS_REQUESTS_PER_DAY = 20_000;
 const MAX_VOTE_REQUESTS_PER_DAY = 2_000;
 const MAX_IMAGE_ORIGIN_REQUESTS_PER_DAY = 10_000;
-const STATS_TTL_MS = 60_000;
+const STATS_TTL_MS = 5 * 60_000;
 const USAGE_KEY = 'daily-usage';
 const STATS_CACHE_KEY = 'stats-cache';
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
