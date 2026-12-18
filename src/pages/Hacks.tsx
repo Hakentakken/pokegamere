@@ -83,6 +83,7 @@ export default function Hacks() {
   });
   const randomSeed = searchParams.get("seed") || "default";
   const [query, setQuery] = useState("");
+  const [descriptionMatchIds, setDescriptionMatchIds] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
   const records = useMemo(() => initial ? catalogueCards(initial) : hacks, [initial, hacks]);
   const recordsLoading = loading && !initial;
@@ -148,15 +149,37 @@ export default function Hacks() {
   /** The active query, normalised once so every field compares the same way. */
   const searchTerm = normalize(query);
 
+  useEffect(() => {
+    if (!searchTerm) {
+      setDescriptionMatchIds(new Set());
+      return;
+    }
+    let active = true;
+    setDescriptionMatchIds(new Set());
+    const timer = window.setTimeout(() => {
+      void catalogueStatic.searchDescriptionIds(searchTerm)
+        .then((ids) => { if (active) setDescriptionMatchIds(new Set(ids)); })
+        .catch((error: unknown) => {
+          if (active) {
+            console.warn("Description search is temporarily unavailable.", error);
+            setDescriptionMatchIds(new Set());
+          }
+        });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [searchTerm]);
+
   const filtered = records.filter((hack) => {
     // The base-game filter and the search box narrow the list together.
     if (activeFilter !== "All" && !matchesBaseGameFamily(hack.baseGame, activeFilter)) return false;
     if (activePlatform !== "all" && platformGroupFor(hack.platform) !== activePlatform) return false;
     if (!searchTerm) return true;
-    return [
+    return descriptionMatchIds.has(hack.id) || [
       hack.title,
       hack.baseGame,
-      hack.description,
       hack.author,
       hack.platform,
       hack.status,

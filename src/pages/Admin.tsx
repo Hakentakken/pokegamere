@@ -2,6 +2,8 @@ import PublishingChecklist from "../components/PublishingChecklist";
 import ContentReviewQueue from "../components/ContentReviewQueue";
 import { withReviewedContent } from "../lib/catalogueContent";
 import { catalogueStatic } from "../lib/catalogueStatic";
+import { invalidateWorkerCatalogue } from "../lib/catalogueCache";
+import { buildSlugIndex } from "../lib/slug";
 import { saveHackListing } from "../lib/hackUpload";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
@@ -249,6 +251,8 @@ export default function Admin() {
     if (table === 'hacks') {
       setHacks(hacks.filter(h => h.id !== id));
       setHacksCount(hacksCount - 1);
+      const oldSlug = buildSlugIndex(hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at }))).get(String(id));
+      await invalidateWorkerCatalogue(String(id), oldSlug ? [oldSlug] : []);
       catalogueStatic.invalidate();
     } else if (table === 'cheats') {
       setCheats(cheats.filter(c => c.id !== id));
@@ -396,6 +400,14 @@ export default function Admin() {
 
       alert("Hack updated ✅");
       setEditingHack(null);
+      const changedId = String(editingHack.id);
+      const oldSlug = buildSlugIndex(hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at }))).get(changedId);
+      const newSlug = buildSlugIndex(hacks.map((hack) => ({
+        id: hack.id,
+        title: hack.id === changedId ? editTitle : hack.title,
+        createdAt: hack.created_at,
+      }))).get(changedId);
+      await invalidateWorkerCatalogue(changedId, [oldSlug, newSlug].filter((slug): slug is string => Boolean(slug)));
       catalogueStatic.invalidate();
       setEditCoverFile(null);
       // Update the hack in local state instead of full refetch
@@ -478,8 +490,9 @@ export default function Admin() {
       }
 
       let insertError: Error | null = null;
+      let insertedHackId: string | null = null;
       try {
-        await saveHackListing(supabase, {
+        insertedHackId = await saveHackListing(supabase, {
           title,
           author,
           base_game: baseGame,
@@ -507,6 +520,16 @@ export default function Admin() {
         return;
       }
 
+      if (!insertedHackId) {
+        alert("Supabase did not confirm the created game ID; public cache invalidation was skipped.");
+        return;
+      }
+
+      const insertedSlug = buildSlugIndex([
+        ...hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at })),
+        { id: insertedHackId, title, createdAt: new Date().toISOString() },
+      ]).get(insertedHackId);
+      await invalidateWorkerCatalogue(insertedHackId, insertedSlug ? [insertedSlug] : []);
       catalogueStatic.invalidate();
       alert("Hack saved. Open public pages refresh automatically, and new page loads read the live catalogue.");
       setTitle(""); setAuthor(""); setBaseGame(""); setPlatform("");

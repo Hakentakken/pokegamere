@@ -3,15 +3,26 @@ import { withReviewedContent } from '../src/lib/catalogueContent.js';
 import { withCreatorHostedMedia } from '../src/lib/catalogueMedia.js';
 import type { PublicHack } from '../src/lib/catalogue';
 
-export const HACK_FIELDS = 'id,title,created_at,author,description,base_game,platform,status,rating,cover_image,download_link,download_links,screenshots,features';
-export const HACK_DETAIL_FIELDS = 'id,title,description,download_link,download_links,screenshots,features';
+// Keep the card projection light. Description-only search uses a separate
+// Worker-cached index so listing and SSR reads do not download long copy.
+export const HACK_LISTING_FIELDS = 'id,title,created_at,author,base_game,platform,status,rating,cover_image';
+export const HACK_FIELDS = HACK_LISTING_FIELDS;
+export const HACK_DETAIL_FIELDS = 'id,created_at,title,author,description,base_game,platform,status,rating,cover_image,download_link,download_links,screenshots,features';
+export const HACK_SEARCH_FIELDS = 'id,title,status,description';
+export const HACK_SITEMAP_FIELDS = 'id,title,created_at';
+export const HACK_FEED_FIELDS = 'id,title,description,created_at';
 export type CatalogueConfig = { origin?: string; key?: string };
 const fallbackCatalogues = new WeakSet<PublicHack[]>();
 const CATALOGUE_RETRY_BACKOFF_MS = 15_000;
+const MAX_SNAPSHOT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 let catalogueRetryAt = 0;
 
 export function isFallbackCatalogue(rows: PublicHack[]) {
   return fallbackCatalogues.has(rows);
+}
+
+export function getCatalogueSnapshotCounts() {
+  return catalogueJson.counts;
 }
 
 function backendConfig(config?: CatalogueConfig): Required<CatalogueConfig> {
@@ -21,22 +32,42 @@ function backendConfig(config?: CatalogueConfig): Required<CatalogueConfig> {
   return { origin: origin.replace(/\/$/, ''), key };
 }
 
+function fallbackRows() {
+  const updatedAt = Date.parse(catalogueJson.updatedAt);
+  if (!Number.isFinite(updatedAt) || Date.now() - updatedAt > MAX_SNAPSHOT_AGE_MS) {
+    throw new Error('The deployed catalogue snapshot is older than the seven-day stale-content limit.');
+  }
+  return catalogueJson.hacks as PublicHack[];
+}
+
 async function queryHacks(fields: string, filters: Record<string, string>, config?: CatalogueConfig) {
   const backend = backendConfig(config);
-  const url = new URL('/rest/v1/hacks', backend.origin);
-  url.searchParams.set('select', fields);
-  for (const [key, value] of Object.entries(filters)) url.searchParams.set(key, value);
-  const response = await fetch(url, {
-    headers: { apikey: backend.key, Authorization: `Bearer ${backend.key}` },
-    signal: AbortSignal.timeout(2500),
-  });
-  if (!response.ok) {
-    const detail = (await response.text()).slice(0, 400);
-    throw new Error(`Supabase catalogue request failed (${response.status})${detail ? `: ${detail}` : ''}`);
+  const pageSize = filters.limit ? Number(filters.limit) : 500;
+  const paged = !filters.limit;
+  const rows: PublicHack[] = [];
+  let offset = Number(filters.offset || 0);
+  while (true) {
+    const url = new URL('/rest/v1/hacks', backend.origin);
+    url.searchParams.set('select', fields);
+    for (const [key, value] of Object.entries(filters)) url.searchParams.set(key, value);
+    if (paged) {
+      url.searchParams.set('limit', String(pageSize));
+      url.searchParams.set('offset', String(offset));
+    }
+    const response = await fetch(url, {
+      headers: { apikey: backend.key, Authorization: `Bearer ${backend.key}` },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 400);
+      throw new Error(`Supabase catalogue request failed (${response.status})${detail ? `: ${detail}` : ''}`);
+    }
+    const page: unknown = await response.json();
+    if (!Array.isArray(page)) throw new Error('Supabase returned an invalid catalogue response.');
+    rows.push(...page as PublicHack[]);
+    if (!paged || page.length < pageSize) return rows;
+    offset += pageSize;
   }
-  const rows: unknown = await response.json();
-  if (!Array.isArray(rows)) throw new Error('Supabase returned an invalid catalogue response.');
-  return rows as PublicHack[];
 }
 
 export async function fetchCatalogue(fields = HACK_FIELDS, config?: CatalogueConfig): Promise<PublicHack[]> {
@@ -44,7 +75,7 @@ export async function fetchCatalogue(fields = HACK_FIELDS, config?: CatalogueCon
   let rows: PublicHack[];
   let usedFallback = false;
   if (Date.now() < catalogueRetryAt) {
-    rows = catalogueJson.hacks as PublicHack[];
+    rows = fallbackRows();
     usedFallback = true;
   } else {
     try {
@@ -53,7 +84,7 @@ export async function fetchCatalogue(fields = HACK_FIELDS, config?: CatalogueCon
     } catch (error) {
       console.error('Live catalogue read failed; serving the last deployed catalogue snapshot.', error instanceof Error ? error.message : 'unknown error');
       catalogueRetryAt = Date.now() + CATALOGUE_RETRY_BACKOFF_MS;
-      rows = catalogueJson.hacks as PublicHack[];
+      rows = fallbackRows();
       usedFallback = true;
     }
   }

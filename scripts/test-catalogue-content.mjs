@@ -14,7 +14,7 @@ try {
   const { catalogueDescriptionRevisions: revisions } = await vite.ssrLoadModule('/src/data/catalogueDescriptions.ts');
   const { withReviewedContent } = await vite.ssrLoadModule('/src/lib/catalogueContent.ts');
   const { default: ReviewQueue } = await vite.ssrLoadModule('/src/components/ContentReviewQueue.tsx');
-  const { fetchCatalogue } = await vite.ssrLoadModule('/server/catalogue.ts');
+  const { fetchCatalogue, HACK_SEARCH_FIELDS } = await vite.ssrLoadModule('/server/catalogue.ts');
   const queue = entries => renderToStaticMarkup(createElement(ReviewQueue, { entries, onEdit() {} }));
   const words = text => text.trim().split(/\s+/).filter(Boolean).length;
   assert.equal(revisions.length, 53);
@@ -78,7 +78,7 @@ try {
       }
     }
     assert.match(queue(result), /0 listings to review/, 'Real catalogue must clear unchanged review rules');
-    const served = await fetchCatalogue();
+    const served = await fetchCatalogue(HACK_SEARCH_FIELDS);
     assert.equal(served.length, raw.length);
     for (const row of served) {
       const expected = result.find(item => item.id === row.id);
@@ -90,7 +90,16 @@ try {
     process.env.SUPABASE_URL = 'https://example.invalid';
     process.env.SUPABASE_ANON_KEY = 'test-public-key';
     globalThis.fetch = async () => new Response(JSON.stringify(originals));
-    assert.deepEqual(await fetchCatalogue(), reviewed, 'Server catalogue applies the same content');
+    const served = await fetchCatalogue(HACK_SEARCH_FIELDS);
+    assert.equal(served.length, reviewed.length, 'Search projection retains every catalogue record');
+    for (const row of served) {
+      const expected = reviewed.find((item) => item.id === row.id);
+      assert.equal(row.description, expected.description, 'Server search index applies the same reviewed content');
+      assert.equal(row.status, expected.status, 'Server search index preserves reviewed status corrections');
+      assert.deepEqual(row.download_links, [], 'Search projection omits detail-only download data');
+      assert.deepEqual(row.screenshots, [], 'Search projection omits detail-only screenshot data');
+      assert.deepEqual(row.features, [], 'Search projection omits detail-only feature data');
+    }
   }
   console.log('PASS: 53 unique researched descriptions, actual admin review rules, media/link preservation, subsequent editor changes, partial projections and server integration.');
 } finally {

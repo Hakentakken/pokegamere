@@ -8,11 +8,14 @@ process.env.NODE_ENV = 'production';
 try { process.loadEnvFile('.env'); } catch { /* CI uses environment variables. */ }
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, logLevel: 'error' });
 try {
-  const { fetchCatalogue, fetchHackDetail } = await vite.ssrLoadModule('/server/catalogue.ts');
+  const { fetchCatalogue, fetchHackDetail, HACK_FIELDS } = await vite.ssrLoadModule('/server/catalogue.ts');
   const { buildSlugIndex, findIdBySlug } = await vite.ssrLoadModule('/src/lib/slug.ts');
   const { render } = await import('../server-dist/entry-server.js');
   const rows = await fetchCatalogue();
-  const stableRows = rows.map(row => Object.fromEntries(Object.entries(row).sort(([left], [right]) => left.localeCompare(right))));
+  const stableFields = HACK_FIELDS.split(',');
+  const stableRows = rows.map(row => Object.fromEntries(stableFields
+    .map(field => [field, row[field]])
+    .sort(([left], [right]) => left.localeCompare(right))));
   const catalogueHash = createHash('sha256').update(JSON.stringify(stableRows)).digest('hex');
   const index = buildSlugIndex(rows.map(row => ({ ...row, createdAt: row.created_at })));
   const routes = ['/', '/hacks', '/cheats', '/emulators', '/editorial', '/guides', '/qa', '/about', '/privacy', '/terms', '/contact',
@@ -45,7 +48,7 @@ try {
     await writeFile('dist' + asset, html);
     pages[route] = asset;
   }
-  await writeFile('server-dist/cloudflare-snapshots.json', JSON.stringify({ catalogueHash, pages }));
+  await writeFile('server-dist/cloudflare-snapshots.json', JSON.stringify({ generatedAt: new Date().toISOString(), catalogueHash, pages }));
   // Local integration fixtures only; never uploaded as a public asset.
   await writeFile('server-dist/cloudflare-catalogue.json', JSON.stringify(rows));
   console.log(`Pre-rendered ${routes.length} public routes from the live Supabase catalogue.`);

@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CatalogueContext, type PublicHack } from "../lib/catalogue";
 import type { HackCard } from "../lib/catalogueStatic";
 import { catalogueStatic } from "../lib/catalogueStatic";
-import { supabase } from "../lib/supabase";
 
 function readEmbeddedCatalogue(): PublicHack[] | null {
   if (typeof document === "undefined") return null;
@@ -26,53 +25,50 @@ function publicCards(rows: HackCard[]): PublicHack[] {
   }));
 }
 
-/** Hydrates from the live catalogue and refreshes when hacks change in Supabase. */
+/** Hydrates once from Cloudflare and checks freshness when a visitor returns. */
 export default function LiveCatalogueProvider({ children }: { children: ReactNode }) {
   const [catalogue, setCatalogue] = useState<PublicHack[] | null>(readEmbeddedCatalogue);
 
   useEffect(() => {
     let active = true;
 
-    const refresh = async () => {
-      try {
-        const data = await catalogueStatic.getCatalogue();
-        if (active) setCatalogue(publicCards(data.hacks));
-      } catch (error) {
-        console.warn("Live hack catalogue refresh failed.", error);
+    let refreshInFlight: Promise<void> | null = null;
+    let refreshQueued = false;
+    const refresh = () => {
+      if (refreshInFlight) {
+        refreshQueued = true;
+        return refreshInFlight;
       }
+      refreshInFlight = catalogueStatic.getCatalogue()
+        .then((data) => { if (active) setCatalogue(publicCards(data.hacks)); })
+        .catch((error: unknown) => { console.warn("Live hack catalogue refresh failed.", error); })
+        .finally(() => {
+          refreshInFlight = null;
+          if (active && refreshQueued) {
+            refreshQueued = false;
+            void refresh();
+          }
+        });
+      return refreshInFlight;
     };
 
     const invalidateAndRefresh = () => {
       void refresh();
     };
-    const refreshOnFocus = () => {
-      if (document.visibilityState === "visible") catalogueStatic.invalidate();
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible" && catalogueStatic.isCatalogueStale()) void refresh();
     };
 
     void refresh();
-    const safetyRefresh = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      catalogueStatic.invalidate(false);
-      void refresh();
-    }, 30000);
     window.addEventListener("pokesmith:catalogue-invalidated", invalidateAndRefresh);
-    window.addEventListener("focus", refreshOnFocus);
-    document.addEventListener("visibilitychange", refreshOnFocus);
-
-    const channel = supabase
-      .channel("public-hacks-catalogue")
-      .on("postgres_changes", { event: "*", schema: "public", table: "hacks" }, () => {
-        catalogueStatic.invalidate();
-      })
-      .subscribe();
+    window.addEventListener("focus", refreshOnReturn);
+    document.addEventListener("visibilitychange", refreshOnReturn);
 
     return () => {
       active = false;
-      window.clearInterval(safetyRefresh);
       window.removeEventListener("pokesmith:catalogue-invalidated", invalidateAndRefresh);
-      window.removeEventListener("focus", refreshOnFocus);
-      document.removeEventListener("visibilitychange", refreshOnFocus);
-      void supabase.removeChannel(channel);
+      window.removeEventListener("focus", refreshOnReturn);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
     };
   }, []);
 
