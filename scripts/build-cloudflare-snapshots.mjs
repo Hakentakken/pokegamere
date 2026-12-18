@@ -6,12 +6,14 @@ import { createServer } from 'vite';
 
 process.env.NODE_ENV = 'production';
 try { process.loadEnvFile('.env'); } catch { /* CI uses environment variables. */ }
+const snapshotOnly = process.env.POKESMITH_CATALOGUE_SOURCE === 'snapshot';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, logLevel: 'error' });
 try {
   const { fetchCatalogue, fetchHackDetail, HACK_FIELDS } = await vite.ssrLoadModule('/server/catalogue.ts');
   const { buildSlugIndex, findIdBySlug } = await vite.ssrLoadModule('/src/lib/slug.ts');
   const { render } = await import('../server-dist/entry-server.js');
-  const rows = await fetchCatalogue();
+  const catalogueConfig = snapshotOnly ? { snapshotOnly: true } : undefined;
+  const rows = await fetchCatalogue(HACK_FIELDS, catalogueConfig);
   const stableFields = HACK_FIELDS.split(',');
   const stableRows = rows.map(row => Object.fromEntries(stableFields
     .map(field => [field, row[field]])
@@ -35,7 +37,8 @@ try {
       try {
         detail = JSON.parse(await readFile(detailPath, 'utf8'));
       } catch {
-        detail = await fetchHackDetail(id);
+        if (snapshotOnly) detail = await fetchHackDetail(id, catalogueConfig);
+        else detail = await fetchHackDetail(id);
       }
       if (!detail) throw new Error(`Cannot load detail data for ${route}`);
       data = rows.map(row => row.id === id ? { ...row, ...detail, detail_loaded: true } : row);
@@ -51,7 +54,7 @@ try {
   await writeFile('server-dist/cloudflare-snapshots.json', JSON.stringify({ generatedAt: new Date().toISOString(), catalogueHash, pages }));
   // Local integration fixtures only; never uploaded as a public asset.
   await writeFile('server-dist/cloudflare-catalogue.json', JSON.stringify(rows));
-  console.log(`Pre-rendered ${routes.length} public routes from the live Supabase catalogue.`);
+  console.log(`Pre-rendered ${routes.length} public routes from the ${snapshotOnly ? 'bundled catalogue snapshot' : 'live Supabase catalogue'}.`);
 } finally {
   await vite.close();
 }

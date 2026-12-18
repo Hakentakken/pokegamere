@@ -188,11 +188,7 @@ export default function Hacks() {
 
   const sorted = [...filtered].sort((a, b) => {
     if (sort === "name") return a.title.localeCompare(b.title);
-    if (sort === "rating")
-      return (
-        b.rating -
-      }
-      );
+    if (sort === "rating") return b.rating - a.rating;
     if (sort === "random") return randomRank(a.id, randomSeed) - randomRank(b.id, randomSeed) || a.title.localeCompare(b.title);
     // Newest upload first (same direction as every other page's created_at
     // order); title breaks ties so equal timestamps keep a stable order.

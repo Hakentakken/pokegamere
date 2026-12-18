@@ -7,7 +7,6 @@ import SplitHeading from "../SplitHeading";
 import { DUR, EASE, stagger } from "../../lib/motion";
 import type { DetailHack } from "./DetailHero";
 import { parseDownloadLinks } from "../../lib/downloadLinks";
-import { unlockOnDownload } from "../../lib/hackStats";
 
 type Props = {
   hack: DetailHack;
@@ -98,7 +97,6 @@ export default function DownloadBand({ hack, steps }: Props) {
                     target="_blank"
                     className="btn-hero group"
                     aria-label={`Download for ${hack.title}`}
-                    onClick={() => unlockOnDownload(hack.id)}
                   >
                     Download ↗
                   </DownloadLink>

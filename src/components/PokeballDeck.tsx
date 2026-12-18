@@ -63,7 +63,7 @@ export default function PokeballDeck({
     ? selection.index % total
     : 0;
   const active = orderedHacks[currentIndex] ?? null;
-  const activeShown = active ? active.rating : null;
+  const activeShown = active ? { value: active.rating || 0, votes: 0, source: "catalogue" } : null;
   const reduce = reduced;
 
   const move = (step: -1 | 1) => {

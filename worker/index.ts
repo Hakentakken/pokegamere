@@ -6,6 +6,7 @@ import {
   getCatalogueSnapshotUpdatedAt,
   getCatalogueSnapshotCounts,
   getFallbackCatalogueCacheControl,
+  hasCatalogueSnapshotHack,
   HACK_FIELDS,
   HACK_FEED_FIELDS,
   HACK_SEARCH_FIELDS,
@@ -24,10 +25,11 @@ type Env = {
   ASSETS: Fetcher;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
+  PUBLIC_CATALOGUE_MODE?: string;
   CACHE_PURGE_ADMIN_EMAILS?: string;
   ADMIN_EMAIL?: string;
   VOTE_GATEWAY: DurableObjectNamespace;
-  // RATINGS_READ_LIMITER removed
+  RATINGS_READ_LIMITER?: RateLimit;
   RATINGS_WRITE_LIMITER?: RateLimit;
   IMAGE_LIMITER?: RateLimit;
   SITE_PAGE_LIMITER?: RateLimit;
@@ -185,12 +187,13 @@ async function buildCatalogueResponse(config: CatalogueConfig): Promise<Response
   }));
   const fallback = isFallbackCatalogue(rows);
   return apiJson({
-    updatedAt: new Date().toISOString(),
+    updatedAt: fallback ? getCatalogueSnapshotUpdatedAt() : new Date().toISOString(),
     counts: { hacks: hacks.length, cheats: snapshotCounts.cheats, emulators: snapshotCounts.emulators },
     categories,
     hacks,
   }, 200, {
     'Cache-Control': fallback ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL,
+    ...(fallback ? { 'Last-Modified': new Date(getCatalogueSnapshotUpdatedAt()).toUTCString() } : {}),
     ...(fallback ? { 'X-PokeSmith-Snapshot-Fallback': '1' } : {}),
   });
 }
@@ -212,6 +215,22 @@ async function cachedCatalogueRows(request: Request, config: CatalogueConfig, ct
 }
 
 async function buildDetailResponse(id: string, config: CatalogueConfig, env: Env): Promise<Response> {
+  if (config.snapshotOnly) {
+    const snapshotUpdatedAt = Date.parse(getCatalogueSnapshotUpdatedAt());
+    if (!Number.isFinite(snapshotUpdatedAt) || Date.now() - snapshotUpdatedAt > MAX_STALE_SNAPSHOT_MS) {
+      return apiJson({ error: 'The deployed catalogue snapshot is too old to serve safely.' }, 503, { 'Retry-After': '300' });
+    }
+    if (!hasCatalogueSnapshotHack(id)) return apiJson({ error: 'Game not found.' }, 404);
+    const snapshotResponse = await env.ASSETS.fetch(new Request(new URL(`/data/hacks/${encodeURIComponent(id)}.json`, API_ORIGIN)));
+    if (!snapshotResponse.ok) return apiJson({ error: 'Game details are temporarily unavailable.' }, 503, { 'Retry-After': '300' });
+    const detail = await snapshotResponse.json() as PublicHack;
+    return apiJson(detail, 200, {
+      'Cache-Control': getFallbackCatalogueCacheControl(),
+      'X-PokeSmith-Snapshot-Fallback': '1',
+      'Last-Modified': new Date(snapshotUpdatedAt).toUTCString(),
+    });
+  }
+
   let detail: PublicHack | null;
   try {
     detail = await fetchHackDetail(id, config);
@@ -610,8 +629,12 @@ export default {
       const { success } = await env.SITE_PAGE_LIMITER.limit({ key: ip });
       if (!success) return new Response('Too many page requests. Please wait and try again.', { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
     }
-    const config = { origin: env.SUPABASE_URL || publicBackend.origin, key: env.SUPABASE_ANON_KEY || publicBackend.key };
-    // Public catalogue content is fetched live and cached briefly at the edge.
+    const config = {
+      origin: env.SUPABASE_URL || publicBackend.origin,
+      key: env.SUPABASE_ANON_KEY || publicBackend.key,
+      snapshotOnly: env.PUBLIC_CATALOGUE_MODE === 'snapshot',
+    };
+    // Public catalogue content can run from the bundled snapshot during a database incident.
     // Analytics cookies must not force every visitor to re-render. Authorization
     // requests bypass shared caching; admin/login/API responses are never shared.
     const cacheable = ['GET', 'HEAD'].includes(request.method)

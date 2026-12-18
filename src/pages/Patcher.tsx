@@ -199,9 +199,6 @@ export default function Patcher() {
         // Output naming from the selected hack's real metadata; the engine
         // saves (downloads) the file right after this callback returns.
         const hack = selectedHackRef.current;
-        // A completed patch is stronger proof of engagement than a click:
-        // unlock rating/reactions for this hack on this device too.
-        /* unlockOnDownload removed */;
         if (hack?.title) {
           try {
             patchedRom.setName(hack.title); // keeps the ROM's own extension
@@ -405,7 +402,6 @@ export default function Patcher() {
                     target="_blank"
                     className="btn-hero-ghost shrink-0"
                     aria-label={`Download for ${selectedHack.title}`}
-                    onClick={() => unlockOnDownload(selectedHack.id)}
                   >
                     ↗
                   </DownloadLink>
@@ -644,16 +640,6 @@ export default function Patcher() {
         </div>
       </section>
 
-      {/* Player verdict for the selected hack — unlocks when its download
-          link above is clicked (or after a successful patch on this device). */}
-      {selectedHack && (
-        /* <HackRatingPanel removed */
-          hackId={selectedHack.id}
-          title={selectedHack.title}
-          catalogueRating={selectedHack.rating ?? 0}
-        />
-      )}
     </PageWrapper>
   );
 }
-          hackId={selectedHack.id}

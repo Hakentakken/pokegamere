@@ -256,6 +256,16 @@ async function publishStagedData(stagedDir) {
 
 async function main() {
   const previous = await readPreviousCatalogue();
+  if (process.env.POKESMITH_CATALOGUE_SOURCE === "snapshot") {
+    const updatedAt = Date.parse(previous?.updatedAt ?? "");
+    const maxAgeMs = 7 * 24 * 60 * 60 * 1000;
+    if (!previous || previous.hacks.length < MIN_EXPECTED_HACKS
+      || !Number.isFinite(updatedAt) || Date.now() - updatedAt > maxAgeMs) {
+      throw new Error("Snapshot build mode requires a validated catalogue snapshot less than seven days old.");
+    }
+    console.log(`Snapshot build mode: keeping ${previous.hacks.length} bundled hacks from ${previous.updatedAt}; no database query was made.`);
+    return;
+  }
   console.log("Fetching public catalogue data with the authenticated Supabase CLI...");
 
   // Fetch and validate every dataset before touching the current generated files.
