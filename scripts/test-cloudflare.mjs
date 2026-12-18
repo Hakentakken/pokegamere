@@ -53,7 +53,10 @@ const database = createServer((req, res) => {
   if (url.pathname === '/rest/v1/hacks') {
     databaseReads++;
     databaseQueries.push({ select: url.searchParams.get('select') || '', id: url.searchParams.get('id') || null });
-    if (databaseUnavailable) return;
+    if (databaseUnavailable) {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      return res.end('{"error":"Database unavailable"}');
+    }
     const fields = (url.searchParams.get('select') || '').split(',');
     const idFilter = url.searchParams.get('id');
     const rows = liveCatalogue
@@ -303,10 +306,21 @@ try {
   assert.equal(cachedDuringOutage.status, 200, 'A valid cached public response remains available during a Supabase outage');
   assert.equal(cachedDuringOutage.headers.get('X-PokeSmith-Cache'), 'HIT');
   assert.equal(databaseReads, readsWithWarmCatalogue, 'A cache hit during an outage does not contact Supabase');
-  const detailDuringOutage = await get(`/api/catalogue/${detailHack.id}`, { headers: { Authorization: 'Bearer outage-test' } });
+  assert.equal((await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: JSON.stringify({ hackId: detailHack.id }) })).status, 200);
+  const readsBeforeSnapshotFallback = databaseReads;
+  const snapshotCatalogue = await get('/api/catalogue');
+  assert.equal(snapshotCatalogue.status, 200, 'A cold catalogue API read falls back to the deployed snapshot');
+  assert.equal(snapshotCatalogue.headers.get('X-PokeSmith-Snapshot-Fallback'), '1');
+  assert.match(snapshotCatalogue.headers.get('Cache-Control'), /s-maxage=\d+/);
+  assert(databaseReads > readsBeforeSnapshotFallback, 'A cold fallback attempts the source once');
+  const cachedSnapshotCatalogue = await get('/api/catalogue');
+  assert.equal(cachedSnapshotCatalogue.headers.get('X-PokeSmith-Cache'), 'HIT', 'A valid fallback snapshot is cached at the edge');
+  const detailDuringOutage = await get(`/api/catalogue/${detailHack.id}`);
   assert.equal(detailDuringOutage.status, 200, 'A cold detail API read falls back to a recent deployed detail snapshot');
-  assert.equal(detailDuringOutage.headers.get('Cache-Control'), 'no-store', 'Snapshot detail responses are not cached as fresh data');
+  assert.equal(detailDuringOutage.headers.get('X-PokeSmith-Snapshot-Fallback'), '1');
+  assert.match(detailDuringOutage.headers.get('Cache-Control'), /s-maxage=\d+/);
   assert.equal((await detailDuringOutage.json()).title, detailHack.title);
+  assert.equal((await get(`/api/catalogue/${detailHack.id}`)).headers.get('X-PokeSmith-Cache'), 'HIT');
   for (const route of ['/', '/hacks', detailRoute, '/feed.xml', '/sitemap-hacks.xml']) {
     const response = await get(route, { headers: { Authorization: 'Bearer outage-test' } });
     assert.equal(response.status, 200, `${route} remains available during a Supabase outage`);

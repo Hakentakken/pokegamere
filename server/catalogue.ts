@@ -24,6 +24,16 @@ export function isFallbackCatalogue(rows: PublicHack[]) {
 export function getCatalogueSnapshotCounts() {
   return catalogueJson.counts;
 }
+export function getCatalogueSnapshotUpdatedAt() {
+  return catalogueJson.updatedAt;
+}
+export function getFallbackCatalogueCacheControl() {
+  const updatedAt = Date.parse(catalogueJson.updatedAt);
+  const age = Date.now() - updatedAt;
+  const ttl = Math.min(300, Math.floor((MAX_SNAPSHOT_AGE_MS - age) / 1000));
+  if (!Number.isFinite(updatedAt) || age > MAX_SNAPSHOT_AGE_MS || ttl < 1) return 'no-store';
+  return `public, max-age=0, s-maxage=${ttl}`;
+}
 
 function backendConfig(config?: CatalogueConfig): Required<CatalogueConfig> {
   const origin = config?.origin || process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
