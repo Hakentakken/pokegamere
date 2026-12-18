@@ -84,7 +84,14 @@ async function fetchCatalogueFromDatabase() {
     const command = process.platform === "win32" ? "npx.cmd" : "npx";
     const { stdout } = await execFileAsync(command, [
       "supabase", "db", "query", `--remote=${projectRef}`, "--read-only", "--output-format", "json", "--file", queryPath,
-    ], { cwd: root, windowsHide: true, shell: process.platform === "win32", maxBuffer: 32 * 1024 * 1024 });
+    ], {
+      cwd: root,
+      windowsHide: true,
+      shell: process.platform === "win32",
+      maxBuffer: 32 * 1024 * 1024,
+      timeout: 15000,
+      killSignal: "SIGTERM",
+    });
     const jsonStart = stdout.indexOf("{");
     if (jsonStart < 0) throw new Error("Supabase CLI did not return JSON.");
     const result = JSON.parse(stdout.slice(jsonStart));
@@ -252,7 +259,18 @@ async function main() {
   console.log("Fetching public catalogue data with the authenticated Supabase CLI...");
 
   // Fetch and validate every dataset before touching the current generated files.
-  const { hacks, cheats, emulators } = await fetchCatalogueFromDatabase();
+  let liveCatalogue;
+  try {
+    liveCatalogue = await fetchCatalogueFromDatabase();
+  } catch (error) {
+    if (!previous || previous.hacks.length < MIN_EXPECTED_HACKS) throw error;
+    console.warn(
+      "Supabase catalogue export failed; keeping the previously validated public snapshot.",
+      error instanceof Error ? error.message : "unknown export error",
+    );
+    return;
+  }
+  const { hacks, cheats, emulators } = liveCatalogue;
 
   if (hacks.length === 0) throw new Error("Supabase returned 0 hacks; refusing to replace the existing export.");
   if (hacks.length < MIN_EXPECTED_HACKS) {

@@ -12,7 +12,8 @@ try {
   const { buildSlugIndex, findIdBySlug } = await vite.ssrLoadModule('/src/lib/slug.ts');
   const { render } = await import('../server-dist/entry-server.js');
   const rows = await fetchCatalogue();
-  const catalogueHash = createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+  const stableRows = rows.map(row => Object.fromEntries(Object.entries(row).sort(([left], [right]) => left.localeCompare(right))));
+  const catalogueHash = createHash('sha256').update(JSON.stringify(stableRows)).digest('hex');
   const index = buildSlugIndex(rows.map(row => ({ ...row, createdAt: row.created_at })));
   const routes = ['/', '/hacks', '/cheats', '/emulators', '/editorial', '/guides', '/qa', '/about', '/privacy', '/terms', '/contact',
     ...rows.map(row => '/hacks/' + index.get(row.id))];

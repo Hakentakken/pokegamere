@@ -88,7 +88,8 @@ export async function getCatalogue(): Promise<CatalogueData> {
   const { data: rows, error } = await supabase.from("hacks")
     .select("id,created_at,title,author,description,base_game,platform,status,rating,cover_image")
     .order("created_at", { ascending: false })
-    .order("id", { ascending: true });
+    .order("id", { ascending: true })
+    .abortSignal(AbortSignal.timeout(5000));
   if (error) {
     if (snapshot) {
       console.warn("Live hack catalogue unavailable; using the last published snapshot.", error.message);
@@ -135,6 +136,7 @@ export async function getHackDetail(id: string): Promise<HackDetail | null> {
     const { data, error } = await supabase.from("hacks")
       .select("id,title,description,download_link,download_links,screenshots,features")
       .eq("id", id)
+      .abortSignal(AbortSignal.timeout(5000))
       .maybeSingle();
     if (error) throw error;
     if (!data) return null;

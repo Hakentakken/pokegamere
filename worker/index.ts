@@ -1,6 +1,6 @@
 import { render, publicBackend } from '../server-dist/entry-server.js';
 import template from '../dist/index.html';
-import { fetchCatalogue, fetchHackDetail, HACK_FIELDS, type CatalogueConfig } from '../server/catalogue';
+import { fetchCatalogue, fetchHackDetail, HACK_FIELDS, isFallbackCatalogue, type CatalogueConfig } from '../server/catalogue';
 import { FEED_URL, renderFeed } from '../server/discovery';
 import { buildSlugIndex, findIdBySlug } from '../src/lib/slug';
 import snapshots from '../server-dist/cloudflare-snapshots.json';
@@ -25,6 +25,12 @@ const xmlEscape = (value: string) => value.replace(/[&<>"']/g,
   char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]!);
 
 const IMAGE_CACHE_CONTROL = 'public, max-age=31536000, s-maxage=31536000, immutable';
+
+function catalogueDigest(rows: object[]) {
+  const stableRows = rows.map(row => Object.fromEntries(Object.entries(row).sort(([left], [right]) => left.localeCompare(right))));
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(stableRows)))
+    .then(bytes => Array.from(new Uint8Array(bytes)).map(byte => byte.toString(16).padStart(2, '0')).join(''));
+}
 
 async function cachedImageResponse(request: Request, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
   const url = new URL(request.url);
@@ -227,9 +233,8 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
   const rows = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname) ? await fetchCatalogue(HACK_FIELDS, config) : null;
   const snapshot = (snapshots.pages as Record<string, string>)[pathname];
   if (snapshot) {
-    const hash = rows ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(rows)))))
-      .map(byte => byte.toString(16).padStart(2, '0')).join('') : null;
-    if (!rows || hash === snapshots.catalogueHash) {
+    const hash = rows ? await catalogueDigest(rows) : null;
+    if (!rows || isFallbackCatalogue(rows) || hash === snapshots.catalogueHash) {
       const saved = await env.ASSETS.fetch(new Request(new URL(snapshot, request.url)));
       if (saved.status === 200) return new Response(saved.body, { headers: {
         'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=60',
@@ -245,7 +250,15 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       ? param
       : findIdBySlug(index, rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })), param);
     if (id) {
-      const detail = await fetchHackDetail(id, config);
+      let detail: Awaited<ReturnType<typeof fetchHackDetail>> = null;
+      try {
+        detail = await fetchHackDetail(id, config);
+      } catch (error) {
+        console.error('Live hack detail read failed; trying the deployed detail snapshot.', error instanceof Error ? error.message : 'unknown error');
+        const detailResponse = await env.ASSETS.fetch(new Request(new URL(`/data/hacks/${encodeURIComponent(id)}.json`, request.url)));
+        if (detailResponse.ok) detail = await detailResponse.json() as Awaited<ReturnType<typeof fetchHackDetail>>;
+        else throw error;
+      }
       if (detail) renderRows = rows.map((row) => String(row.id) === id ? { ...row, ...detail, detail_loaded: true } : row);
     }
   }
