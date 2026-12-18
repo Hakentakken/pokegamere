@@ -206,13 +206,14 @@ async function buildCatalogueResponse(config: CatalogueConfig): Promise<Response
   });
 }
 
-async function cachedCatalogueRows(request: Request, config: CatalogueConfig, ctx: ExecutionContext) {
+async function cachedCatalogueRows(request: Request, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
+  const buildId = env.DEPLOYMENT?.id || 'local';
   const apiRequest = new Request(new URL('/api/catalogue', API_ORIGIN), {
     headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
   });
   const response = await cachedPublicResponse(
     apiRequest,
-    new Request(new URL('/api/catalogue', API_ORIGIN)),
+    pageCacheKey('/api/catalogue', buildId),
     () => buildCatalogueResponse(config),
     ctx,
   );
@@ -265,9 +266,9 @@ function normalizeSearch(value: string) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-async function cachedDescriptionIndex(request: Request, config: CatalogueConfig, ctx: ExecutionContext) {
+async function cachedDescriptionIndex(request: Request, config: CatalogueConfig, ctx: ExecutionContext, buildId: string) {
   const indexUrl = new URL('/api/catalogue/search-index', API_ORIGIN);
-  const cacheKey = new Request(indexUrl);
+  const cacheKey = pageCacheKey(indexUrl.pathname, buildId);
   const indexRequest = new Request(indexUrl, {
     headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
   });
@@ -289,12 +290,13 @@ async function cachedDescriptionIndex(request: Request, config: CatalogueConfig,
 }
 
 async function cachedDetail(request: Request, id: string, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
+  const buildId = env.DEPLOYMENT?.id || 'local';
   const apiRequest = new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN), {
     headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
   });
   const response = await cachedPublicResponse(
     apiRequest,
-    new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN)),
+    pageCacheKey(`/api/catalogue/${encodeURIComponent(id)}`, buildId),
     () => buildDetailResponse(id, config, env),
     ctx,
   );
@@ -459,16 +461,23 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
   }
 
   const buildId = env.DEPLOYMENT?.id || 'local';
+  const hackDetailPath = `/api/catalogue/${encodeURIComponent(body.hackId)}`;
   const keyUrls = new Set<string>([
     new URL('/api/catalogue', API_ORIGIN).href,
-    new URL(`/api/catalogue/${encodeURIComponent(body.hackId)}`, API_ORIGIN).href,
+    pageCacheKey('/api/catalogue', buildId).url,
+    new URL(hackDetailPath, API_ORIGIN).href,
+    pageCacheKey(hackDetailPath, buildId).url,
     new URL('/api/catalogue/search-index', API_ORIGIN).href,
+    pageCacheKey('/api/catalogue/search-index', buildId).url,
     new URL('/_catalogue/search-index', API_ORIGIN).href,
     new URL('/feed.xml', API_ORIGIN).href,
+    pageCacheKey('/feed.xml', buildId).url,
     new URL('/api/feed', API_ORIGIN).href,
+    pageCacheKey('/api/feed', buildId).url,
     new URL('/sitemap-hacks.xml', API_ORIGIN).href,
     pageCacheKey('/sitemap-hacks.xml', buildId).url,
     new URL('/api/sitemap-hacks', API_ORIGIN).href,
+    pageCacheKey('/api/sitemap-hacks', buildId).url,
     ...Object.keys(snapshots.pages).map((pathname) => pageCacheKey(pathname, buildId).url),
     ...requestedSlugs.map((slug) => pageCacheKey(`/hacks/${slug}`, buildId).url),
   ]);
@@ -510,13 +519,13 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
 
   if (pathname === '/api/catalogue') {
     if (url.search) return apiJson({ error: 'Unsupported query parameters.' }, 400);
-    const cacheKey = new Request(new URL('/api/catalogue', API_ORIGIN));
+    const cacheKey = pageCacheKey('/api/catalogue', env.DEPLOYMENT?.id || 'local');
     return cachedPublicResponse(request, cacheKey, () => buildCatalogueResponse(config), ctx);
   }
 
   if (pathname === '/api/catalogue/search-index') {
     if (url.search) return apiJson({ error: 'Unsupported query parameters.' }, 400);
-    const cacheKey = new Request(new URL('/api/catalogue/search-index', API_ORIGIN));
+    const cacheKey = pageCacheKey('/api/catalogue/search-index', env.DEPLOYMENT?.id || 'local');
     return cachedPublicResponse(request, cacheKey, async () => {
       const rows = await fetchCatalogue(HACK_SEARCH_FIELDS, config);
       const index = rows.map((row) => ({ id: row.id, description: row.description || '' }));
@@ -535,7 +544,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     }
     const query = normalizeSearch(queryValues[0]);
     if (!query) return apiJson({ error: 'Invalid search query.' }, 400);
-    const { index } = await cachedDescriptionIndex(request, config, ctx);
+    const { index } = await cachedDescriptionIndex(request, config, ctx, env.DEPLOYMENT?.id || 'local');
     const ids = index.filter((row) => normalizeSearch(row.description).includes(query)).map((row) => row.id);
     return apiJson({ ids }, 200, { 'Cache-Control': 'no-store' });
   }
@@ -547,12 +556,12 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     try { id = decodeURIComponent(detailApi[1]); }
     catch { return apiJson({ error: 'Invalid catalogue ID.' }, 400); }
     if (!UUID_PATTERN.test(id)) return apiJson({ error: 'Invalid catalogue ID.' }, 400);
-    const cacheKey = new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN));
+    const cacheKey = pageCacheKey(`/api/catalogue/${encodeURIComponent(id)}`, env.DEPLOYMENT?.id || 'local');
     return cachedPublicResponse(request, cacheKey, () => buildDetailResponse(id, config, env), ctx);
   }
 
   if (pathname === '/feed.xml' || pathname === '/api/feed') {
-    const cacheKey = new Request(new URL(pathname, API_ORIGIN));
+    const cacheKey = pageCacheKey(pathname, env.DEPLOYMENT?.id || 'local');
     return cachedPublicResponse(request, cacheKey, async () => {
       const rows = await fetchCatalogue(HACK_FEED_FIELDS, config);
       const fallback = isFallbackCatalogue(rows);
@@ -565,7 +574,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     }, ctx);
   }
   if (pathname === '/sitemap-hacks.xml' || pathname === '/api/sitemap-hacks') {
-    const cacheKey = new Request(new URL(pathname, API_ORIGIN));
+    const cacheKey = pageCacheKey(pathname, env.DEPLOYMENT?.id || 'local');
     return cachedPublicResponse(request, cacheKey, async () => {
       const rows = await fetchCatalogue(HACK_SITEMAP_FIELDS, config);
       const index = buildSlugIndex(rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })));
@@ -591,7 +600,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
   const needsCatalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname);
-  const catalogue = needsCatalogue ? await cachedCatalogueRows(request, config, ctx) : null;
+  const catalogue = needsCatalogue ? await cachedCatalogueRows(request, config, env, ctx) : null;
   const rows = catalogue?.rows ?? null;
   const snapshot = (snapshots.pages as Record<string, string>)[pathname];
   const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
