@@ -12,5 +12,14 @@ function moduleUrl(file, replacements = []) {
 }
 const dataUrl = moduleUrl('src/data/catalogueDescriptions.ts');
 export const contentModuleUrl = moduleUrl('src/lib/catalogueContent.ts', [['../data/catalogueDescriptions.js', dataUrl]]);
-export const catalogueModuleUrl = moduleUrl('server/catalogue.ts', [['../src/lib/catalogueContent.js', contentModuleUrl]]);
+const imageUrlModuleUrl = moduleUrl('src/lib/imageUrl.ts');
+const imageListModuleUrl = moduleUrl('src/lib/imageList.ts', [['"./imageUrl"', `'${imageUrlModuleUrl}'`]]);
+const catalogueMediaModuleUrl = moduleUrl('src/lib/catalogueMedia.ts', [['"./imageList"', `'${imageListModuleUrl}'`]]);
+const catalogue = JSON.parse(readFileSync(new URL('../../public/data/catalogue.json', import.meta.url), 'utf8'));
+const catalogueDataUrl = 'data:text/javascript;base64,' + Buffer.from(`export default ${JSON.stringify(catalogue)};`).toString('base64');
+export const catalogueModuleUrl = moduleUrl('server/catalogue.ts', [
+  ["import catalogueJson from '../public/data/catalogue.json' assert { type: 'json' };", `import catalogueJson from '${catalogueDataUrl}';`],
+  ['../src/lib/catalogueContent.js', contentModuleUrl],
+  ['../src/lib/catalogueMedia.js', catalogueMediaModuleUrl],
+]);
 export const revisionModuleUrl = dataUrl;

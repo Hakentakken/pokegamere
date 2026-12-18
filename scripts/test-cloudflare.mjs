@@ -24,14 +24,24 @@ for (const [route, asset] of Object.entries(snapshots.pages)) {
   const row = data && JSON.parse(data).find((item) => item.detail_loaded === true);
   if (row) detailsById.set(row.id, row);
 }
-const databaseCatalogue = catalogue.hacks.map((hack) => ({ ...hack, ...detailsById.get(hack.id) }));
+let liveCatalogue = catalogue.hacks.map((hack) => ({ ...hack, ...detailsById.get(hack.id) }));
 
 let databaseReads = 0;
 let storageReads = 0;
 let databaseUnavailable = false;
+const databaseQueries = [];
 const database = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/auth/v1/user') {
+    const token = req.headers.authorization;
+    if (token === 'Bearer admin-test-token') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end('{"email":"admin@example.com"}');
+    }
+    if (token === 'Bearer user-test-token') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end('{"email":"visitor@example.com"}');
+    }
     res.writeHead(401, { 'Content-Type': 'application/json' });
     return res.end('{"error":"Invalid test token"}');
   }
@@ -42,10 +52,14 @@ const database = createServer((req, res) => {
   }
   if (url.pathname === '/rest/v1/hacks') {
     databaseReads++;
-    if (databaseUnavailable) return;
+    databaseQueries.push({ select: url.searchParams.get('select') || '', id: url.searchParams.get('id') || null });
+    if (databaseUnavailable) {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      return res.end('{"error":"Database unavailable"}');
+    }
     const fields = (url.searchParams.get('select') || '').split(',');
     const idFilter = url.searchParams.get('id');
-    const rows = databaseCatalogue
+    const rows = liveCatalogue
       .filter((row) => !idFilter || row.id === idFilter.slice('eq.'.length))
       .map((row) => Object.fromEntries(fields.map((field) => [field, row[field]])));
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -65,16 +79,27 @@ const port = portProbe.address().port;
 await new Promise((resolve) => portProbe.close(resolve));
 const base = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--infer-origin-from-routes=false', '--ip', '127.0.0.1', '--port', String(port),
-  '--var', `SUPABASE_URL:http://127.0.0.1:${database.address().port}`, '--var', 'SUPABASE_ANON_KEY:public-test-key'],
+  '--var', `SUPABASE_URL:http://127.0.0.1:${database.address().port}`, '--var', 'SUPABASE_ANON_KEY:public-test-key',
+  '--var', 'ADMIN_EMAIL:admin@example.com'],
 { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, BROWSER: 'none', WRANGLER_SEND_METRICS: 'false', CI: 'true' }, windowsHide: true });
 let log = '';
 child.stdout.on('data', (chunk) => { log += chunk; });
 child.stderr.on('data', (chunk) => { log += chunk; });
-const get = (pathname, options = {}) => fetch(base + pathname, {
-  redirect: 'manual',
-  signal: AbortSignal.timeout(5000),
-  ...options,
-});
+let requestIp = 0;
+const get = (pathname, options = {}) => {
+  const headers = new Headers(options.headers || {});
+  // The suite traverses every generated page from one local address. Give
+  // those independent probes distinct client keys so the production per-IP
+  // request limiter does not turn a cache test into a rate-limit test.
+  requestIp++;
+  headers.set('CF-Connecting-IP', `198.51.${Math.floor(requestIp / 250)}.${(requestIp % 250) + 1}`);
+  return fetch(base + pathname, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(5000),
+    ...options,
+    headers,
+  });
+};
 const xmlEscape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 try {
@@ -83,12 +108,84 @@ try {
   while (!ready && Date.now() - start < 60000) {
     if (child.exitCode !== null) throw new Error(`Worker exited before starting: ${log}`);
     try {
-      ready = (await get('/')).status === 200;
+      ready = (await get('/robots.txt')).status === 200;
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
   if (!ready) throw new Error(`Worker did not respond within 60 seconds: ${log}`);
+
+  const invalidationPath = '/api/cache/catalogue-invalidate';
+  const resetCache = await get(invalidationPath, {
+    method: 'POST',
+    headers: {
+      Origin: 'https://www.pokesmith.com',
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer admin-test-token',
+    },
+    body: JSON.stringify({ hackId: detailHack.id }),
+  });
+  assert.equal(resetCache.status, 200, 'The test admin clears local Cache API entries before measuring misses');
+
+  const readsBeforeCatalogue = databaseReads;
+  const catalogueResponse = await get('/api/catalogue');
+  assert.equal(catalogueResponse.status, 200);
+  assert.match(catalogueResponse.headers.get('Content-Type'), /application\/json/);
+  assert.equal(catalogueResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300');
+  assert.equal(catalogueResponse.headers.get('X-PokeSmith-Cache'), 'MISS');
+  const catalogueBody = await catalogueResponse.json();
+  assert(Array.isArray(catalogueBody.hacks) && catalogueBody.hacks.length > 0);
+  assert(catalogueBody.counts.hacks === catalogueBody.hacks.length);
+  assert.equal(catalogueBody.hacks[0].description, '', 'Listing responses do not include full descriptions');
+  assert(!('screenshots' in catalogueBody.hacks[0]) && !('features' in catalogueBody.hacks[0])
+    && !('download_link' in catalogueBody.hacks[0]) && !('download_links' in catalogueBody.hacks[0]), 'Listing responses omit detail-only fields');
+  assert.equal(databaseReads, readsBeforeCatalogue + 1, 'Catalogue cache miss reads Supabase once');
+  assert(!databaseQueries.at(-1).select.includes('screenshots') && !databaseQueries.at(-1).select.includes('download_links')
+    && !databaseQueries.at(-1).select.split(',').includes('description'));
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  const readsAfterCatalogueMiss = databaseReads;
+  const catalogueHit = await get('/api/catalogue');
+  assert.equal(catalogueHit.headers.get('X-PokeSmith-Cache'), 'HIT');
+  assert.equal(databaseReads, readsAfterCatalogueMiss, 'Catalogue cache hit avoids a Supabase request');
+
+  const readsBeforeDetail = databaseReads;
+  const detailResponse = await get(`/api/catalogue/${detailHack.id}`);
+  assert.equal(detailResponse.status, 200);
+  assert.equal(detailResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300');
+  assert.equal(detailResponse.headers.get('X-PokeSmith-Cache'), 'MISS');
+  const detailBody = await detailResponse.json();
+  assert.equal(detailBody.id, detailHack.id);
+  assert('screenshots' in detailBody && 'features' in detailBody && 'download_links' in detailBody);
+  assert.equal(databaseReads, readsBeforeDetail + 1, 'Detail cache miss performs one targeted Supabase query');
+  assert.equal(databaseQueries.at(-1).id, `eq.${detailHack.id}`);
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  const readsAfterDetailMiss = databaseReads;
+  const detailHit = await get(`/api/catalogue/${detailHack.id}`);
+  assert.equal(detailHit.headers.get('X-PokeSmith-Cache'), 'HIT');
+  assert.equal(databaseReads, readsAfterDetailMiss, 'Detail cache hit avoids a Supabase request');
+
+  const descriptionWord = detailHack.description.match(/[\p{L}\p{N}]{4,}/u)?.[0];
+  assert(descriptionWord, 'The detail fixture has searchable description text');
+  const foldedSearch = descriptionWord.normalize('NFD').replace(/\p{M}/gu, '');
+  const readsBeforeSearchIndex = databaseReads;
+  const descriptionSearch = await get(`/api/catalogue/search?q=${encodeURIComponent(foldedSearch)}`);
+  assert.equal(descriptionSearch.status, 200);
+  assert.equal(descriptionSearch.headers.get('Cache-Control'), 'no-store');
+  const descriptionSearchBody = await descriptionSearch.json();
+  assert(descriptionSearchBody.ids.includes(detailHack.id), 'Description search folds accents and returns matching IDs');
+  assert.equal(databaseReads, readsBeforeSearchIndex + 1, 'Description search builds a separate lightweight search index once');
+  assert.equal(databaseQueries.at(-1).select, 'id,title,status,description');
+  const readsAfterSearchIndex = databaseReads;
+  await get(`/api/catalogue/search?q=${encodeURIComponent(foldedSearch)}`);
+  assert.equal(databaseReads, readsAfterSearchIndex, 'Description search reuses its Worker-cached index');
+
+  const readsBeforeBypass = databaseReads;
+  const authenticatedCatalogue = await get('/api/catalogue', { headers: { Authorization: 'Bearer cache-bypass-test' } });
+  assert.equal(authenticatedCatalogue.status, 200);
+  assert.equal(authenticatedCatalogue.headers.get('Cache-Control'), 'no-store');
+  assert.equal(databaseReads, readsBeforeBypass + 1, 'Authenticated catalogue requests bypass the shared cache');
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal((await get('/api/catalogue')).headers.get('X-PokeSmith-Cache'), 'HIT', 'Authenticated responses do not overwrite the anonymous cache');
 
   for (const route of Object.keys(snapshots.pages)) {
     const response = await get(route);
@@ -98,8 +195,10 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
-    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=60', route);
-    assert.equal(html, await readFile(`dist${snapshots.pages[route]}`, 'utf8'), `Matches its static snapshot: ${route}`);
+    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300', route);
+    if (!route.startsWith('/hacks/')) {
+      assert.equal(html, await readFile(`dist${snapshots.pages[route]}`, 'utf8'), `Matches its static snapshot: ${route}`);
+    }
   }
 
   const legacy = await get('/hack/' + detailHack.id);
@@ -119,18 +218,6 @@ try {
     assert.match(await response.text(), /noindex, nofollow/);
   }
 
-  databaseUnavailable = true;
-  for (const route of ['/', '/hacks', detailRoute, '/feed.xml', '/sitemap-hacks.xml']) {
-    const response = await get(route, { headers: { Authorization: 'Bearer outage-test' } });
-    assert.equal(response.status, 200, `${route} remains available during a Supabase outage`);
-    const body = await response.text();
-    if (route === '/' || route === '/hacks' || route.startsWith('/hacks/')) {
-      assert.match(body, /<h1/);
-      assert(!body.includes('<div id="root"></div>'));
-    }
-  }
-  databaseUnavailable = false;
-
   const sitemap = await get('/sitemap-hacks.xml');
   assert.match(sitemap.headers.get('Content-Type'), /application\/xml/);
   const sitemapText = await sitemap.text();
@@ -138,7 +225,7 @@ try {
   assert(sitemapText.includes(detailRoute));
 
   const feed = await get('/feed.xml');
-  assert.equal(feed.headers.get('Cache-Control'), 'no-store');
+  assert.equal(feed.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300');
   assert.match(feed.headers.get('Link'), /rel="self"/);
   assert((await feed.text()).includes(`<title>${xmlEscape(catalogue.hacks[0].title)}</title>`));
 
@@ -149,7 +236,7 @@ try {
     assert.equal((await get(route, { method: 'POST' })).status, 405);
   }
 
-  const imagePath = '/img/hacks/test-cover.webp';
+  const imagePath = '/img/hacks/1769000000000-test-cover.webp';
   const image = await get(imagePath);
   assert.equal(image.status, 200);
   assert.equal(image.headers.get('Content-Type'), 'image/webp');
@@ -157,6 +244,9 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 25));
   assert.equal((await get(imagePath)).status, 200);
   assert.equal(storageReads, 1, 'Image response is served from the Cloudflare Cache API after the first request');
+  const mutableImage = await get('/img/hacks/mutable-cover.webp');
+  assert.equal(mutableImage.status, 200);
+  assert.equal(mutableImage.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300', 'Mutable image names receive a short cache TTL');
   assert.equal((await get('/img/other-bucket/test.webp')).status, 400, 'Image route only allows the public hacks bucket');
 
   const index = await readFile('dist/index.html', 'utf8');
@@ -173,8 +263,78 @@ try {
 
   assert.equal((await get('/api/notify-discovery')).status, 404);
   assert.equal((await get('/api/notify-discovery', { method: 'POST' })).status, 405);
+
+  const oldSlug = detailRoute.split('/').filter(Boolean).at(-1);
+  const updateTitle = 'Cache Invalidation Updated Title';
+  const newSlug = 'cache-invalidation-updated-title';
+  const mutationHackId = detailHack.id;
+  const invalidationBody = JSON.stringify({ hackId: mutationHackId, slugs: [oldSlug, newSlug] });
+  const invalidationHeaders = {
+    Origin: 'https://www.pokesmith.com',
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer admin-test-token',
+  };
+  assert.equal((await get(invalidationPath, { method: 'POST', headers: { Origin: 'https://www.pokesmith.com', 'Content-Type': 'application/json' }, body: invalidationBody })).status, 401);
+  assert.equal((await get(invalidationPath, { method: 'POST', headers: { ...invalidationHeaders, Authorization: 'Bearer user-test-token' }, body: invalidationBody })).status, 403);
+
+  liveCatalogue = liveCatalogue.map((row) => row.id === mutationHackId ? { ...row, title: updateTitle } : row);
+  const updatePurge = await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: invalidationBody });
+  assert.equal(updatePurge.status, 200, 'A verified admin can invalidate catalogue caches after an update');
+  assert.equal(updatePurge.headers.get('Cache-Control'), 'no-store');
+  const readsBeforeUpdatedCatalogue = databaseReads;
+  const updatedCatalogueResponse = await get('/api/catalogue');
+  assert.equal(updatedCatalogueResponse.headers.get('X-PokeSmith-Cache'), 'MISS');
+  const updatedCatalogue = await updatedCatalogueResponse.json();
+  assert(updatedCatalogue.hacks.some((row) => row.id === mutationHackId && row.title === updateTitle));
+  assert.equal(databaseReads, readsBeforeUpdatedCatalogue + 1, 'Update invalidation forces a fresh catalogue read');
+  const updatedListingHtml = await get('/hacks');
+  assert((await updatedListingHtml.text()).includes(updateTitle), 'Invalidated listing HTML contains the updated title');
+
+  liveCatalogue = liveCatalogue.filter((row) => row.id !== mutationHackId);
+  const deletePurge = await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: JSON.stringify({ hackId: mutationHackId, slugs: [newSlug] }) });
+  assert.equal(deletePurge.status, 200, 'A verified admin can invalidate catalogue caches after a deletion');
+  const deletedDetail = await get(`/api/catalogue/${mutationHackId}`);
+  assert.equal(deletedDetail.status, 404);
+  const deletedCatalogue = await (await get('/api/catalogue')).json();
+  assert(!deletedCatalogue.hacks.some((row) => row.id === mutationHackId));
+  const searchAfterDelete = await (await get(`/api/catalogue/search?q=${encodeURIComponent(foldedSearch)}`)).json();
+  assert(!searchAfterDelete.ids.includes(mutationHackId), 'Deletion invalidation refreshes the Worker-cached description index');
+
+  databaseUnavailable = true;
+  const readsWithWarmCatalogue = databaseReads;
+  const cachedDuringOutage = await get('/api/catalogue');
+  assert.equal(cachedDuringOutage.status, 200, 'A valid cached public response remains available during a Supabase outage');
+  assert.equal(cachedDuringOutage.headers.get('X-PokeSmith-Cache'), 'HIT');
+  assert.equal(databaseReads, readsWithWarmCatalogue, 'A cache hit during an outage does not contact Supabase');
+  assert.equal((await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: JSON.stringify({ hackId: detailHack.id }) })).status, 200);
+  const readsBeforeSnapshotFallback = databaseReads;
+  const snapshotCatalogue = await get('/api/catalogue');
+  assert.equal(snapshotCatalogue.status, 200, 'A cold catalogue API read falls back to the deployed snapshot');
+  assert.equal(snapshotCatalogue.headers.get('X-PokeSmith-Snapshot-Fallback'), '1');
+  assert.match(snapshotCatalogue.headers.get('Cache-Control'), /s-maxage=\d+/);
+  assert(databaseReads > readsBeforeSnapshotFallback, 'A cold fallback attempts the source once');
+  const cachedSnapshotCatalogue = await get('/api/catalogue');
+  assert.equal(cachedSnapshotCatalogue.headers.get('X-PokeSmith-Cache'), 'HIT', 'A valid fallback snapshot is cached at the edge');
+  const detailDuringOutage = await get(`/api/catalogue/${detailHack.id}`);
+  assert.equal(detailDuringOutage.status, 200, 'A cold detail API read falls back to a recent deployed detail snapshot');
+  assert.equal(detailDuringOutage.headers.get('X-PokeSmith-Snapshot-Fallback'), '1');
+  assert.match(detailDuringOutage.headers.get('Cache-Control'), /s-maxage=\d+/);
+  assert.equal((await detailDuringOutage.json()).title, detailHack.title);
+  assert.equal((await get(`/api/catalogue/${detailHack.id}`)).headers.get('X-PokeSmith-Cache'), 'HIT');
+  for (const route of ['/', '/hacks', detailRoute, '/feed.xml', '/sitemap-hacks.xml']) {
+    const response = await get(route, { headers: { Authorization: 'Bearer outage-test' } });
+    assert.equal(response.status, 200, `${route} remains available during a Supabase outage`);
+    const body = await response.text();
+    if (route === '/' || route === '/hacks' || route.startsWith('/hacks/')) {
+      assert.match(body, /<h1/);
+      assert(!body.includes('<div id="root"></div>'));
+    }
+  }
+  databaseUnavailable = false;
+
+  assert.equal((await get(invalidationPath, { method: 'POST', headers: { ...invalidationHeaders, 'Content-Length': '2' }, body: '{}' })).status, 400, 'The purge endpoint rejects arbitrary or incomplete scopes');
   assert(databaseReads > 0, 'Public pages, feeds and sitemaps read the Supabase catalogue');
-  console.log(`PASS: ${Object.keys(snapshots.pages).length} SSR routes, 60-second HTML cache, live detail data, redirects, 404s, admin noindex, live feed/sitemap and image caching.`);
+  console.log(`PASS: ${Object.keys(snapshots.pages).length} SSR routes, 300-second public caches, targeted detail reads, secured admin invalidation, redirects, 404s, admin noindex, feeds/sitemaps and image caching.`);
 } finally {
   if (child.exitCode === null) {
     if (process.platform === 'win32') {

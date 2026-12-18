@@ -1,0 +1,62 @@
+  }
+
+  const isRead = request.method === 'GET' && url.pathname === '/api/ratings/stats';
+  const isWrite = request.method === 'POST' && url.pathname === '/api/ratings/vote';
+  if (!isRead && !isWrite) return apiJson({ error: 'Not found.' }, 404);
+
+  if (isRead) {
+    const origin = request.headers.get('Origin');
+    const fetchSite = request.headers.get('Sec-Fetch-Site');
+    if ((origin && origin !== API_ORIGIN) || (fetchSite && fetchSite !== 'same-origin')) {
+      return apiJson({ error: 'Request origin rejected.' }, 403);
+    }
+  }
+
+  let body: Record<string, unknown> | undefined;
+  if (isWrite) {
+    if (request.headers.get('Origin') !== API_ORIGIN) return apiJson({ error: 'Request origin rejected.' }, 403);
+    if (!(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) {
+      return apiJson({ error: 'Expected JSON.' }, 415);
+    }
+    const contentLength = Number(request.headers.get('Content-Length') || 0);
+    if (contentLength > 1024) return apiJson({ error: 'Request is too large.' }, 413);
+    let rawBody: string;
+    try {
+      rawBody = await readLimitedBody(request, 1024);
+      body = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      return apiJson({ error: 'Invalid request.' }, 400);
+    }
+    if (!isValidVote(body)) return apiJson({ error: 'Invalid vote.' }, 400);
+  }
+
+  const limiter = isRead ? env.RATINGS_READ_LIMITER : env.RATINGS_WRITE_LIMITER;
+  if (limiter) {
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const { success } = await limiter.limit({ key: ip });
+    if (!success) return apiJson({ error: 'Too many requests. Please wait and try again.' }, 429, { 'Retry-After': '60' });
+  }
+
+  if (!env.VOTE_GATEWAY) return apiJson({ error: 'Ratings are temporarily unavailable.' }, 503);
+  const id = env.VOTE_GATEWAY.idFromName('pokesmith-ratings-global-v1');
+  const gateway = env.VOTE_GATEWAY.get(id);
+  const forwarded = isRead
+    ? new Request('https://vote-gateway/stats', { method: 'GET' })
+    : new Request('https://vote-gateway/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  try {
+    const response = await gateway.fetch(forwarded);
+    return new Response(response.body, { status: response.status, headers: response.headers });
+  } catch {
+    return apiJson({ error: 'Ratings are temporarily unavailable.' }, 503, { 'Retry-After': '60' });
+  }
+}
+
+async function readLimitedBody(request: Request, maxBytes: number): Promise<string> {
+  if (!request.body) throw new Error('Missing body.');
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;

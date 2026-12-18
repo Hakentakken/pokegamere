@@ -8,7 +8,7 @@ import SplitHeading from "./SplitHeading";
 import CoverImage from "./CoverImage";
 import { Stars } from "./HackMeta";
 import { DUR, EASE, stagger } from "../lib/motion";
-import { effectiveRating, useHackStats } from "../lib/hackStats";
+// ratings removed;
 
 export type HackRecord = {
   id: string;
@@ -44,8 +44,8 @@ export default function FeaturedHack({ hack, index = "01 — Featured" }: Props)
   const [resolvedSlug, setResolvedSlug] = useState(hack.slug);
   useEffect(() => { let active = true; if (!hack.slug) void slugForId(hack.id, hack.title).then(value => { if (active) setResolvedSlug(value); }); return () => { active = false; }; }, [hack.id, hack.title, hack.slug]);
   const to = (hack.slug || resolvedSlug) ? `/hacks/${hack.slug || resolvedSlug}` : `/hack/${hack.id}`;
-  const { stats } = useHackStats();
-  const shown = effectiveRating(stats, hack.id, hack.rating);
+  // stats removed();
+  const shown = { value: hack.rating || 0, source: "catalogue" };
   const fields = [...FIELDS];
   if (shown.source === "community") fields[3] = "Player rating";
   const values = [

@@ -16,8 +16,8 @@ import { findIdBySlug } from "../lib/slug";
 import { useSeo } from "../lib/seo";
 import { gameMetadata } from "../lib/gameMetadata";
 import { parseDownloadLinks } from "../lib/downloadLinks";
-import HackRatingPanel from "../components/hack/HackRatingPanel";
-import { unlockOnDownload } from "../lib/hackStats";
+// ratings panel removed;
+// unlockOnDownload removed;
 
 const HOW_TO_PLAY = ["Check the required base game and revision in the release notes", "Use your own lawfully obtained base-game file", "Follow the creator instructions for the patch format", "Back up your save and use a compatible emulator"];
 const FAN_GAME_STEPS = ["Check the supported operating system and release notes", "Use the creator's installation instructions for this version", "Keep the supplied game files together when extracting an archive", "Back up your saves before installing an update"];
@@ -236,7 +236,7 @@ export default function HackDetail() {
       />
 
       {/* PLAYER VERDICT — rating + reactions, unlocked by a download click */}
-      <HackRatingPanel hackId={hack.id} title={hack.title} catalogueRating={hack.rating} />
+      /* rating display removed */
 
       {/* RELATED */}
       <section className="relative border-t border-white/10">

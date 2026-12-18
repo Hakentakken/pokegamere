@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
+  "": "./node_modules/wrangler/config-schema.json",
   "name": "pokesmith",
   "account_id": "d0ed30e3eef2d88aa85e4e884adf30a3",
   "main": "worker/index.ts",
@@ -14,19 +14,11 @@
   "send_metrics": false,
   "keep_vars": true,
   "minify": true,
-  "define": { "process.env.NODE_ENV": "\"production\"" },
+  "define": { "process.env.NODE_ENV": "production" },
   "version_metadata": { "binding": "DEPLOYMENT" },
-  "durable_objects": {
-    "bindings": [
-      { "name": "VOTE_GATEWAY", "class_name": "VoteGateway" }
-    ]
-  },
-  "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["VoteGateway"] }
-  ],
+  "bindings": [],
+  "migrations": [],
   "ratelimits": [
-    { "name": "RATINGS_READ_LIMITER", "namespace_id": "713001", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RATINGS_WRITE_LIMITER", "namespace_id": "713002", "simple": { "limit": 6, "period": 60 } },
     { "name": "IMAGE_LIMITER", "namespace_id": "713003", "simple": { "limit": 120, "period": 60 } },
     { "name": "SITE_PAGE_LIMITER", "namespace_id": "713004", "simple": { "limit": 120, "period": 60 } }
   ],

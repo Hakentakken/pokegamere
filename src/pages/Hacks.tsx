@@ -12,7 +12,7 @@ import { useSeo } from "../lib/seo";
 import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
 
 import { useCatalogue, catalogueCards, type HackRecord } from "../lib/catalogue";
-import { effectiveRating, useHackStats } from "../lib/hackStats";
+// ratings removed;
 import { PLATFORM_GROUPS, platformGroupFor } from "../lib/platforms";
 import { baseGameFamily, matchesBaseGameFamily } from "../lib/baseGameFamilies";
 import { buildSlugIndex } from "../lib/slug";
@@ -64,7 +64,7 @@ const randomRank = (id: string, seed: string) => {
 export default function Hacks() {
   const reduced = useReducedMotionSafe();
   const initial = useCatalogue();
-  const { stats } = useHackStats();
+  // stats removed();
   useSeo({
     title: "Browse Pokémon ROM Hacks",
     description:
@@ -83,6 +83,7 @@ export default function Hacks() {
   });
   const randomSeed = searchParams.get("seed") || "default";
   const [query, setQuery] = useState("");
+  const [descriptionMatchIds, setDescriptionMatchIds] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
   const records = useMemo(() => initial ? catalogueCards(initial) : hacks, [initial, hacks]);
   const recordsLoading = loading && !initial;
@@ -148,15 +149,37 @@ export default function Hacks() {
   /** The active query, normalised once so every field compares the same way. */
   const searchTerm = normalize(query);
 
+  useEffect(() => {
+    if (!searchTerm) {
+      setDescriptionMatchIds(new Set());
+      return;
+    }
+    let active = true;
+    setDescriptionMatchIds(new Set());
+    const timer = window.setTimeout(() => {
+      void catalogueStatic.searchDescriptionIds(searchTerm)
+        .then((ids) => { if (active) setDescriptionMatchIds(new Set(ids)); })
+        .catch((error: unknown) => {
+          if (active) {
+            console.warn("Description search is temporarily unavailable.", error);
+            setDescriptionMatchIds(new Set());
+          }
+        });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [searchTerm]);
+
   const filtered = records.filter((hack) => {
     // The base-game filter and the search box narrow the list together.
     if (activeFilter !== "All" && !matchesBaseGameFamily(hack.baseGame, activeFilter)) return false;
     if (activePlatform !== "all" && platformGroupFor(hack.platform) !== activePlatform) return false;
     if (!searchTerm) return true;
-    return [
+    return descriptionMatchIds.has(hack.id) || [
       hack.title,
       hack.baseGame,
-      hack.description,
       hack.author,
       hack.platform,
       hack.status,
@@ -167,8 +190,8 @@ export default function Hacks() {
     if (sort === "name") return a.title.localeCompare(b.title);
     if (sort === "rating")
       return (
-        effectiveRating(stats, b.id, b.rating).value -
-        effectiveRating(stats, a.id, a.rating).value
+        b.rating -
+      }
       );
     if (sort === "random") return randomRank(a.id, randomSeed) - randomRank(b.id, randomSeed) || a.title.localeCompare(b.title);
     // Newest upload first (same direction as every other page's created_at
@@ -406,3 +429,4 @@ export default function Hacks() {
     </PageWrapper>
   );
 }
+

@@ -14,8 +14,8 @@ import { DUR, EASE, stagger } from "../lib/motion";
 import { supabase } from "../lib/supabase";
 import { loadRomPatcherWeb, type RpBinFile } from "../lib/romPatcher";
 import { useSeo } from "../lib/seo";
-import HackRatingPanel from "../components/hack/HackRatingPanel";
-import { unlockOnDownload } from "../lib/hackStats";
+// ratings panel removed;
+// unlockOnDownload removed;
 
 const STAGES = [
   { label: "Drag in your legally obtained base game", done: true },
@@ -201,7 +201,7 @@ export default function Patcher() {
         const hack = selectedHackRef.current;
         // A completed patch is stronger proof of engagement than a click:
         // unlock rating/reactions for this hack on this device too.
-        if (hack?.id) unlockOnDownload(hack.id);
+        /* unlockOnDownload removed */;
         if (hack?.title) {
           try {
             patchedRom.setName(hack.title); // keeps the ROM's own extension
@@ -647,7 +647,7 @@ export default function Patcher() {
       {/* Player verdict for the selected hack — unlocks when its download
           link above is clicked (or after a successful patch on this device). */}
       {selectedHack && (
-        <HackRatingPanel
+        /* <HackRatingPanel removed */
           hackId={selectedHack.id}
           title={selectedHack.title}
           catalogueRating={selectedHack.rating ?? 0}
@@ -656,3 +656,4 @@ export default function Patcher() {
     </PageWrapper>
   );
 }
+          hackId={selectedHack.id}

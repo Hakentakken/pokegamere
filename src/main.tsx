@@ -5,7 +5,6 @@ import "./index.css";
 import { initTheme } from "./lib/theme";
 import { BrowserRouter } from "react-router-dom";
 import LiveCatalogueProvider from "./components/LiveCatalogueProvider";
-import HackStatsProvider from "./components/HackStatsProvider";
 
 // 🌙 Apply the saved theme before the first paint so a refresh never flashes
 // the wrong palette. Dark is the default and the site's signature look.
@@ -14,7 +13,7 @@ initTheme();
 const app = (
   <React.StrictMode>
     <BrowserRouter>
-      <LiveCatalogueProvider><HackStatsProvider><App /></HackStatsProvider></LiveCatalogueProvider>
+      <LiveCatalogueProvider><App /></LiveCatalogueProvider>
     </BrowserRouter>
   </React.StrictMode>
 );
