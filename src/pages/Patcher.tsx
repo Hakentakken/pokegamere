@@ -10,8 +10,8 @@ import PatcherRoom, {
   type PatcherRoomHandle,
 } from "../components/patcher/PatcherRoom";
 import type { RoomStationId } from "../components/patcher/roomLayout";
+import { catalogueStatic } from "../lib/catalogueStatic";
 import { DUR, EASE, stagger } from "../lib/motion";
-import { supabase } from "../lib/supabase";
 import { loadRomPatcherWeb, type RpBinFile } from "../lib/romPatcher";
 import { useSeo } from "../lib/seo";
 // ratings panel removed;
@@ -33,7 +33,6 @@ type HackRow = {
   title: string;
   base_game: string;
   platform: string;
-  download_link: string | null;
   rating?: number;
 };
 
@@ -70,6 +69,7 @@ export default function Patcher() {
   const [hacks, setHacks] = useState<HackRow[]>([]);
   const [hackId, setHackId] = useState("");
   const selectedHack = hacks.find((h) => h.id === hackId) ?? null;
+  const [selectedDownloadLink, setSelectedDownloadLink] = useState<string | null>(null);
 
   // The engine callbacks are bound once, so they read the latest selection
   // through a ref instead of a stale closure.
@@ -139,28 +139,40 @@ export default function Patcher() {
      output file's name come from this data, nothing invented. */
   useEffect(() => {
     let alive = true;
-    supabase
-      .from("hacks")
-      .select("id, title, base_game, platform, download_link, rating")
-      .order("created_at", { ascending: false })
-      .limit(100)
-      .then(({ data, error }) => {
-        if (!alive || error || !data) return;
+    catalogueStatic.getHackCards()
+      .then((data) => {
+        if (!alive) return;
         setHacks(
-          data.map((row) => ({
-            id: String(row.id),
+          data.slice(0, 100).map((row) => ({
+            id: row.id,
             title: row.title || "Untitled hack",
             base_game: row.base_game || "",
             platform: row.platform || "",
-            download_link: row.download_link || null,
             rating: Number(row.rating) || 0,
           }))
         );
-      });
+      })
+      .catch((error) => console.warn("Could not load the cached Patcher catalogue.", error));
     return () => {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    setSelectedDownloadLink(null);
+    if (!selectedHack) return () => { alive = false; };
+
+    catalogueStatic.getHackDetail(selectedHack.id)
+      .then((detail) => {
+        if (alive) setSelectedDownloadLink(detail?.download_link || null);
+      })
+      .catch((error) => console.warn("Could not load the selected hack's cached source link.", error));
+
+    return () => {
+      alive = false;
+    };
+  }, [selectedHack]);
 
   /* Load + initialize the engine exactly once, client-side only. */
   useEffect(() => {
@@ -396,9 +408,9 @@ export default function Patcher() {
                     </option>
                   ))}
                 </select>
-                {selectedHack?.download_link && (
+                {selectedHack && selectedDownloadLink && (
                   <DownloadLink
-                    href={selectedHack.download_link}
+                    href={selectedDownloadLink}
                     target="_blank"
                     className="btn-hero-ghost shrink-0"
                     aria-label={`Download for ${selectedHack.title}`}
