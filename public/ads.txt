@@ -582,7 +582,7 @@ gannett.com, 22675194701, DIRECT
 gannett.com,23033711203,DIRECT
 getmediamx.com, 1221159, DIRECT
 getmediamx.com, 1221159, RESELLER
-gliacloud.com,5340,DIRECT
+gliacloud.com, 5365, DIRECT
 google.com , pub-5413329544040947, RESELLER, f08c47fec0942fa0
 google.com, pub-1035324174525457, DIRECT, f08c47fec0942fa0
 google.com, pub-1274805340277052, RESELLER, f08c47fec0942fa0
