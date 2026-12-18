@@ -7,6 +7,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "cache": { "enabled": true },
+  "exports": {
+    "default": { "type": "worker", "cache": { "enabled": true } },
+    "CatalogueCache": { "type": "worker", "cache": { "enabled": true } }
+  },
   "routes": [
     { "pattern": "pokesmith.com", "custom_domain": true },
     { "pattern": "www.pokesmith.com", "custom_domain": true }

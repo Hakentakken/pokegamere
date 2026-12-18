@@ -19,6 +19,7 @@ import { buildSlugIndex, findIdBySlug } from '../src/lib/slug';
 import type { PublicHack } from '../src/lib/catalogue';
 import snapshots from '../server-dist/cloudflare-snapshots.json';
 import { VoteGateway } from './voteGateway';
+import { WorkerEntrypoint } from 'cloudflare:workers';
 export { VoteGateway } from './voteGateway';
 
 type Env = {
@@ -35,6 +36,15 @@ type Env = {
   SITE_PAGE_LIMITER?: RateLimit;
   DEPLOYMENT?: { id: string };
 };
+
+type CatalogueCacheBinding = {
+  fetch(request: Request, init?: RequestInit): Promise<Response>;
+  purgeCatalogueCache(): Promise<{ success: boolean }>;
+};
+
+function catalogueCacheBinding(ctx: ExecutionContext): CatalogueCacheBinding {
+  return (ctx.exports as unknown as { CatalogueCache: CatalogueCacheBinding }).CatalogueCache;
+}
 
 const htmlTemplate = template.replace(/<title>[\s\S]*?<\/title>/, '')
   .replace(/<meta\s+name="description"[\s\S]*?\/>/, '');
@@ -130,6 +140,12 @@ function hasSharedCachePolicy(response: Response) {
   return response.status === 200 && ttl > 0 && !/\bno-store\b/i.test(control);
 }
 
+function addPublicCacheTag(request: Request, response: Response) {
+  return !request.headers.has('Authorization') && hasSharedCachePolicy(response)
+    ? responseWithHeader(response, 'Cache-Tag', PUBLIC_CACHE_TAG)
+    : response;
+}
+
 async function cachedPublicResponse(
   request: Request,
   cacheKey: Request,
@@ -206,17 +222,21 @@ async function buildCatalogueResponse(config: CatalogueConfig): Promise<Response
   });
 }
 
-async function cachedCatalogueRows(request: Request, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
-  const buildId = env.DEPLOYMENT?.id || 'local';
+async function buildDescriptionIndexResponse(config: CatalogueConfig): Promise<Response> {
+  const rows = await fetchCatalogue(HACK_SEARCH_FIELDS, config);
+  const index = rows.map((row) => ({ id: row.id, description: row.description || '' }));
+  const fallback = isFallbackCatalogue(rows);
+  return apiJson(index, 200, {
+    'Cache-Control': fallback ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL,
+    ...(fallback ? { 'X-PokeSmith-Snapshot-Fallback': '1' } : {}),
+  });
+}
+
+async function cachedCatalogueRows(request: Request, ctx: ExecutionContext) {
   const apiRequest = new Request(new URL('/api/catalogue', API_ORIGIN), {
     headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
   });
-  const response = await cachedPublicResponse(
-    apiRequest,
-    pageCacheKey('/api/catalogue', buildId),
-    () => buildCatalogueResponse(config),
-    ctx,
-  );
+  const response = await catalogueCacheBinding(ctx).fetch(apiRequest);
   if (!response.ok) throw new Error(`Public catalogue endpoint failed (${response.status}).`);
   const payload = await response.json() as { hacks?: PublicHack[] };
   if (!Array.isArray(payload.hacks)) throw new Error('Public catalogue endpoint returned an invalid response.');
@@ -266,21 +286,12 @@ function normalizeSearch(value: string) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-async function cachedDescriptionIndex(request: Request, config: CatalogueConfig, ctx: ExecutionContext, buildId: string) {
+async function cachedDescriptionIndex(request: Request, ctx: ExecutionContext) {
   const indexUrl = new URL('/api/catalogue/search-index', API_ORIGIN);
-  const cacheKey = pageCacheKey(indexUrl.pathname, buildId);
   const indexRequest = new Request(indexUrl, {
     headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
   });
-  const response = await cachedPublicResponse(indexRequest, cacheKey, async () => {
-    const rows = await fetchCatalogue(HACK_SEARCH_FIELDS, config);
-    const index = rows.map((row) => ({ id: row.id, description: row.description || '' }));
-    const fallback = isFallbackCatalogue(rows);
-    return apiJson(index, 200, {
-      'Cache-Control': fallback ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL,
-      ...(fallback ? { 'X-PokeSmith-Snapshot-Fallback': '1' } : {}),
-    });
-  }, ctx);
+  const response = await catalogueCacheBinding(ctx).fetch(indexRequest);
   if (!response.ok) throw new Error(`Catalogue search index failed (${response.status}).`);
   const index = await response.json() as Array<{ id?: string; description?: string }>;
   if (!Array.isArray(index) || index.some((row) => typeof row.id !== 'string' || typeof row.description !== 'string')) {
@@ -289,23 +300,64 @@ async function cachedDescriptionIndex(request: Request, config: CatalogueConfig,
   return { index: index as Array<{ id: string; description: string }>, fallback: response.headers.get('X-PokeSmith-Snapshot-Fallback') === '1' };
 }
 
-async function cachedDetail(request: Request, id: string, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
-  const buildId = env.DEPLOYMENT?.id || 'local';
+async function cachedDetail(request: Request, id: string, ctx: ExecutionContext) {
   const apiRequest = new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN), {
     headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
   });
-  const response = await cachedPublicResponse(
-    apiRequest,
-    pageCacheKey(`/api/catalogue/${encodeURIComponent(id)}`, buildId),
-    () => buildDetailResponse(id, config, env),
-    ctx,
-  );
+  const response = await catalogueCacheBinding(ctx).fetch(apiRequest);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Public detail endpoint failed (${response.status}).`);
   return {
     detail: await response.json() as PublicHack,
     fallback: response.headers.get('X-PokeSmith-Snapshot-Fallback') === '1',
   };
+}
+
+/** Shared catalogue reads run behind a tiered cache entrypoint so page misses
+ * in different Cloudflare regions reuse the same Supabase response. */
+export class CatalogueCache extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
+    }
+
+    const config: CatalogueConfig = {
+      origin: this.env.SUPABASE_URL || publicBackend.origin,
+      key: this.env.SUPABASE_ANON_KEY || publicBackend.key,
+      snapshotOnly: this.env.PUBLIC_CATALOGUE_MODE === 'snapshot',
+    };
+    let response: Response;
+    if (url.pathname === '/api/catalogue') {
+      response = url.search
+        ? apiJson({ error: 'Unsupported query parameters.' }, 400)
+        : await buildCatalogueResponse(config);
+    } else if (url.pathname === '/api/catalogue/search-index') {
+      response = url.search
+        ? apiJson({ error: 'Unsupported query parameters.' }, 400)
+        : await buildDescriptionIndexResponse(config);
+    } else {
+      const match = url.pathname.match(/^\/api\/catalogue\/([^/]+)$/);
+      if (!match || url.search) return apiJson({ error: 'Not found.' }, 404);
+      let id: string;
+      try { id = decodeURIComponent(match[1]); }
+      catch { return apiJson({ error: 'Invalid catalogue ID.' }, 400); }
+      if (!UUID_PATTERN.test(id)) return apiJson({ error: 'Invalid catalogue ID.' }, 400);
+      response = await buildDetailResponse(id, config, this.env);
+    }
+
+    if (request.headers.has('Authorization')) {
+      response = responseWithHeader(response, 'Cache-Control', 'no-store');
+    } else {
+      response = addPublicCacheTag(request, response);
+    }
+    return request.method === 'HEAD' ? new Response(null, response) : response;
+  }
+
+  async purgeCatalogueCache(): Promise<{ success: boolean }> {
+    if (!this.ctx.cache) return { success: false };
+    return this.ctx.cache.purge({ tags: [PUBLIC_CACHE_TAG] });
+  }
 }
 
 function pageCacheKey(pathname: string, buildId: string) {
@@ -488,11 +540,12 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
     if (!ctx.cache) {
       return apiJson({ error: 'Global cache invalidation is unavailable; cached content will expire automatically.' }, 503);
     }
-    const [_, purgeResult] = await Promise.all([
+    const [_, purgeResult, cataloguePurgeResult] = await Promise.all([
       Promise.all([...keyUrls].map((url) => caches.default.delete(new Request(url, { method: 'GET' })))),
       ctx.cache.purge({ tags: [PUBLIC_CACHE_TAG] }),
+      catalogueCacheBinding(ctx).purgeCatalogueCache(),
     ]);
-    if (!purgeResult.success) {
+    if (!purgeResult.success || !cataloguePurgeResult.success) {
       return apiJson({ error: 'Global cache invalidation failed; cached content will expire automatically.' }, 503);
     }
   } catch {
@@ -519,22 +572,14 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
 
   if (pathname === '/api/catalogue') {
     if (url.search) return apiJson({ error: 'Unsupported query parameters.' }, 400);
-    const cacheKey = pageCacheKey('/api/catalogue', env.DEPLOYMENT?.id || 'local');
-    return cachedPublicResponse(request, cacheKey, () => buildCatalogueResponse(config), ctx);
+    const response = await catalogueCacheBinding(ctx).fetch(request);
+    return addPublicCacheTag(request, response);
   }
 
   if (pathname === '/api/catalogue/search-index') {
     if (url.search) return apiJson({ error: 'Unsupported query parameters.' }, 400);
-    const cacheKey = pageCacheKey('/api/catalogue/search-index', env.DEPLOYMENT?.id || 'local');
-    return cachedPublicResponse(request, cacheKey, async () => {
-      const rows = await fetchCatalogue(HACK_SEARCH_FIELDS, config);
-      const index = rows.map((row) => ({ id: row.id, description: row.description || '' }));
-      const fallback = isFallbackCatalogue(rows);
-      return apiJson(index, 200, {
-        'Cache-Control': fallback ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL,
-        ...(fallback ? { 'X-PokeSmith-Snapshot-Fallback': '1' } : {}),
-      });
-    }, ctx);
+    const response = await catalogueCacheBinding(ctx).fetch(request);
+    return addPublicCacheTag(request, response);
   }
 
   if (pathname === '/api/catalogue/search') {
@@ -544,7 +589,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     }
     const query = normalizeSearch(queryValues[0]);
     if (!query) return apiJson({ error: 'Invalid search query.' }, 400);
-    const { index } = await cachedDescriptionIndex(request, config, ctx, env.DEPLOYMENT?.id || 'local');
+    const { index } = await cachedDescriptionIndex(request, ctx);
     const ids = index.filter((row) => normalizeSearch(row.description).includes(query)).map((row) => row.id);
     return apiJson({ ids }, 200, { 'Cache-Control': 'no-store' });
   }
@@ -556,8 +601,8 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     try { id = decodeURIComponent(detailApi[1]); }
     catch { return apiJson({ error: 'Invalid catalogue ID.' }, 400); }
     if (!UUID_PATTERN.test(id)) return apiJson({ error: 'Invalid catalogue ID.' }, 400);
-    const cacheKey = pageCacheKey(`/api/catalogue/${encodeURIComponent(id)}`, env.DEPLOYMENT?.id || 'local');
-    return cachedPublicResponse(request, cacheKey, () => buildDetailResponse(id, config, env), ctx);
+    const response = await catalogueCacheBinding(ctx).fetch(request);
+    return addPublicCacheTag(request, response);
   }
 
   if (pathname === '/feed.xml' || pathname === '/api/feed') {
@@ -600,7 +645,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
   const needsCatalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname);
-  const catalogue = needsCatalogue ? await cachedCatalogueRows(request, config, env, ctx) : null;
+  const catalogue = needsCatalogue ? await cachedCatalogueRows(request, ctx) : null;
   const rows = catalogue?.rows ?? null;
   const snapshot = (snapshots.pages as Record<string, string>)[pathname];
   const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
@@ -626,7 +671,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     if (id) {
       let detail: PublicHack | null = null;
       try {
-        const cached = await cachedDetail(request, id, config, env, ctx);
+        const cached = await cachedDetail(request, id, ctx);
         detail = cached?.detail || null;
         usedStaleDetailSnapshot = cached?.fallback || false;
       } catch (error) {
