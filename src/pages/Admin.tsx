@@ -2,7 +2,8 @@ import PublishingChecklist from "../components/PublishingChecklist";
 import ContentReviewQueue from "../components/ContentReviewQueue";
 import { withReviewedContent } from "../lib/catalogueContent";
 import { catalogueStatic } from "../lib/catalogueStatic";
-import { useState, useEffect } from "react";
+import { saveHackListing } from "../lib/hackUpload";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { supabase } from "../lib/supabase";
 import PageWrapper from "../components/PageWrapper";
@@ -102,6 +103,8 @@ export default function Admin() {
     robots: "noindex, nofollow",
   });
   const [loading, setLoading] = useState(true);
+  const [savingHack, setSavingHack] = useState(false);
+  const savingHackRef = useRef(false);
   const [activeTab, setActiveTab] = useState("hack");
   const [publishNotice, setPublishNotice] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -433,6 +436,7 @@ export default function Admin() {
 
   // 🚀 ADD GAME LISTING
   const uploadHack = async () => {
+    if (savingHackRef.current) return;
     if (!title.trim() || !description.trim()) { alert("Add a game title and an original description before publishing."); return; }
     const links = collectDownloadLinks(downloadLinks, true);
     if (!links) return;
@@ -446,6 +450,8 @@ export default function Admin() {
       alert("Cover image URL must start with https:// (or choose a file instead)");
       return;
     }
+    savingHackRef.current = true;
+    setSavingHack(true);
     try {
       // An uploaded file wins; otherwise the pasted URL is stored as-is.
       let resolvedCover = typedCover;
@@ -459,7 +465,10 @@ export default function Admin() {
           uploadError = e as Error;
         }
         if (uploadError) {
-          alert(`Cover upload failed ❌ (${uploadError.message})`);
+          const timedOut = uploadError.name === "TimeoutError" || uploadError.name === "AbortError";
+          alert(timedOut
+            ? "Cover upload timed out before Supabase confirmed the result. Check the Storage bucket before retrying."
+            : `Cover upload failed ❌ (${uploadError.message})`);
           console.error(uploadError);
           return;
         }
@@ -470,7 +479,7 @@ export default function Admin() {
 
       let insertError: Error | null = null;
       try {
-        const result = await supabase.from("hacks").insert({
+        await saveHackListing(supabase, {
           title,
           author,
           base_game: baseGame,
@@ -483,18 +492,17 @@ export default function Admin() {
           download_links: links,
           screenshots: prepareScreenshots(screenshots, "Screenshots"),
           features: features.filter((f) => f.trim() !== ""),
-        }).select("id").maybeSingle();
-        insertError = result.error;
-        if (!insertError && !result.data) insertError = new Error("Supabase did not return a created hack record.");
+        });
       } catch (e) {
         insertError = e as Error;
       }
 
       if (insertError) {
-        alert(
-          `Could not save the game listing ❌ (${insertError.message})` +
-          (isMissingColumnError(insertError) ? MISSING_DOWNLOAD_LINKS_SQL : ""),
-        );
+        const timedOut = insertError.name === "TimeoutError" || insertError.name === "AbortError";
+        alert(timedOut
+          ? "Supabase did not confirm the save before the timeout. It may still have been saved; check Existing Hacks before retrying."
+          : `Could not save the game listing ❌ (${insertError.message})` +
+            (isMissingColumnError(insertError) ? MISSING_DOWNLOAD_LINKS_SQL : ""));
         console.error(insertError);
         return;
       }
@@ -510,6 +518,9 @@ export default function Admin() {
     } catch (err) {
       console.error(err);
       alert("Could not save the game listing ❌");
+    } finally {
+      savingHackRef.current = false;
+      setSavingHack(false);
     }
   };
 
@@ -954,8 +965,8 @@ export default function Admin() {
                 + Add Screenshot
               </button>
 
-                <button onClick={uploadHack} className={`${btnCls} mt-6 w-full`}>
-                  Save game listing
+                <button onClick={uploadHack} disabled={savingHack} aria-busy={savingHack} className={`${btnCls} mt-6 w-full disabled:cursor-wait disabled:opacity-60`}>
+                  {savingHack ? "Saving game listing…" : "Save game listing"}
               </button>
             </div>
           </>

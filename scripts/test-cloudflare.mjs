@@ -28,6 +28,7 @@ const databaseCatalogue = catalogue.hacks.map((hack) => ({ ...hack, ...detailsBy
 
 let databaseReads = 0;
 let storageReads = 0;
+let databaseUnavailable = false;
 const database = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/auth/v1/user') {
@@ -41,6 +42,7 @@ const database = createServer((req, res) => {
   }
   if (url.pathname === '/rest/v1/hacks') {
     databaseReads++;
+    if (databaseUnavailable) return;
     const fields = (url.searchParams.get('select') || '').split(',');
     const idFilter = url.searchParams.get('id');
     const rows = databaseCatalogue
@@ -116,6 +118,18 @@ try {
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.match(await response.text(), /noindex, nofollow/);
   }
+
+  databaseUnavailable = true;
+  for (const route of ['/', '/hacks', detailRoute, '/feed.xml', '/sitemap-hacks.xml']) {
+    const response = await get(route, { headers: { Authorization: 'Bearer outage-test' } });
+    assert.equal(response.status, 200, `${route} remains available during a Supabase outage`);
+    const body = await response.text();
+    if (route === '/' || route === '/hacks' || route.startsWith('/hacks/')) {
+      assert.match(body, /<h1/);
+      assert(!body.includes('<div id="root"></div>'));
+    }
+  }
+  databaseUnavailable = false;
 
   const sitemap = await get('/sitemap-hacks.xml');
   assert.match(sitemap.headers.get('Content-Type'), /application\/xml/);
