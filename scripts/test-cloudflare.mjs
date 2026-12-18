@@ -303,6 +303,10 @@ try {
   assert.equal(cachedDuringOutage.status, 200, 'A valid cached public response remains available during a Supabase outage');
   assert.equal(cachedDuringOutage.headers.get('X-PokeSmith-Cache'), 'HIT');
   assert.equal(databaseReads, readsWithWarmCatalogue, 'A cache hit during an outage does not contact Supabase');
+  const detailDuringOutage = await get(`/api/catalogue/${detailHack.id}`, { headers: { Authorization: 'Bearer outage-test' } });
+  assert.equal(detailDuringOutage.status, 200, 'A cold detail API read falls back to a recent deployed detail snapshot');
+  assert.equal(detailDuringOutage.headers.get('Cache-Control'), 'no-store', 'Snapshot detail responses are not cached as fresh data');
+  assert.equal((await detailDuringOutage.json()).title, detailHack.title);
   for (const route of ['/', '/hacks', detailRoute, '/feed.xml', '/sitemap-hacks.xml']) {
     const response = await get(route, { headers: { Authorization: 'Bearer outage-test' } });
     assert.equal(response.status, 200, `${route} remains available during a Supabase outage`);

@@ -203,8 +203,22 @@ async function cachedCatalogueRows(request: Request, config: CatalogueConfig, ct
   return { rows: payload.hacks, fallback: response.headers.get('Cache-Control') === 'no-store' };
 }
 
-async function buildDetailResponse(id: string, config: CatalogueConfig): Promise<Response> {
-  const detail = await fetchHackDetail(id, config);
+async function buildDetailResponse(id: string, config: CatalogueConfig, env: Env): Promise<Response> {
+  let detail: PublicHack | null;
+  try {
+    detail = await fetchHackDetail(id, config);
+  } catch (error) {
+    const snapshotGeneratedAt = Date.parse((snapshots as { generatedAt?: string }).generatedAt || '');
+    if (!Number.isFinite(snapshotGeneratedAt) || Date.now() - snapshotGeneratedAt > MAX_STALE_SNAPSHOT_MS) throw error;
+    try {
+      const snapshotResponse = await env.ASSETS.fetch(new Request(new URL(`/data/hacks/${encodeURIComponent(id)}.json`, API_ORIGIN)));
+      if (!snapshotResponse.ok) throw error;
+      detail = await snapshotResponse.json() as PublicHack;
+    } catch {
+      throw error;
+    }
+    return apiJson(detail, 200, { 'Cache-Control': 'no-store' });
+  }
   if (!detail) return apiJson({ error: 'Game not found.' }, 404);
   return apiJson(detail, 200, { 'Cache-Control': PUBLIC_CACHE_CONTROL });
 }
@@ -232,19 +246,22 @@ async function cachedDescriptionIndex(request: Request, config: CatalogueConfig,
   return { index: index as Array<{ id: string; description: string }>, fallback: response.headers.get('Cache-Control') === 'no-store' };
 }
 
-async function cachedDetail(request: Request, id: string, config: CatalogueConfig, ctx: ExecutionContext) {
+async function cachedDetail(request: Request, id: string, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
   const apiRequest = new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN), {
     headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
   });
   const response = await cachedPublicResponse(
     apiRequest,
     new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN)),
-    () => buildDetailResponse(id, config),
+    () => buildDetailResponse(id, config, env),
     ctx,
   );
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Public detail endpoint failed (${response.status}).`);
-  return await response.json() as PublicHack;
+  return {
+    detail: await response.json() as PublicHack,
+    fallback: response.headers.get('Cache-Control') === 'no-store',
+  };
 }
 
 function pageCacheKey(pathname: string, buildId: string) {
@@ -465,7 +482,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     catch { return apiJson({ error: 'Invalid catalogue ID.' }, 400); }
     if (!UUID_PATTERN.test(id)) return apiJson({ error: 'Invalid catalogue ID.' }, 400);
     const cacheKey = new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN));
-    return cachedPublicResponse(request, cacheKey, () => buildDetailResponse(id, config), ctx);
+    return cachedPublicResponse(request, cacheKey, () => buildDetailResponse(id, config, env), ctx);
   }
 
   if (pathname === '/feed.xml' || pathname === '/api/feed') {
@@ -527,7 +544,9 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     if (id) {
       let detail: PublicHack | null = null;
       try {
-        detail = await cachedDetail(request, id, config, ctx);
+        const cached = await cachedDetail(request, id, config, env, ctx);
+        detail = cached?.detail || null;
+        usedStaleDetailSnapshot = cached?.fallback || false;
       } catch (error) {
         console.error('Live hack detail read failed; trying the deployed detail snapshot.', error instanceof Error ? error.message : 'unknown error');
         const snapshotGeneratedAt = Date.parse((snapshots as { generatedAt?: string }).generatedAt || '');
