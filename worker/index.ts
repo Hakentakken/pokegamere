@@ -18,7 +18,6 @@ import { FEED_URL, renderFeed } from '../server/discovery';
 import { buildSlugIndex, findIdBySlug } from '../src/lib/slug';
 import type { PublicHack } from '../src/lib/catalogue';
 import snapshots from '../server-dist/cloudflare-snapshots.json';
-import { VoteGateway } from './voteGateway';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 export { VoteGateway } from './voteGateway';
 
@@ -30,8 +29,6 @@ type Env = {
   CACHE_PURGE_ADMIN_EMAILS?: string;
   ADMIN_EMAIL?: string;
   VOTE_GATEWAY: DurableObjectNamespace;
-  RATINGS_READ_LIMITER?: RateLimit;
-  RATINGS_WRITE_LIMITER?: RateLimit;
   IMAGE_LIMITER?: RateLimit;
   SITE_PAGE_LIMITER?: RateLimit;
   DEPLOYMENT?: { id: string };
@@ -122,7 +119,6 @@ const API_JSON_HEADERS = {
 const API_ORIGIN = 'https://www.pokesmith.com';
 const MAX_STALE_SNAPSHOT_MS = 7 * 24 * 60 * 60 * 1000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const VALID_REACTIONS = new Set(['love', 'enjoy', 'meh', 'dislike']);
 const PUBLIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=900';
 const PUBLIC_CACHE_TAG = 'pokesmith-public-v1';
 const publicCacheRequests = new Map<string, Promise<Response>>();
@@ -366,66 +362,8 @@ function pageCacheKey(pathname: string, buildId: string) {
   return new Request(cacheUrl, { method: 'GET' });
 }
 
-async function ratingsApi(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  if (url.hostname !== 'www.pokesmith.com' || url.search) return apiJson({ error: 'Not found.' }, 404);
-  if (request.method !== 'GET' && request.method !== 'POST') {
-    return apiJson({ error: 'Method not allowed.' }, 405, { Allow: 'GET, POST' });
-  }
-
-  const isRead = request.method === 'GET' && url.pathname === '/api/ratings/stats';
-  const isWrite = request.method === 'POST' && url.pathname === '/api/ratings/vote';
-  if (!isRead && !isWrite) return apiJson({ error: 'Not found.' }, 404);
-
-  if (isRead) {
-    const origin = request.headers.get('Origin');
-    const fetchSite = request.headers.get('Sec-Fetch-Site');
-    if ((origin && origin !== API_ORIGIN) || (fetchSite && fetchSite !== 'same-origin')) {
-      return apiJson({ error: 'Request origin rejected.' }, 403);
-    }
-  }
-
-  let body: Record<string, unknown> | undefined;
-  if (isWrite) {
-    if (request.headers.get('Origin') !== API_ORIGIN) return apiJson({ error: 'Request origin rejected.' }, 403);
-    if (!(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) {
-      return apiJson({ error: 'Expected JSON.' }, 415);
-    }
-    const contentLength = Number(request.headers.get('Content-Length') || 0);
-    if (contentLength > 1024) return apiJson({ error: 'Request is too large.' }, 413);
-    let rawBody: string;
-    try {
-      rawBody = await readLimitedBody(request, 1024);
-      body = JSON.parse(rawBody) as Record<string, unknown>;
-    } catch {
-      return apiJson({ error: 'Invalid request.' }, 400);
-    }
-    if (!isValidVote(body)) return apiJson({ error: 'Invalid vote.' }, 400);
-  }
-
-  const limiter = isRead ? env.RATINGS_READ_LIMITER : env.RATINGS_WRITE_LIMITER;
-  if (limiter) {
-    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    const { success } = await limiter.limit({ key: ip });
-    if (!success) return apiJson({ error: 'Too many requests. Please wait and try again.' }, 429, { 'Retry-After': '60' });
-  }
-
-  if (!env.VOTE_GATEWAY) return apiJson({ error: 'Ratings are temporarily unavailable.' }, 503);
-  const id = env.VOTE_GATEWAY.idFromName('pokesmith-ratings-global-v1');
-  const gateway = env.VOTE_GATEWAY.get(id);
-  const forwarded = isRead
-    ? new Request('https://vote-gateway/stats', { method: 'GET' })
-    : new Request('https://vote-gateway/vote', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  try {
-    const response = await gateway.fetch(forwarded);
-    return new Response(response.body, { status: response.status, headers: response.headers });
-  } catch {
-    return apiJson({ error: 'Ratings are temporarily unavailable.' }, 503, { 'Retry-After': '60' });
-  }
+function apiJson(body: unknown, status: number, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...API_JSON_HEADERS, ...extraHeaders } });
 }
 
 async function readLimitedBody(request: Request, maxBytes: number): Promise<string> {
@@ -447,18 +385,6 @@ async function readLimitedBody(request: Request, maxBytes: number): Promise<stri
   let offset = 0;
   for (const chunk of chunks) { combined.set(chunk, offset); offset += chunk.byteLength; }
   return new TextDecoder().decode(combined);
-}
-
-function isValidVote(body: Record<string, unknown>): boolean {
-  if (typeof body.hackId !== 'string' || !UUID_PATTERN.test(body.hackId)) return false;
-  if (typeof body.voterId !== 'string' || !UUID_PATTERN.test(body.voterId)) return false;
-  if (body.action === 'rating') return Number.isInteger(body.rating) && Number(body.rating) >= 1 && Number(body.rating) <= 5;
-  if (body.action === 'reaction') return body.reaction === null || (typeof body.reaction === 'string' && VALID_REACTIONS.has(body.reaction));
-  return false;
-}
-
-function apiJson(body: unknown, status: number, extraHeaders: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), { status, headers: { ...API_JSON_HEADERS, ...extraHeaders } });
 }
 
 async function invalidateCatalogueCache(request: Request, env: Env, config: CatalogueConfig, ctx: ExecutionContext): Promise<Response> {
@@ -557,7 +483,13 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
 async function dynamicResponse(request: Request, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
   const url = new URL(request.url);
   const pathname = url.pathname;
-  if (pathname.startsWith('/api/ratings/')) return ratingsApi(request, env);
+  if (pathname.startsWith('/api/ratings/')) {
+    return apiJson(
+      { error: 'Community ratings are no longer available.' },
+      410,
+      { 'Cache-Control': request.method === 'GET' ? 'public, max-age=3600, s-maxage=86400' : 'no-store' },
+    );
+  }
   if (pathname === '/api/cache/catalogue-invalidate') return invalidateCatalogueCache(request, env, config, ctx);
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
   if (pathname === '/index.html') return new Response(null, { status: 301, headers: { Location: '/' + url.search } });

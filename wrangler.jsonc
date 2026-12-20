@@ -30,12 +30,9 @@
     { "tag": "v1", "new_sqlite_classes": ["VoteGateway"] }
   ],
   "vars": {
-    "PUBLIC_CATALOGUE_MODE": "live",
-    "RATINGS_READ_MODE": "live"
+    "PUBLIC_CATALOGUE_MODE": "live"
   },
   "ratelimits": [
-    { "name": "RATINGS_READ_LIMITER", "namespace_id": "713001", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RATINGS_WRITE_LIMITER", "namespace_id": "713002", "simple": { "limit": 6, "period": 60 } },
     { "name": "IMAGE_LIMITER", "namespace_id": "713003", "simple": { "limit": 120, "period": 60 } },
     { "name": "SITE_PAGE_LIMITER", "namespace_id": "713004", "simple": { "limit": 120, "period": 60 } }
   ],
