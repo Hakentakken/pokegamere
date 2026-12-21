@@ -69,7 +69,11 @@ export default function Patcher() {
   const [hacks, setHacks] = useState<HackRow[]>([]);
   const [hackId, setHackId] = useState("");
   const selectedHack = hacks.find((h) => h.id === hackId) ?? null;
-  const [selectedDownloadLink, setSelectedDownloadLink] = useState<string | null>(null);
+  const [downloadLinkResult, setDownloadLinkResult] = useState<{ hackId: string; link: string | null }>({
+    hackId: "",
+    link: null,
+  });
+  const selectedDownloadLink = selectedHack?.id === downloadLinkResult.hackId ? downloadLinkResult.link : null;
 
   // The engine callbacks are bound once, so they read the latest selection
   // through a ref instead of a stale closure.
@@ -159,13 +163,13 @@ export default function Patcher() {
   }, []);
 
   useEffect(() => {
+    if (!selectedHack) return;
     let alive = true;
-    setSelectedDownloadLink(null);
-    if (!selectedHack) return () => { alive = false; };
+    const selectedId = selectedHack.id;
 
-    catalogueStatic.getHackDetail(selectedHack.id)
+    catalogueStatic.getHackDetail(selectedId)
       .then((detail) => {
-        if (alive) setSelectedDownloadLink(detail?.download_link || null);
+        if (alive) setDownloadLinkResult({ hackId: selectedId, link: detail?.download_link || null });
       })
       .catch((error) => console.warn("Could not load the selected hack's cached source link.", error));
 

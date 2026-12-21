@@ -273,6 +273,7 @@ async function main() {
   try {
     liveCatalogue = await fetchCatalogueFromDatabase();
   } catch (error) {
+    if (process.env.POKESMITH_CATALOGUE_REQUIRE_LIVE === "1") throw error;
     if (!previous || previous.hacks.length < MIN_EXPECTED_HACKS) throw error;
     console.warn(
       "Supabase catalogue export failed; keeping the previously validated public snapshot.",

@@ -23,7 +23,7 @@ function clientFor(result) {
               return this;
             },
             select(columns) {
-              assert.equal(columns, 'id');
+              assert.equal(columns, 'id,created_at');
               return { maybeSingle: async () => result };
             },
           };
@@ -34,10 +34,14 @@ function clientFor(result) {
 }
 
 const payload = { title: 'Upload check' };
-assert.equal(await saveHackListing(clientFor({ data: { id: 'hack-id' }, error: null }), payload), 'hack-id');
+assert.deepEqual(await saveHackListing(clientFor({ data: { id: 'hack-id', created_at: '2026-01-01T00:00:00Z' }, error: null }), payload), {
+  id: 'hack-id',
+  created_at: '2026-01-01T00:00:00Z',
+});
 const denied = Object.assign(new Error('row-level security denied insert'), { code: '42501' });
 await assert.rejects(saveHackListing(clientFor({ data: null, error: denied }), payload), error => error === denied);
 await assert.rejects(saveHackListing(clientFor({ data: null, error: null }), payload), /did not confirm the created hack record/);
 await assert.rejects(saveHackListing(clientFor({ data: { id: '' }, error: null }), payload), /did not confirm the created hack record/);
+await assert.rejects(saveHackListing(clientFor({ data: { id: 'hack-id' }, error: null }), payload), /did not confirm the created hack timestamp/);
 
 console.log('PASS: admin save only resolves with a confirmed inserted row ID; backend errors and empty responses stay failures.');

@@ -15,7 +15,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const { pathToFileURL } = await import('node:url');
     const { render } = await import(pathToFileURL(renderer).href);
     const pathname = new URL(req.url || '/', 'https://www.pokesmith.com').pathname;
-    const catalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname) ? await fetchCatalogue() : null;
+    const catalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname)
+      ? await fetchCatalogue(undefined, { snapshotOnly: true })
+      : null;
     const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
     if (catalogue && detailRoute) {
       const param = decodeURIComponent(detailRoute[1]);
@@ -25,7 +27,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         : findIdBySlug(index, catalogue, param);
       const rowIndex = catalogue.findIndex((row) => row.id === id);
       if (id && rowIndex >= 0) {
-        const detail = await fetchHackDetail(id);
+        const detail = await fetchHackDetail(id, { snapshotOnly: true });
         if (detail) catalogue[rowIndex] = { ...catalogue[rowIndex], ...detail, detail_loaded: true };
       }
     }
@@ -40,7 +42,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
     res.writeHead(result.status, {
       'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': result.status === 200 && !/^\/(admin|login)/.test(req.url || '') ? 'public, max-age=0, s-maxage=60' : 'no-store',
+      'Cache-Control': result.status === 200 && !/^\/(admin|login)/.test(req.url || '')
+        ? 'public, max-age=0, s-maxage=900, stale-while-revalidate=86400'
+        : 'no-store',
     });
     res.end(req.method === 'HEAD' ? undefined : html);
   } catch (error) {

@@ -7,7 +7,14 @@ const supabaseFetch: typeof fetch = (input, init) => {
   const controller = new AbortController();
   const originalSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
   const requestUrl = input instanceof Request ? input.url : String(input);
-  const timeoutMs = requestUrl.includes("/auth/v1/") ? 15_000 : 45_000;
+  const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+  const timeoutMs = requestUrl.includes("/auth/v1/")
+    ? 15_000
+    : requestUrl.includes("/storage/v1/")
+      ? 30_000
+      : requestUrl.includes("/rest/v1/") && method !== "GET" && method !== "HEAD"
+        ? 15_000
+        : 8_000;
   const forwardAbort = () => controller.abort(originalSignal?.reason);
   if (originalSignal?.aborted) forwardAbort();
   else originalSignal?.addEventListener("abort", forwardAbort, { once: true });

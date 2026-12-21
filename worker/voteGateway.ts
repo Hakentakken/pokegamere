@@ -13,7 +13,7 @@ const JSON_HEADERS = {
 
 /** Keeps the existing image-origin budget endpoint without rating RPCs. */
 export class VoteGateway implements DurableObject {
-  constructor(private readonly state: DurableObjectState, _env: unknown) {}
+  constructor(private readonly state: DurableObjectState) {}
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);

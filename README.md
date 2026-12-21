@@ -5,28 +5,33 @@ React 19 + TypeScript + Vite + Tailwind CSS, backed by **Supabase** (auth, datab
 ## Cloudflare Worker deployment (Free tier)
 
 `wrangler.jsonc` names `worker/index.ts` as the Worker entry point and serves
-Static Assets from `dist/`. `wrangler deploy` publishes the Worker. The existing
-Vercel files are retained as a legacy fallback and read live hack rows from
-Supabase as well.
+Static Assets from `dist/`. `wrangler deploy` publishes the Worker. The Vercel
+functions remain a fallback and use the same bundled snapshot.
 
 ```bash
-npm run build              # authenticated CLI export, generate sitemaps and build assets
+npm run build:cloudflare   # build from the bundled snapshot; no database query
 npm run check:cloudflare   # snapshot, Worker type-check and local workerd check
 npm run preview:cloudflare # local Worker preview
-npm run deploy:cloudflare  # export, build, check and deploy with Wrangler
+npm run deploy:cloudflare  # safe snapshot build, check and deploy
+npm run deploy:cloudflare:refresh # lock down anon access, export current data, check and deploy
 ```
 
-The export uses the authenticated Supabase CLI and writes fallback JSON files
-to `public/data/`. Cloudflare reads hack cards and detail records from the live
-`public.hacks` table, then caches rendered pages at the edge for 60 seconds.
-The browser refreshes the hack catalogue directly from Supabase, listens for
-database changes, and rechecks visible tabs every 30 seconds. It falls back to
-the saved JSON if a live read fails. The anon role receives SELECT only on
-public catalogue columns; `patch_file` stays private and RLS remains enabled.
-Apply `supabase/public-hacks-read.sql` to a new project before deploying this
-version. Hack additions, edits, and deletions no longer require a build or
-deployment. The RSS feed and hack sitemap read the live catalogue as well.
-Cheats and emulators continue to use the saved export.
+Public pages, feeds, search indexes, and the Vercel fallback use generated files
+under `public/data/`; page requests do not query Supabase. The browser anon key
+is used for authentication and authenticated admin actions. Do not grant anon
+role table reads: that lets callers bypass Cloudflare's cache and limits.
+`npm run db:lockdown` applies the idempotent SQL in
+`supabase/disable-ratings-api.sql`, which revokes public/anon API grants, drops
+the retired rating RPCs, and removes the unused hacks Realtime publication.
+The Worker limits catalogue API reads to 30 per IP per minute, public page
+reads to 60 per IP per minute, and image reads to 120 per IP per minute.
+Cloudflare enforces these counters approximately within each edge location.
+
+Admin writes persist to Supabase immediately. Public pages update after
+`npm run deploy:cloudflare:refresh`, which first applies the lockdown, then
+exports the catalogue through the authenticated Supabase CLI and deploys a new
+snapshot. If Supabase is unavailable, `npm run deploy:cloudflare` can still
+deploy application changes without contacting the database.
 
 After changing the app itself, use the normal Cloudflare deployment command to
 publish that code. Routine game-listing edits in `/admin` do not trigger a deployment.
@@ -48,13 +53,15 @@ are ignored by Git.
 
 The canonical host is `https://www.pokesmith.com`. Wrangler owns the Worker routes and hostname redirects; deploy through `npm run deploy:cloudflare`.
 
-`src/lib/catalogueStatic.ts` loads the committed JSON under `public/data/` as a fallback. `src/lib/liveCatalogue.ts` refreshes hack rows from Supabase in the browser on page load and after admin changes. `server/catalogue.ts`, the Worker snapshots, and the Vercel fallback still use the static files for server rendering. The RSS feed and generated sitemap still require an export and deploy to include catalogue changes.
+`src/lib/catalogueStatic.ts` loads the catalogue through Cloudflare. The Worker
+and Vercel fallback serve the deployed snapshot. Catalogue edits require the
+refresh deployment command above; no browser Realtime subscription is used.
 
 The export also generates `public/sitemap.xml` and `public/sitemap-hacks.xml`. Public HTML and sitemap responses use a ten-minute edge cache; the RSS feed is served from static data. Keep published titles stable: slugs are derived from titles, and a title edit changes the URL. When renaming a published game, preserve its old slug in `LEGACY_HACK_SLUGS` in `src/lib/slug.ts`, mapped to the same record ID. Server requests return a permanent redirect for legacy UUID URLs, while deleted records remain 404.
 
 The patcher implementation and assets are retained, but its public route is removed. `/patcher` returns a noindexed 404, including for direct visits; navigation and sitemaps do not link to it.
 
-Run `npm run audit:availability` for a point-in-time check of sitemap URLs, rendered content, canonicals and indexing directives. Results are saved to `reports.local/availability-audit.json`; this does not prove Google indexing. `npm run audit:content` identifies catalogue entries needing editorial attention. The optional live-DB checks `check:db`, `check:images` and `check:ui` require an explicit `--allow-prod` argument and are not part of the build.
+Run `npm run audit:availability` for a point-in-time check of sitemap URLs, rendered content, canonicals and indexing directives. Results are saved to `reports.local/availability-audit.json`; this does not prove Google indexing. `npm run audit:content` identifies catalogue entries needing editorial attention. `npm run check:db` is a single read-only `SELECT 1` through the authenticated Supabase CLI; it is not part of the build.
 
 After deploying a catalogue update, submit the two sitemap URLs once through Search Console if needed. Google chooses when to crawl and index pages; no indexing request or successful build guarantees inclusion. No per-game notification endpoint runs from Admin, and no browser code contains a Cloudflare API token or starts a deployment.
 
@@ -98,9 +105,9 @@ After deployment has been verified, submit the two existing sitemap URLs using S
 
 The `audit` command inspects every canonical URL in both current live sitemaps and saves per-URL results to the git-ignored `reports.local/indexing-audit.json`. It also checks game links in the catalogue HTML. It reads Google's historical index records; it does **not** request indexing or perform Google's live test. Missing sitemap associations in inspection results are recorded separately from actual sitemap membership. An inspection error is never counted as a non-indexed page.
 
-Hack changes saved in `/admin` appear in the browser catalogue from Supabase without a deploy; server-rendered pages refresh within about a minute. Google chooses when to crawl and index URLs; no per-game submission is needed, and no build or indexing request guarantees inclusion. Keep Google credentials out of the admin frontend.
+Hack changes saved in `/admin` persist to Supabase. Public pages use a deployed snapshot, so publish edits with `npm run deploy:cloudflare:refresh` after Supabase is responsive. Google chooses when to crawl and index URLs; no per-game submission is needed, and no build or indexing request guarantees inclusion. Keep Google credentials out of the admin frontend.
 
-`/feed.xml` and `/sitemap-hacks.xml` read the live hack catalogue. The general `/sitemap.xml` and static cheat/emulator data are refreshed by the next export.
+`/feed.xml` and `/sitemap-hacks.xml` use the deployed snapshot, as do the general sitemap and static cheat/emulator data. A refresh deployment updates them together.
 
 ### Editorial and launch checks
 
@@ -124,7 +131,7 @@ npm run dev        # start dev server → http://localhost:5173
 npm run build      # export static data with Supabase CLI, type-check and build to dist/
 npm run preview    # serve the production build
 npm run lint       # eslint
-npm run check:db -- --allow-prod      # verify Supabase connection and schema
+npm run check:db                     # one read-only SELECT 1 health check
 npm run check:images -- --allow-prod  # check image helpers against real URLs
 npm run check:ui -- --allow-prod      # render pages with live catalogue rows
 ```
@@ -137,9 +144,11 @@ Copy `.env.example` to `.env` and fill in your Supabase project values
 | Variable | Description |
 | --- | --- |
 | `VITE_SUPABASE_URL` | e.g. `https://<project-ref>.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | public browser key; hack reads are limited by column grants and RLS |
+| `VITE_SUPABASE_ANON_KEY` | public browser key for Auth and authenticated admin operations |
 
-`.env` is git-ignored — never commit real keys. The public app reads public hack columns with the anon key under RLS and sends ratings through a capped Cloudflare Worker. Catalogue export during a build uses the Supabase CLI's authenticated, read-only database access, so run `supabase login` first or set `SUPABASE_PROJECT_REF` if the project ref cannot be read from the URL. Never put the `service_role` key in the browser or build environment.
+`.env` is git-ignored — never commit keys. Catalogue exports use the Supabase
+CLI's authenticated, read-only database access, so run `supabase login` first.
+Never put the `service_role` key in the browser or build environment.
 
 The Supabase client is created in `src/lib/supabase.ts`.
 

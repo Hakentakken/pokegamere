@@ -10,7 +10,6 @@ import {
   HACK_FIELDS,
   HACK_FEED_FIELDS,
   HACK_SEARCH_FIELDS,
-  HACK_SITEMAP_FIELDS,
   isFallbackCatalogue,
   type CatalogueConfig,
 } from '../server/catalogue';
@@ -30,6 +29,7 @@ type Env = {
   ADMIN_EMAIL?: string;
   VOTE_GATEWAY: DurableObjectNamespace;
   IMAGE_LIMITER?: RateLimit;
+  CATALOGUE_API_LIMITER?: RateLimit;
   SITE_PAGE_LIMITER?: RateLimit;
   DEPLOYMENT?: { id: string };
 };
@@ -45,8 +45,6 @@ function catalogueCacheBinding(ctx: ExecutionContext): CatalogueCacheBinding {
 
 const htmlTemplate = template.replace(/<title>[\s\S]*?<\/title>/, '')
   .replace(/<meta\s+name="description"[\s\S]*?\/>/, '');
-const xmlEscape = (value: string) => value.replace(/[&<>"']/g,
-  char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]!);
 
 const IMAGE_CACHE_CONTROL = 'public, max-age=31536000, s-maxage=31536000, immutable';
 
@@ -171,7 +169,7 @@ async function cachedPublicResponse(
       const tagged = responseWithHeader(response, 'Cache-Tag', PUBLIC_CACHE_TAG);
       const cacheWrite = caches.default.put(cacheKey, tagged.clone()).catch(() => undefined);
       ctx.waitUntil(cacheWrite);
-      return cacheWrite.then(() => tagged);
+      return tagged;
     }
     return response;
   });
@@ -323,24 +321,27 @@ export class CatalogueCache extends WorkerEntrypoint<Env> {
       key: this.env.SUPABASE_ANON_KEY || publicBackend.key,
       snapshotOnly: this.env.PUBLIC_CATALOGUE_MODE === 'snapshot',
     };
-    let response: Response;
-    if (url.pathname === '/api/catalogue') {
-      response = url.search
-        ? apiJson({ error: 'Unsupported query parameters.' }, 400)
-        : await buildCatalogueResponse(config);
-    } else if (url.pathname === '/api/catalogue/search-index') {
-      response = url.search
-        ? apiJson({ error: 'Unsupported query parameters.' }, 400)
-        : await buildDescriptionIndexResponse(config);
-    } else {
+    const build = async () => {
+      if (url.pathname === '/api/catalogue') {
+        return url.search
+          ? apiJson({ error: 'Unsupported query parameters.' }, 400)
+          : buildCatalogueResponse(config);
+      }
+      if (url.pathname === '/api/catalogue/search-index') {
+        return url.search
+          ? apiJson({ error: 'Unsupported query parameters.' }, 400)
+          : buildDescriptionIndexResponse(config);
+      }
       const match = url.pathname.match(/^\/api\/catalogue\/([^/]+)$/);
       if (!match || url.search) return apiJson({ error: 'Not found.' }, 404);
       let id: string;
       try { id = decodeURIComponent(match[1]); }
       catch { return apiJson({ error: 'Invalid catalogue ID.' }, 400); }
       if (!UUID_PATTERN.test(id)) return apiJson({ error: 'Invalid catalogue ID.' }, 400);
-      response = await buildDetailResponse(id, config, this.env);
-    }
+      return buildDetailResponse(id, config, this.env);
+    };
+    const cacheKey = pageCacheKey(url.pathname, this.env.DEPLOYMENT?.id || 'local');
+    let response = await cachedPublicResponse(request, cacheKey, build, this.ctx);
 
     if (request.headers.has('Authorization')) {
       response = responseWithHeader(response, 'Cache-Control', 'no-store');
@@ -463,11 +464,11 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
   publicCacheEpoch++;
   for (const key of keyUrls) publicCacheRequests.delete(key);
   try {
+    await Promise.all([...keyUrls].map((url) => caches.default.delete(new Request(url, { method: 'GET' }))));
     if (!ctx.cache) {
-      return apiJson({ error: 'Global cache invalidation is unavailable; cached content will expire automatically.' }, 503);
+      return apiJson({ invalidated: true, globalCache: false }, 200, { 'Cache-Control': 'no-store' });
     }
-    const [_, purgeResult, cataloguePurgeResult] = await Promise.all([
-      Promise.all([...keyUrls].map((url) => caches.default.delete(new Request(url, { method: 'GET' })))),
+    const [purgeResult, cataloguePurgeResult] = await Promise.all([
       ctx.cache.purge({ tags: [PUBLIC_CACHE_TAG] }),
       catalogueCacheBinding(ctx).purgeCatalogueCache(),
     ]);
@@ -477,7 +478,7 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
   } catch {
     return apiJson({ error: 'Cache invalidation failed; cached content will expire automatically.' }, 503);
   }
-  return apiJson({ invalidated: true }, 200, { 'Cache-Control': 'no-store' });
+  return apiJson({ invalidated: true, globalCache: true }, 200, { 'Cache-Control': 'no-store' });
 }
 
 async function dynamicResponse(request: Request, config: CatalogueConfig, env: Env, ctx: ExecutionContext) {
@@ -551,26 +552,12 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     }, ctx);
   }
   if (pathname === '/sitemap-hacks.xml' || pathname === '/api/sitemap-hacks') {
-    const cacheKey = pageCacheKey(pathname, env.DEPLOYMENT?.id || 'local');
-    return cachedPublicResponse(request, cacheKey, async () => {
-      const rows = await fetchCatalogue(HACK_SITEMAP_FIELDS, config);
-      const index = buildSlugIndex(rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })));
-      const entries = rows.map(row => {
-        const slug = index.get(String(row.id));
-        if (!slug) return '';
-        const date = row.created_at && Number.isFinite(Date.parse(row.created_at))
-          ? `<lastmod>${new Date(row.created_at).toISOString().slice(0, 10)}</lastmod>` : '';
-        return `<url><loc>https://www.pokesmith.com/hacks/${xmlEscape(slug)}</loc>${date}</url>`;
-      });
-      const fallback = isFallbackCatalogue(rows);
-      return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`, {
-        headers: {
-          'Content-Type': 'application/xml; charset=utf-8',
-          'Cache-Control': fallback ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL,
-          ...(fallback ? { 'X-PokeSmith-Snapshot-Fallback': '1' } : {}),
-        },
-      });
-    }, ctx);
+    const asset = await env.ASSETS.fetch(new Request(new URL('/sitemap-hacks.xml', request.url)));
+    if (!asset.ok) return new Response('Sitemap unavailable.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    const headers = new Headers(asset.headers);
+    headers.set('Content-Type', 'application/xml; charset=utf-8');
+    headers.set('Cache-Control', PUBLIC_CACHE_CONTROL);
+    return addPublicCacheTag(request, new Response(asset.body, { status: asset.status, headers }));
   }
   if (pathname.startsWith('/api/') || pathname.startsWith('/_render/') || /\.[a-zA-Z0-9]+$/.test(pathname)
     || pathname.startsWith('/assets/') || pathname.startsWith('/rom-patcher-js/') || pathname.startsWith('/webapp/')) {
@@ -638,9 +625,19 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.href, 301);
     }
-    const pageRequest = ['GET', 'HEAD'].includes(request.method)
-      && !url.pathname.startsWith('/api/')
+    const safeRead = ['GET', 'HEAD'].includes(request.method);
+    const apiRequest = safeRead && url.pathname.startsWith('/api/');
+    if (apiRequest && env.CATALOGUE_API_LIMITER) {
+      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      const { success } = await env.CATALOGUE_API_LIMITER.limit({ key: ip });
+      if (!success) return new Response('API request limit reached. Please wait and try again.', {
+        status: 429,
+        headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
+      });
+    }
+    const pageRequest = safeRead
       && !url.pathname.startsWith('/img/')
+      && !url.pathname.startsWith('/api/')
       && (!/\.[a-zA-Z0-9]+$/.test(url.pathname) || url.pathname === '/index.html' || url.pathname.startsWith('/_render/'));
     if (pageRequest && env.SITE_PAGE_LIMITER) {
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';

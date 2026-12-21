@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const HACK_SAVE_TIMEOUT_MS = 20_000;
+const HACK_SAVE_TIMEOUT_MS = 15_000;
 
 export async function saveHackListing(
   client: SupabaseClient,

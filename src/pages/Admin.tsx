@@ -1,9 +1,6 @@
 import PublishingChecklist from "../components/PublishingChecklist";
 import ContentReviewQueue from "../components/ContentReviewQueue";
 import { withReviewedContent } from "../lib/catalogueContent";
-import { catalogueStatic } from "../lib/catalogueStatic";
-import { invalidateWorkerCatalogue } from "../lib/catalogueCache";
-import { buildSlugIndex } from "../lib/slug";
 import { saveHackListing } from "../lib/hackUpload";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
@@ -111,17 +108,9 @@ export default function Admin() {
   const [publishNotice, setPublishNotice] = useState("");
   const [loadError, setLoadError] = useState("");
 
-  const showPublishReminder = (
-    action: "saved" | "deleted",
-    resource: "hacks" | "other" = "other",
-    cacheRefreshed = true,
-  ) => {
+  const showPublishReminder = (action: "saved" | "deleted") => {
     const verb = action === "deleted" ? "Deleted" : "Saved";
-    setPublishNotice(resource === "hacks"
-      ? cacheRefreshed
-        ? `${verb} in Supabase. The shared public cache was cleared; public pages refresh on their next request.`
-        : `${verb} in Supabase, but global cache invalidation failed. Cached public pages may take up to fifteen minutes to update.`
-      : `${verb} in Supabase. Run npm run deploy:cloudflare locally to publish the updated catalogue.`);
+    setPublishNotice(`${verb} in Supabase. Public pages use a bundled catalogue; run npm run deploy:cloudflare:refresh after Supabase is responsive to publish this change.`);
   };
 
   const [hacks, setHacks] = useState<PublicHack[]>([]);
@@ -257,18 +246,15 @@ export default function Admin() {
     if (table === 'hacks') {
       setHacks(hacks.filter(h => h.id !== id));
       setHacksCount(hacksCount - 1);
-      const oldSlug = buildSlugIndex(hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at }))).get(String(id));
-      const cacheRefreshed = await invalidateWorkerCatalogue(String(id), oldSlug ? [oldSlug] : []);
-      catalogueStatic.invalidate();
-      showPublishReminder("deleted", "hacks", cacheRefreshed);
+      showPublishReminder("deleted");
     } else if (table === 'cheats') {
       setCheats(cheats.filter(c => c.id !== id));
       setCheatsCount(cheatsCount - 1);
-      showPublishReminder("deleted", "other");
+      showPublishReminder("deleted");
     } else if (table === 'emulators') {
       setEmulators(emulators.filter(e => e.id !== id));
       setEmulatorsCount(emulatorsCount - 1);
-      showPublishReminder("deleted", "other");
+      showPublishReminder("deleted");
     }
   };
 
@@ -408,23 +394,11 @@ export default function Admin() {
 
       alert("Hack updated ✅");
       setEditingHack(null);
-      const changedId = String(editingHack.id);
-      const oldSlug = buildSlugIndex(hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at }))).get(changedId);
-      const newSlug = buildSlugIndex(hacks.map((hack) => ({
-        id: hack.id,
-        title: hack.id === changedId ? editTitle : hack.title,
-        createdAt: hack.created_at,
-      }))).get(changedId);
-      const cacheRefreshed = await invalidateWorkerCatalogue(
-        changedId,
-        [oldSlug, newSlug].filter((slug): slug is string => Boolean(slug)),
-      );
-      catalogueStatic.invalidate();
       setEditCoverFile(null);
       // Update the hack in local state instead of full refetch
       const updatedHack = hacks.map(h => h.id === editingHack.id ? { ...h, ...payload } : h);
       setHacks(updatedHack);
-      showPublishReminder("saved", "hacks", cacheRefreshed);
+      showPublishReminder("saved");
     } catch (err) {
       console.error(err);
       alert("Update failed ❌");
@@ -538,22 +512,13 @@ export default function Admin() {
       }
 
       const savedHack = withReviewedContent({ ...listingPayload, ...insertedHack } as PublicHack);
-      const insertedSlug = buildSlugIndex([
-        ...hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at })),
-        { id: insertedHack.id, title, createdAt: insertedHack.created_at },
-      ]).get(insertedHack.id);
-      const cacheRefreshed = await invalidateWorkerCatalogue(
-        insertedHack.id,
-        insertedSlug ? [insertedSlug] : [],
-      );
-      catalogueStatic.invalidate();
       alert("Hack saved.");
       setTitle(""); setAuthor(""); setBaseGame(""); setPlatform("");
       setStatus(""); setRating(0); setDescription(""); setCoverFile(null);
       setCoverUrl(""); setDownloadLinks(emptyDownloadFields()); setScreenshots([""]); setFeatures([""]);
       setHacks((current) => [savedHack, ...current]);
       setHacksCount((count) => count + 1);
-      showPublishReminder("saved", "hacks", cacheRefreshed);
+      showPublishReminder("saved");
     } catch (err) {
       console.error(err);
       alert("Could not save the game listing ❌");
