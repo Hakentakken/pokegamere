@@ -12,7 +12,7 @@
     "build:cloudflare:ci": "npm run build:cloudflare && npm run check:cloudflare && npm run check:publishing",
     "check:publishing": "node scripts/test-discovery.mjs",
     "deploy:cloudflare": "npm run build:cloudflare && npm run check:cloudflare && wrangler deploy --no-autoconfig",
-    "deploy:cloudflare:refresh": "npm run db:lockdown && npm run build:cloudflare:refresh && npm run check:cloudflare && npm run check:publishing && wrangler deploy --no-autoconfig",
+    "deploy:cloudflare:refresh": "npm run build:cloudflare:refresh && npm run check:cloudflare && npm run check:publishing && wrangler deploy --no-autoconfig",
     "db:lockdown": "npx supabase db query --remote=rpznamshbijuoagakrye --file supabase/disable-ratings-api.sql --yes",
     "check:cloudflare": "node scripts/build-cloudflare-snapshots.mjs && tsc -p tsconfig.worker.json && node scripts/test-hack-upload.mjs && node scripts/test-cloudflare.mjs",
     "preview:cloudflare": "wrangler dev --local --infer-origin-from-routes=false",

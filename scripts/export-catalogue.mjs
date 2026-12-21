@@ -81,13 +81,16 @@ async function fetchCatalogueFromDatabase() {
   await mkdir(path.dirname(queryPath), { recursive: true });
   await writeFile(queryPath, query, "utf8");
   try {
-    const command = process.platform === "win32" ? "npx.cmd" : "npx";
-    const { stdout } = await execFileAsync(command, [
-      "supabase", "db", "query", `--remote=${projectRef}`, "--read-only", "--output-format", "json", "--file", queryPath,
-    ], {
+    const configuredCliCommand = process.env.SUPABASE_CLI_COMMAND;
+    const command = configuredCliCommand || (process.platform === "win32" ? "npx.cmd" : "npx");
+    const cliArguments = [
+      "db", "query", `--remote=${projectRef}`, "--read-only", "--output-format", "json", "--file", queryPath,
+    ];
+    if (!configuredCliCommand) cliArguments.unshift("supabase");
+    const { stdout } = await execFileAsync(command, cliArguments, {
       cwd: root,
       windowsHide: true,
-      shell: process.platform === "win32",
+      shell: process.platform === "win32" && !configuredCliCommand,
       maxBuffer: 32 * 1024 * 1024,
       timeout: 15000,
       killSignal: "SIGTERM",

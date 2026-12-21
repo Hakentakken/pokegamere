@@ -131,7 +131,7 @@ export default function Admin() {
 
   const showPublishReminder = (action: "saved" | "deleted") => {
     const verb = action === "deleted" ? "Deleted" : "Saved";
-    setPublishNotice(`${verb} in Supabase. Public pages use a bundled catalogue; run npm run deploy:cloudflare:refresh after Supabase is responsive to publish this change.`);
+    setPublishNotice(`${verb} in Supabase. Public pages use a bundled catalogue. Run the GitHub Actions “Refresh catalogue snapshot” workflow to publish now, or run npm run deploy:cloudflare:refresh locally.`);
   };
 
   const [hacks, setHacks] = useState<PublicHack[]>([]);
