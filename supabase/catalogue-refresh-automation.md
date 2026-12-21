@@ -13,8 +13,17 @@ In GitHub, open **Settings → Secrets and variables → Actions → Repository 
 
 Never put either token in the repository, workflow YAML, or chat. The Cloudflare account ID and Supabase project reference are identifiers, not credentials, and the workflow already contains them.
 
+## Required repository variables
+
+In **Settings > Secrets and variables > Actions > Variables**, add these public build settings:
+
+- `VITE_SUPABASE_URL`: the project URL.
+- `VITE_SUPABASE_PUBLISHABLE_KEY`: the project's publishable key.
+
+These values are embedded in the browser bundle and are public by design. The refresh workflow validates that both exist before building so it cannot deploy a broken login or admin bundle.
+
 ## Enabling and running it
 
-The workflow must be present on `main`, the default branch, and both secrets must be configured before the first run. Scheduled workflows run only from the default branch. The manual **Run workflow** button is useful for publishing a newly added or edited hack immediately. A failed export or check stops before Cloudflare deployment, leaving the current site deployment in place.
+The workflow must be present on `main`, the default branch, and both secrets plus both variables must be configured before the first run. Scheduled workflows run only from the default branch. The manual **Run workflow** button is useful for publishing a newly added or edited hack immediately. A failed export or check stops before Cloudflare deployment, leaving the current site deployment in place.
 
 This repository is public. GitHub automatically disables scheduled workflows after 60 days without repository activity, so check the Actions page and re-enable the schedule if GitHub pauses it ([GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)). The seven-day snapshot age guard remains active; if the credentials expire or every refresh fails for more than seven days, the Worker will return 503 for catalogue endpoints until a fresh snapshot is deployed.

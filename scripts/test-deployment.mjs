@@ -51,6 +51,7 @@ async function get(url, method = 'GET') {
 for (const url of ['/', '/hacks', '/hacks/deployment-test-game', '/about', '/qa', '/privacy']) {
   const res = await get(url);
   assert.equal(res.statusCode, 200, url + ': ' + res.body);
+  assert.equal(res.headers['Strict-Transport-Security'], 'max-age=31536000', url);
   assert.match(res.body, /<h1/);
   assert.match(res.body, /name="robots" content="index, follow"/);
   assert.equal([...res.body.matchAll(/rel="canonical"/g)].length, 1);

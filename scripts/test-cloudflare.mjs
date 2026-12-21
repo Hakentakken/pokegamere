@@ -232,6 +232,7 @@ try {
     assert.equal(response.headers.get('X-Frame-Options'), 'DENY', route);
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', route);
     assert.equal(response.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin', route);
+    assert.equal(response.headers.get('Strict-Transport-Security'), 'max-age=31536000', route);
     if (!route.startsWith('/hacks/')) {
       assert.equal(html, await readFile(`dist${snapshots.pages[route]}`, 'utf8'), `Matches its static snapshot: ${route}`);
     }
