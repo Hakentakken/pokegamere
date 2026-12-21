@@ -12,7 +12,6 @@ import { useSeo } from "../lib/seo";
 import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
 
 import { useCatalogue, catalogueCards, type HackRecord } from "../lib/catalogue";
-// ratings removed;
 import { PLATFORM_GROUPS, platformGroupFor } from "../lib/platforms";
 import { baseGameFamily, matchesBaseGameFamily } from "../lib/baseGameFamilies";
 import { buildSlugIndex } from "../lib/slug";
@@ -65,7 +64,6 @@ const randomRank = (id: string, seed: string) => {
 export default function Hacks() {
   const reduced = useReducedMotionSafe();
   const initial = useCatalogue();
-  // stats removed();
   useSeo({
     title: "Browse Pokémon ROM Hacks",
     description:

@@ -23,6 +23,7 @@ export { VoteGateway } from './voteGateway';
 type Env = {
   ASSETS: Fetcher;
   SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
   SUPABASE_ANON_KEY?: string;
   PUBLIC_CATALOGUE_MODE?: string;
   CACHE_PURGE_ADMIN_EMAILS?: string;
@@ -30,6 +31,7 @@ type Env = {
   VOTE_GATEWAY: DurableObjectNamespace;
   IMAGE_LIMITER?: RateLimit;
   CATALOGUE_API_LIMITER?: RateLimit;
+  CACHE_INVALIDATE_LIMITER?: RateLimit;
   SITE_PAGE_LIMITER?: RateLimit;
   DEPLOYMENT?: { id: string };
 };
@@ -77,15 +79,32 @@ async function cachedImageResponse(request: Request, config: CatalogueConfig, en
     return new Response('Invalid image path', { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  const cacheKey = new Request(new URL(request.url), { method: 'GET' });
+  const cacheKey = new Request(new URL(`/img/${objectPath}`, url.origin), { method: 'GET' });
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
 
   if (!env.VOTE_GATEWAY) return new Response('Image service unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  let imageBudget: Response;
+  try {
+    const gateway = env.VOTE_GATEWAY.get(env.VOTE_GATEWAY.idFromName('public-image-origin'));
+    imageBudget = await gateway.fetch('https://vote-gateway/image-budget', { method: 'POST' });
+  } catch {
+    return new Response('Image service unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (imageBudget.status === 429) {
+    return new Response('The daily image request limit has been reached.', {
+      status: 429,
+      headers: { 'Retry-After': imageBudget.headers.get('Retry-After') || '3600', 'Cache-Control': 'no-store' },
+    });
+  }
+  if (!imageBudget.ok) return new Response('Image service unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+
   const source = new URL(`/storage/v1/object/public/${objectPath}`, config.origin);
   const upstream = await fetch(source, { headers: { Accept: 'image/*' } });
   const contentType = upstream.headers.get('Content-Type') || '';
-  if (!upstream.ok || !contentType.toLowerCase().startsWith('image/')) {
+  const mediaType = contentType.split(';', 1)[0].trim().toLowerCase();
+  const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
+  if (!upstream.ok || !allowedImageTypes.has(mediaType)) {
     if (upstream.status === 404) {
       const missing = new Response('Image unavailable', {
         status: 404,
@@ -134,22 +153,17 @@ function hasSharedCachePolicy(response: Response) {
   return response.status === 200 && ttl > 0 && !/\bno-store\b/i.test(control);
 }
 
-function addPublicCacheTag(request: Request, response: Response) {
-  return !request.headers.has('Authorization') && hasSharedCachePolicy(response)
+function addPublicCacheTag(response: Response) {
+  return hasSharedCachePolicy(response)
     ? responseWithHeader(response, 'Cache-Tag', PUBLIC_CACHE_TAG)
     : response;
 }
 
 async function cachedPublicResponse(
-  request: Request,
   cacheKey: Request,
   build: () => Promise<Response>,
   ctx: ExecutionContext,
 ): Promise<Response> {
-  if (request.headers.has('Authorization')) {
-    return responseWithHeader(await build(), 'Cache-Control', 'no-store');
-  }
-
   const cached = await caches.default.match(cacheKey);
   if (cached) {
     // Workers Cache strips Cache-Tag on Cache API reads. Restore it so the
@@ -218,7 +232,7 @@ async function buildCatalogueResponse(config: CatalogueConfig): Promise<Response
 
 async function buildDescriptionIndexResponse(config: CatalogueConfig): Promise<Response> {
   const rows = await fetchCatalogue(HACK_SEARCH_FIELDS, config);
-  const index = rows.map((row) => ({ id: row.id, description: row.description || '' }));
+  const index = rows.map((row) => ({ id: row.id, normalizedDescription: normalizeSearch(row.description || '') }));
   const fallback = isFallbackCatalogue(rows);
   return apiJson(index, 200, {
     'Cache-Control': fallback ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL,
@@ -226,10 +240,8 @@ async function buildDescriptionIndexResponse(config: CatalogueConfig): Promise<R
   });
 }
 
-async function cachedCatalogueRows(request: Request, ctx: ExecutionContext) {
-  const apiRequest = new Request(new URL('/api/catalogue', API_ORIGIN), {
-    headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
-  });
+async function cachedCatalogueRows(ctx: ExecutionContext) {
+  const apiRequest = new Request(new URL('/api/catalogue', API_ORIGIN));
   const response = await catalogueCacheBinding(ctx).fetch(apiRequest);
   if (!response.ok) throw new Error(`Public catalogue endpoint failed (${response.status}).`);
   const payload = await response.json() as { hacks?: PublicHack[] };
@@ -280,24 +292,20 @@ function normalizeSearch(value: string) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-async function cachedDescriptionIndex(request: Request, ctx: ExecutionContext) {
+async function cachedDescriptionIndex(ctx: ExecutionContext) {
   const indexUrl = new URL('/api/catalogue/search-index', API_ORIGIN);
-  const indexRequest = new Request(indexUrl, {
-    headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
-  });
+  const indexRequest = new Request(indexUrl);
   const response = await catalogueCacheBinding(ctx).fetch(indexRequest);
   if (!response.ok) throw new Error(`Catalogue search index failed (${response.status}).`);
-  const index = await response.json() as Array<{ id?: string; description?: string }>;
-  if (!Array.isArray(index) || index.some((row) => typeof row.id !== 'string' || typeof row.description !== 'string')) {
+  const index = await response.json() as Array<{ id?: string; normalizedDescription?: string }>;
+  if (!Array.isArray(index) || index.some((row) => typeof row.id !== 'string' || typeof row.normalizedDescription !== 'string')) {
     throw new Error('Catalogue search index returned an invalid response.');
   }
-  return { index: index as Array<{ id: string; description: string }>, fallback: response.headers.get('X-PokeSmith-Snapshot-Fallback') === '1' };
+  return { index: index as Array<{ id: string; normalizedDescription: string }>, fallback: response.headers.get('X-PokeSmith-Snapshot-Fallback') === '1' };
 }
 
-async function cachedDetail(request: Request, id: string, ctx: ExecutionContext) {
-  const apiRequest = new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN), {
-    headers: request.headers.has('Authorization') ? { Authorization: request.headers.get('Authorization')! } : undefined,
-  });
+async function cachedDetail(id: string, ctx: ExecutionContext) {
+  const apiRequest = new Request(new URL(`/api/catalogue/${encodeURIComponent(id)}`, API_ORIGIN));
   const response = await catalogueCacheBinding(ctx).fetch(apiRequest);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Public detail endpoint failed (${response.status}).`);
@@ -318,7 +326,7 @@ export class CatalogueCache extends WorkerEntrypoint<Env> {
 
     const config: CatalogueConfig = {
       origin: this.env.SUPABASE_URL || publicBackend.origin,
-      key: this.env.SUPABASE_ANON_KEY || publicBackend.key,
+      key: this.env.SUPABASE_PUBLISHABLE_KEY || this.env.SUPABASE_ANON_KEY || publicBackend.key,
       snapshotOnly: this.env.PUBLIC_CATALOGUE_MODE === 'snapshot',
     };
     const build = async () => {
@@ -341,13 +349,9 @@ export class CatalogueCache extends WorkerEntrypoint<Env> {
       return buildDetailResponse(id, config, this.env);
     };
     const cacheKey = pageCacheKey(url.pathname, this.env.DEPLOYMENT?.id || 'local');
-    let response = await cachedPublicResponse(request, cacheKey, build, this.ctx);
+    let response = await cachedPublicResponse(cacheKey, build, this.ctx);
 
-    if (request.headers.has('Authorization')) {
-      response = responseWithHeader(response, 'Cache-Control', 'no-store');
-    } else {
-      response = addPublicCacheTag(request, response);
-    }
+    response = addPublicCacheTag(response);
     return request.method === 'HEAD' ? new Response(null, response) : response;
   }
 
@@ -423,7 +427,7 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
   const token = authorization.match(/^Bearer ([^\s]{1,4096})$/i)?.[1];
   if (!token) return apiJson({ error: 'Authentication required.' }, 401);
 
-  let user: { email?: string };
+  let user: { email?: string; email_confirmed_at?: string | null };
   try {
     const authUrl = new URL('/auth/v1/user', config.origin);
     const userResponse = await fetch(authUrl, {
@@ -431,11 +435,11 @@ async function invalidateCatalogueCache(request: Request, env: Env, config: Cata
       signal: AbortSignal.timeout(3000),
     });
     if (!userResponse.ok) return apiJson({ error: 'Authentication required.' }, 401);
-    user = await userResponse.json() as { email?: string };
+    user = await userResponse.json() as { email?: string; email_confirmed_at?: string | null };
   } catch {
     return apiJson({ error: 'Authentication service unavailable.' }, 503);
   }
-  if (!user.email || !allowedEmails.includes(user.email.trim().toLowerCase())) {
+  if (!user.email || !user.email_confirmed_at || !allowedEmails.includes(user.email.trim().toLowerCase())) {
     return apiJson({ error: 'Cache invalidation is not authorized.' }, 403);
   }
 
@@ -506,13 +510,13 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
   if (pathname === '/api/catalogue') {
     if (url.search) return apiJson({ error: 'Unsupported query parameters.' }, 400);
     const response = await catalogueCacheBinding(ctx).fetch(request);
-    return addPublicCacheTag(request, response);
+    return addPublicCacheTag(response);
   }
 
   if (pathname === '/api/catalogue/search-index') {
     if (url.search) return apiJson({ error: 'Unsupported query parameters.' }, 400);
     const response = await catalogueCacheBinding(ctx).fetch(request);
-    return addPublicCacheTag(request, response);
+    return addPublicCacheTag(response);
   }
 
   if (pathname === '/api/catalogue/search') {
@@ -522,8 +526,8 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     }
     const query = normalizeSearch(queryValues[0]);
     if (!query) return apiJson({ error: 'Invalid search query.' }, 400);
-    const { index } = await cachedDescriptionIndex(request, ctx);
-    const ids = index.filter((row) => normalizeSearch(row.description).includes(query)).map((row) => row.id);
+    const { index } = await cachedDescriptionIndex(ctx);
+    const ids = index.filter((row) => row.normalizedDescription.includes(query)).map((row) => row.id);
     return apiJson({ ids }, 200, { 'Cache-Control': 'no-store' });
   }
 
@@ -535,12 +539,12 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     catch { return apiJson({ error: 'Invalid catalogue ID.' }, 400); }
     if (!UUID_PATTERN.test(id)) return apiJson({ error: 'Invalid catalogue ID.' }, 400);
     const response = await catalogueCacheBinding(ctx).fetch(request);
-    return addPublicCacheTag(request, response);
+    return addPublicCacheTag(response);
   }
 
   if (pathname === '/feed.xml' || pathname === '/api/feed') {
     const cacheKey = pageCacheKey(pathname, env.DEPLOYMENT?.id || 'local');
-    return cachedPublicResponse(request, cacheKey, async () => {
+    return cachedPublicResponse(cacheKey, async () => {
       const rows = await fetchCatalogue(HACK_FEED_FIELDS, config);
       const fallback = isFallbackCatalogue(rows);
       return new Response(renderFeed(rows), { headers: {
@@ -557,14 +561,14 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     const headers = new Headers(asset.headers);
     headers.set('Content-Type', 'application/xml; charset=utf-8');
     headers.set('Cache-Control', PUBLIC_CACHE_CONTROL);
-    return addPublicCacheTag(request, new Response(asset.body, { status: asset.status, headers }));
+    return addPublicCacheTag(new Response(asset.body, { status: asset.status, headers }));
   }
   if (pathname.startsWith('/api/') || pathname.startsWith('/_render/') || /\.[a-zA-Z0-9]+$/.test(pathname)
     || pathname.startsWith('/assets/') || pathname.startsWith('/rom-patcher-js/') || pathname.startsWith('/webapp/')) {
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
   const needsCatalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname);
-  const catalogue = needsCatalogue ? await cachedCatalogueRows(request, ctx) : null;
+  const catalogue = needsCatalogue ? await cachedCatalogueRows(ctx) : null;
   const rows = catalogue?.rows ?? null;
   const snapshot = (snapshots.pages as Record<string, string>)[pathname];
   const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
@@ -574,7 +578,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       const saved = await env.ASSETS.fetch(new Request(new URL(snapshot, request.url)));
       if (saved.status === 200) return new Response(saved.body, { headers: {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': request.headers.has('Authorization') || (pathname === '/hacks' && url.search)
+        'Cache-Control': (pathname === '/hacks' && url.search)
           ? 'no-store' : catalogue?.fallback ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL,
       } });
     }
@@ -582,7 +586,9 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
   let renderRows = rows;
   let usedStaleDetailSnapshot = false;
   if (rows && detailRoute) {
-    const param = decodeURIComponent(detailRoute[1]);
+    let param: string;
+    try { param = decodeURIComponent(detailRoute[1]); }
+    catch { return new Response('Invalid catalogue path.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }); }
     const index = buildSlugIndex(rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })));
     const id = rows.some((row) => String(row.id) === param)
       ? param
@@ -590,7 +596,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     if (id) {
       let detail: PublicHack | null = null;
       try {
-        const cached = await cachedDetail(request, id, ctx);
+        const cached = await cachedDetail(id, ctx);
         detail = cached?.detail || null;
         usedStaleDetailSnapshot = cached?.fallback || false;
       } catch (error) {
@@ -611,7 +617,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
   return new Response(html, { status: result.status, headers: {
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': result.status === 200 && !request.headers.has('Authorization')
+    'Cache-Control': result.status === 200
       && !(pathname === '/hacks' && url.search) && !/^\/(admin|login)(\/|$)/.test(pathname)
       ? (catalogue?.fallback || usedStaleDetailSnapshot ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL) : 'no-store',
   } });
@@ -623,17 +629,25 @@ export default {
     if (url.hostname === 'pokesmith.com' || (url.hostname === 'www.pokesmith.com' && url.protocol !== 'https:')) {
       url.hostname = 'www.pokesmith.com';
       url.protocol = 'https:';
-      return Response.redirect(url.href, 301);
+      return withSecurityHeaders(Response.redirect(url.href, 301));
     }
     const safeRead = ['GET', 'HEAD'].includes(request.method);
-    const apiRequest = safeRead && url.pathname.startsWith('/api/');
+    const apiRequest = url.pathname.startsWith('/api/');
     if (apiRequest && env.CATALOGUE_API_LIMITER) {
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
       const { success } = await env.CATALOGUE_API_LIMITER.limit({ key: ip });
-      if (!success) return new Response('API request limit reached. Please wait and try again.', {
+      if (!success) return withSecurityHeaders(new Response('API request limit reached. Please wait and try again.', {
         status: 429,
         headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
-      });
+      }));
+    }
+    if (url.pathname === '/api/cache/catalogue-invalidate' && env.CACHE_INVALIDATE_LIMITER) {
+      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      const { success } = await env.CACHE_INVALIDATE_LIMITER.limit({ key: ip });
+      if (!success) return withSecurityHeaders(new Response('Cache invalidation limit reached. Please wait and try again.', {
+        status: 429,
+        headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
+      }));
     }
     const pageRequest = safeRead
       && !url.pathname.startsWith('/img/')
@@ -646,28 +660,37 @@ export default {
     }
     const config = {
       origin: env.SUPABASE_URL || publicBackend.origin,
-      key: env.SUPABASE_ANON_KEY || publicBackend.key,
+      key: env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || publicBackend.key,
       snapshotOnly: env.PUBLIC_CATALOGUE_MODE === 'snapshot',
     };
     // Public catalogue content can run from the bundled snapshot during a database incident.
-    // Analytics cookies must not force every visitor to re-render. Authorization
-    // requests bypass shared caching; admin/login/API responses are never shared.
+    // Analytics cookies must not force every visitor to re-render. Admin, login,
+    // and mutation responses are never shared.
     const cacheable = ['GET', 'HEAD'].includes(request.method)
-      && !request.headers.has('Authorization')
       && !(url.pathname === '/hacks' && url.search)
       && !/^\/(admin|login|api|img)(\/|$)/.test(url.pathname) && url.pathname !== '/feed.xml';
     // Old cached HTML must not refer to asset hashes from an earlier deployment.
     const cacheKey = pageCacheKey(url.pathname, env.DEPLOYMENT?.id || 'local');
     try {
       const response = cacheable
-        ? await cachedPublicResponse(request, cacheKey, () => dynamicResponse(request, config, env, ctx), ctx)
+        ? await cachedPublicResponse(cacheKey, () => dynamicResponse(request, config, env, ctx), ctx)
         : await dynamicResponse(request, config, env, ctx);
-      return request.method === 'HEAD' ? new Response(null, response) : response;
+      return withSecurityHeaders(request.method === 'HEAD' ? new Response(null, response) : response);
     } catch (error) {
       console.error('Request unavailable:', error instanceof Error ? error.message : 'unknown error');
-      return new Response(request.method === 'HEAD' ? null : 'PokeSmith is temporarily unavailable. Please try again shortly.', {
+      return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : 'PokeSmith is temporarily unavailable. Please try again shortly.', {
         status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '300' },
-      });
+      }));
     }
   },
 } satisfies ExportedHandler<Env>;
+
+function withSecurityHeaders(response: Response) {
+  const headers = new Headers(response.headers);
+  headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}

@@ -14,7 +14,6 @@ import { catalogueStatic } from "../lib/catalogueStatic";
 import { DUR, EASE, stagger } from "../lib/motion";
 import { loadRomPatcherWeb, type RpBinFile } from "../lib/romPatcher";
 import { useSeo } from "../lib/seo";
-// ratings panel removed;
 // unlockOnDownload removed;
 
 const STAGES = [

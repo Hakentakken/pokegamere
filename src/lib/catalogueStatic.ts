@@ -59,8 +59,9 @@ const detailCache = new Map<string, { value: HackDetail; fetchedAt: number }>();
 const CATALOGUE_TTL_MS = 5 * 60 * 1000;
 const MAX_STALE_MS = 15 * 60 * 1000;
 const DESCRIPTION_INDEX_TTL_MS = 5 * 60 * 1000;
-type DescriptionIndexRow = { id: string; description: string };
+type DescriptionIndexRow = { id: string; normalizedDescription: string };
 let descriptionIndexCache: { rows: DescriptionIndexRow[]; fetchedAt: number } | null = null;
+const MAX_DETAIL_CACHE_ENTRIES = 40;
 
 const normalizeSearch = (value: string) =>
   value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -125,12 +126,22 @@ export async function getCounts(): Promise<CatalogueData["counts"]> {
 
 export async function getHackDetail(id: string): Promise<HackDetail | null> {
   const cached = detailCache.get(id);
-  if (cached && Date.now() - cached.fetchedAt < CATALOGUE_TTL_MS) return cached.value;
+  if (cached && Date.now() - cached.fetchedAt < CATALOGUE_TTL_MS) {
+    detailCache.delete(id);
+    detailCache.set(id, cached);
+    return cached.value;
+  }
   const generation = catalogueGeneration;
   try {
     const data = await fetchJson<HackDetail>(`/api/catalogue/${encodeURIComponent(id)}`);
     const detail = withReviewedContent(withCreatorHostedMedia(data));
-    if (generation === catalogueGeneration) detailCache.set(id, { value: detail, fetchedAt: Date.now() });
+    if (generation === catalogueGeneration) {
+      detailCache.set(id, { value: detail, fetchedAt: Date.now() });
+      if (detailCache.size > MAX_DETAIL_CACHE_ENTRIES) {
+        const oldestKey = detailCache.keys().next().value;
+        if (oldestKey !== undefined) detailCache.delete(oldestKey);
+      }
+    }
     return detail;
   } catch (requestError) {
     if (requestError instanceof Error && requestError.message.includes("HTTP 404")) return null;
@@ -150,14 +161,14 @@ export async function searchDescriptionIds(query: string): Promise<string[]> {
   if (!cache || Date.now() - cache.fetchedAt >= DESCRIPTION_INDEX_TTL_MS) {
     const response = await fetchJson<DescriptionIndexRow[]>("/api/catalogue/search-index");
     if (!Array.isArray(response) || response.some((row) =>
-      !row || typeof row.id !== "string" || typeof row.description !== "string")) {
+      !row || typeof row.id !== "string" || typeof row.normalizedDescription !== "string")) {
       throw new Error("Cloudflare returned an invalid description search index.");
     }
     cache = { rows: response, fetchedAt: Date.now() };
     descriptionIndexCache = cache;
   }
   return cache.rows
-    .filter((row) => normalizeSearch(row.description).includes(normalizedQuery))
+    .filter((row) => row.normalizedDescription.includes(normalizedQuery))
     .map((row) => row.id);
 }
 

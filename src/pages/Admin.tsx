@@ -19,6 +19,27 @@ type AdminId = string | number;
 type AdminCheat = { id: AdminId; created_at?: string; title: string; game: string; code: string; description: string };
 type AdminEmulator = { id: AdminId; created_at?: string; name: string; platform: string; description: string };
 
+const COVER_IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+};
+const MAX_COVER_FILE_SIZE = 5 * 1024 * 1024;
+
+function coverUploadPath(file: File): string | null {
+  const extension = COVER_IMAGE_EXTENSIONS[file.type.toLowerCase()];
+  if (!extension || file.size > MAX_COVER_FILE_SIZE) return null;
+  const baseName = file.name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\.[^.]*$/, "")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64) || "cover";
+  return `covers/${Date.now()}-${crypto.randomUUID()}-${baseName}.${extension}`;
+}
+
 const emptyDownloadFields = (): DownloadLinkOption[] => [
   { name: "Download 1", url: "" },
 ];
@@ -334,6 +355,11 @@ export default function Admin() {
       alert("Cover image URL must start with https:// (or choose a file instead)");
       return;
     }
+    const editCoverPath = editCoverFile ? coverUploadPath(editCoverFile) : null;
+    if (editCoverFile && !editCoverPath) {
+      alert("Choose a JPEG, PNG, WebP, or AVIF cover image no larger than 5 MB.");
+      return;
+    }
 
     const payload: Record<string, unknown> = {
       title: editTitle,
@@ -353,10 +379,9 @@ export default function Admin() {
       // A newly picked file replaces the cover; an untouched field leaves the
       // stored cover image exactly as it is.
       if (editCoverFile) {
-        const coverPath = `covers/${Date.now()}-${editCoverFile.name}`;
         const { error: uploadError } = await supabase.storage
           .from("hacks")
-          .upload(coverPath, editCoverFile, { cacheControl: "31536000" });
+          .upload(editCoverPath!, editCoverFile, { cacheControl: "31536000", contentType: editCoverFile.type, upsert: false });
         if (uploadError) {
           alert(`Cover upload failed ❌ (${uploadError.message})`);
           console.error(uploadError);
@@ -364,7 +389,7 @@ export default function Admin() {
         }
         payload.cover_image = supabase.storage
           .from("hacks")
-          .getPublicUrl(coverPath).data.publicUrl;
+          .getPublicUrl(editCoverPath!).data.publicUrl;
       } else if (typedCover !== (editingHack.cover_image || "")) {
         payload.cover_image = typedCover;
       }
@@ -447,16 +472,22 @@ export default function Admin() {
       alert("Cover image URL must start with https:// (or choose a file instead)");
       return;
     }
+    const uploadPath = coverFile ? coverUploadPath(coverFile) : null;
+    if (coverFile && !uploadPath) {
+      alert("Choose a JPEG, PNG, WebP, or AVIF cover image no larger than 5 MB.");
+      return;
+    }
     savingHackRef.current = true;
     setSavingHack(true);
     try {
       // An uploaded file wins; otherwise the pasted URL is stored as-is.
       let resolvedCover = typedCover;
       if (coverFile) {
-        const coverPath = `covers/${Date.now()}-${coverFile.name}`;
         let uploadError: Error | null = null;
         try {
-          const result = await supabase.storage.from("hacks").upload(coverPath, coverFile, { cacheControl: "31536000" });
+          const result = await supabase.storage.from("hacks").upload(uploadPath!, coverFile, {
+            cacheControl: "31536000", contentType: coverFile.type, upsert: false,
+          });
           uploadError = result.error;
         } catch (e) {
           uploadError = e as Error;
@@ -471,7 +502,7 @@ export default function Admin() {
         }
         resolvedCover = supabase.storage
           .from("hacks")
-          .getPublicUrl(coverPath).data.publicUrl;
+          .getPublicUrl(uploadPath!).data.publicUrl;
       }
 
       let insertError: Error | null = null;
@@ -736,7 +767,7 @@ export default function Admin() {
                         onChange={(e) => setEditCoverUrl(e.target.value)}
                         placeholder="Cover image URL — https://drive.google.com/file/d/…"
                         className="input" />
-                      <input type="file" accept="image/*"
+                      <input type="file" accept="image/jpeg,image/png,image/webp,image/avif"
                         onChange={(e) => setEditCoverFile(e.target.files?.[0] || null)}
                         className="mt-2 block w-full text-sm text-gray-300
                           file:mr-4 file:py-2 file:px-4 file:rounded file:border-0
@@ -916,7 +947,7 @@ export default function Admin() {
                     onChange={(e) => setCoverUrl(e.target.value)}
                     placeholder="Cover image URL (optional) — https://drive.google.com/file/d/…"
                     className="input" />
-                  <input type="file" accept="image/*"
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/avif"
                     onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
                     className="mt-2 block w-full text-sm text-gray-300
                       file:mr-4 file:py-2 file:px-4 file:rounded file:border-0

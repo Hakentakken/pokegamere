@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { CatalogueContext, type PublicHack } from "../lib/catalogue";
 import type { HackCard } from "../lib/catalogueStatic";
 import { catalogueStatic } from "../lib/catalogueStatic";
@@ -8,7 +9,9 @@ function readEmbeddedCatalogue(): PublicHack[] | null {
   const element = document.getElementById("pokesmith-data");
   if (!element) return null;
   try {
-    return JSON.parse(element.textContent || "null") as PublicHack[] | null;
+    const value = JSON.parse(element.textContent || "null") as unknown;
+    element.remove();
+    return Array.isArray(value) ? value as PublicHack[] : null;
   } catch {
     return null;
   }
@@ -27,9 +30,13 @@ function publicCards(rows: HackCard[]): PublicHack[] {
 
 /** Hydrates once from Cloudflare and checks freshness when a visitor returns. */
 export default function LiveCatalogueProvider({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
   const [catalogue, setCatalogue] = useState<PublicHack[] | null>(readEmbeddedCatalogue);
+  const lastFreshAt = useRef(0);
+  const needsCatalogue = pathname === "/" || /^\/hacks?(\/|$)/.test(pathname);
 
   useEffect(() => {
+    if (catalogue && !lastFreshAt.current) lastFreshAt.current = Date.now();
     let active = true;
 
     let refreshInFlight: Promise<void> | null = null;
@@ -40,7 +47,10 @@ export default function LiveCatalogueProvider({ children }: { children: ReactNod
         return refreshInFlight;
       }
       refreshInFlight = catalogueStatic.getCatalogue()
-        .then((data) => { if (active) setCatalogue(publicCards(data.hacks)); })
+        .then((data) => {
+          lastFreshAt.current = Date.now();
+          if (active) setCatalogue(publicCards(data.hacks));
+        })
         .catch((error: unknown) => { console.warn("Live hack catalogue refresh failed.", error); })
         .finally(() => {
           refreshInFlight = null;
@@ -56,10 +66,11 @@ export default function LiveCatalogueProvider({ children }: { children: ReactNod
       void refresh();
     };
     const refreshOnReturn = () => {
-      if (document.visibilityState === "visible" && catalogueStatic.isCatalogueStale()) void refresh();
+      if (needsCatalogue && document.visibilityState === "visible"
+        && Date.now() - lastFreshAt.current >= 5 * 60 * 1000) void refresh();
     };
 
-    void refresh();
+    if (needsCatalogue && !catalogue) void refresh();
     window.addEventListener("pokesmith:catalogue-invalidated", invalidateAndRefresh);
     window.addEventListener("focus", refreshOnReturn);
     document.addEventListener("visibilitychange", refreshOnReturn);
@@ -70,7 +81,7 @@ export default function LiveCatalogueProvider({ children }: { children: ReactNod
       window.removeEventListener("focus", refreshOnReturn);
       document.removeEventListener("visibilitychange", refreshOnReturn);
     };
-  }, []);
+  }, [catalogue, needsCatalogue, pathname]);
 
   return <CatalogueContext.Provider value={catalogue}>{children}</CatalogueContext.Provider>;
 }

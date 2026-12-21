@@ -60,6 +60,8 @@ async function queryHacks(fields: string, filters: Record<string, string>, confi
   const paged = !filters.limit;
   const rows: PublicHack[] = [];
   let offset = Number(filters.offset || 0);
+  let pages = 0;
+  const maxPages = 100;
   while (true) {
     const url = new URL('/rest/v1/hacks', backend.origin);
     url.searchParams.set('select', fields);
@@ -80,6 +82,8 @@ async function queryHacks(fields: string, filters: Record<string, string>, confi
     if (!Array.isArray(page)) throw new Error('Supabase returned an invalid catalogue response.');
     rows.push(...page as PublicHack[]);
     if (!paged || page.length < pageSize) return rows;
+    pages += 1;
+    if (pages >= maxPages) throw new Error(`Supabase catalogue exceeded the ${maxPages}-page safety limit.`);
     offset += pageSize;
   }
 }

@@ -36,7 +36,8 @@
   "ratelimits": [
     { "name": "IMAGE_LIMITER", "namespace_id": "713003", "simple": { "limit": 120, "period": 60 } },
     { "name": "SITE_PAGE_LIMITER", "namespace_id": "713004", "simple": { "limit": 60, "period": 60 } },
-    { "name": "CATALOGUE_API_LIMITER", "namespace_id": "713005", "simple": { "limit": 30, "period": 60 } }
+    { "name": "CATALOGUE_API_LIMITER", "namespace_id": "713005", "simple": { "limit": 30, "period": 60 } },
+    { "name": "CACHE_INVALIDATE_LIMITER", "namespace_id": "713006", "simple": { "limit": 5, "period": 60 } }
   ],
   "assets": {
     "directory": "./dist",

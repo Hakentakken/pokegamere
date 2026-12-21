@@ -16,7 +16,6 @@ import { findIdBySlug } from "../lib/slug";
 import { useSeo } from "../lib/seo";
 import { gameMetadata } from "../lib/gameMetadata";
 import { parseDownloadLinks } from "../lib/downloadLinks";
-// ratings panel removed;
 // unlockOnDownload removed;
 
 const HOW_TO_PLAY = ["Check the required base game and revision in the release notes", "Use your own lawfully obtained base-game file", "Follow the creator instructions for the patch format", "Back up your save and use a compatible emulator"];
