@@ -235,9 +235,6 @@ export default function HackDetail() {
         steps={/fangame|fan game|windows|rpg maker|pc/i.test(hack.platform || '') ? FAN_GAME_STEPS : HOW_TO_PLAY}
       />
 
-      {/* PLAYER VERDICT — rating + reactions, unlocked by a download click */}
-      /* rating display removed */
-
       {/* RELATED */}
       <section className="relative border-t border-white/10">
         <div className="shell band-tight">
