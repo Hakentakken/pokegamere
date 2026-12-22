@@ -60,6 +60,36 @@ if (!url && !configuredProjectRef) {
   process.exit(1);
 }
 
+function extractFirstJsonObject(text) {
+  const start = text.indexOf("{");
+  if (start < 0) throw new Error("Supabase CLI did not return JSON.");
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === "\"") {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === "\"") {
+      inString = true;
+    } else if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  throw new Error("Supabase CLI returned incomplete JSON.");
+}
+
 async function fetchCatalogueFromDatabase() {
   const projectRef = configuredProjectRef || new URL(url).hostname.split(".")[0];
   if (!/^[a-z0-9]{10,30}$/i.test(projectRef)) {
@@ -92,12 +122,10 @@ async function fetchCatalogueFromDatabase() {
       windowsHide: true,
       shell: process.platform === "win32" && !configuredCliCommand,
       maxBuffer: 32 * 1024 * 1024,
-      timeout: 15000,
+      timeout: 30000,
       killSignal: "SIGTERM",
     });
-    const jsonStart = stdout.indexOf("{");
-    if (jsonStart < 0) throw new Error("Supabase CLI did not return JSON.");
-    const result = JSON.parse(stdout.slice(jsonStart));
+    const result = JSON.parse(extractFirstJsonObject(stdout));
     const catalogue = result.rows?.[0]?.catalogue;
     if (!catalogue || !Array.isArray(catalogue.hacks) || !Array.isArray(catalogue.cheats) || !Array.isArray(catalogue.emulators)) {
       throw new Error("Supabase CLI returned an invalid catalogue export.");

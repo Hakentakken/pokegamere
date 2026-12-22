@@ -7,6 +7,7 @@ import PageHero from "../components/PageHero";
 import CtaBand from "../components/CtaBand";
 import HackCard from "../components/HackCard";
 import Skeleton from "../components/Skeleton";
+import PubFutureAd from "../components/PubFutureAd";
 import { catalogueStatic } from "../lib/catalogueStatic";
 import { useSeo } from "../lib/seo";
 import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
@@ -389,6 +390,13 @@ export default function Hacks() {
           )}
         </div>
       </section>
+
+      <PubFutureAd
+        unit="6b27a6e09f1f19003d98f225"
+        id="pf-26247-1-hacks"
+        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
 
       <section className="relative isolate overflow-hidden border-t border-white/10 bg-ink-900/25" aria-labelledby="hack-player-guide">
         <div className="shell band">

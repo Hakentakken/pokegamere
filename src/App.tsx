@@ -6,6 +6,7 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import BackToTop from "./components/BackToTop";
 import ScrollToTop from "./components/ScrollToTop";
+import PubFutureAd from "./components/PubFutureAd";
 const Login = lazy(() => import("./pages/Login"));
 import About from "./pages/About";
 import Privacy from "./pages/Privacy";
@@ -24,6 +25,7 @@ import Guides from "./pages/Guides";
 
 export default function App() {
   const { pathname } = useLocation();
+  const showSiteAd = !/^\/(admin|login)(\/|$)/.test(pathname);
   return (
       <div className="relative isolate min-h-screen bg-ink-950 text-neutral-200">
         <PokemonRoamers />
@@ -56,6 +58,16 @@ export default function App() {
           </Routes>
           </Suspense>
         </main>
+
+        {/* Persistent responsive banner across every public page (outside Routes so it never unmounts on navigation). */}
+        {showSiteAd && (
+          <PubFutureAd
+            unit="6b265bfb9f1f19003d92b8aa"
+            id="pf-26244-1"
+            slotClassName="min-h-[100px] w-full max-w-[970px]"
+            className="border-t border-white/10"
+          />
+        )}
 
         <Footer />
         <BackToTop />

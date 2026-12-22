@@ -8,6 +8,7 @@ import PlatformBand from "../components/home/PlatformBand";
 import FieldGuideBand from "../components/home/FieldGuideBand";
 import LivingWorld from "../components/living-world/LivingWorld";
 import PokeballDeck from "../components/PokeballDeck";
+import PubFutureAd from "../components/PubFutureAd";
 import LatestReleaseReveal from "../components/home/LatestReleaseReveal";
 import { catalogueStatic } from "../lib/catalogueStatic";
 import { normalizeImageUrl } from "../lib/imageUrl";
@@ -128,6 +129,13 @@ export default function Home() {
           eyebrow="01 — fresh drops · from the collection"
           title="Pick a card. Catch a new story."
           description="Every card opens a new fan-made adventure. Roll the ball, deal another, and see where the next journey takes you."
+        />
+
+        <PubFutureAd
+          unit="6b27a6e09f1f19003d98f225"
+          id="pf-26247-1-home"
+          slotClassName="min-h-[250px] w-[300px] max-w-full"
+          className="border-t border-white/10"
         />
 
         <PlatformBand platforms={platforms} loading={loading} />

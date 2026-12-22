@@ -2,6 +2,7 @@ import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
 import LegalSections, { type LegalSection } from "../components/LegalSections";
 import Reveal from "../components/Reveal";
+import PubFutureAd from "../components/PubFutureAd";
 import { useSeo } from "../lib/seo";
 
 const CONTACT = "mailto:pokesmithoriginal@gmail.com";
@@ -130,6 +131,13 @@ export default function Terms() {
 
 
       </div>
+
+      <PubFutureAd
+        unit="6b27a6e09f1f19003d98f225"
+        id="pf-26247-1-terms"
+        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
     </PageWrapper>
   );
 }

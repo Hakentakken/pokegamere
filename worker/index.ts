@@ -1,5 +1,14 @@
-import { render, publicBackend } from '../server-dist/entry-server.js';
 import template from '../dist/index.html';
+
+type EntryServerModule = typeof import('../server-dist/entry-server.js');
+let entryServerModulePromise: Promise<EntryServerModule> | null = null;
+
+async function loadEntryServer(): Promise<EntryServerModule> {
+  if (!entryServerModulePromise) {
+    entryServerModulePromise = import('../server-dist/entry-server.js');
+  }
+  return entryServerModulePromise;
+}
 import {
   fetchCatalogue,
   fetchHackDetail,
@@ -136,7 +145,7 @@ const API_JSON_HEADERS = {
 const API_ORIGIN = 'https://www.pokesmith.com';
 const MAX_STALE_SNAPSHOT_MS = 7 * 24 * 60 * 60 * 1000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PUBLIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=900';
+const PUBLIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600';
 const PUBLIC_CACHE_TAG = 'pokesmith-public-v1';
 const publicCacheRequests = new Map<string, Promise<Response>>();
 let publicCacheEpoch = 0;
@@ -315,6 +324,24 @@ async function cachedDetail(id: string, ctx: ExecutionContext) {
   };
 }
 
+async function resolveCatalogueConfig(env: {
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  SUPABASE_ANON_KEY?: string;
+  PUBLIC_CATALOGUE_MODE?: string;
+}): Promise<CatalogueConfig> {
+  const origin = env.SUPABASE_URL;
+  const key = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY;
+  const snapshotOnly = env.PUBLIC_CATALOGUE_MODE === 'snapshot';
+  if (origin && key) return { origin, key, snapshotOnly };
+  const entryServer = await loadEntryServer();
+  return {
+    origin: origin || entryServer.publicBackend.origin,
+    key: key || entryServer.publicBackend.key,
+    snapshotOnly,
+  };
+}
+
 /** Shared catalogue reads run behind a tiered cache entrypoint so page misses
  * in different Cloudflare regions reuse the same Supabase response. */
 export class CatalogueCache extends WorkerEntrypoint<Env> {
@@ -324,11 +351,7 @@ export class CatalogueCache extends WorkerEntrypoint<Env> {
       return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
     }
 
-    const config: CatalogueConfig = {
-      origin: this.env.SUPABASE_URL || publicBackend.origin,
-      key: this.env.SUPABASE_PUBLISHABLE_KEY || this.env.SUPABASE_ANON_KEY || publicBackend.key,
-      snapshotOnly: this.env.PUBLIC_CATALOGUE_MODE === 'snapshot',
-    };
+    const config = await resolveCatalogueConfig(this.env);
     const build = async () => {
       if (url.pathname === '/api/catalogue') {
         return url.search
@@ -497,7 +520,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
   }
   if (pathname === '/api/cache/catalogue-invalidate') return invalidateCatalogueCache(request, env, config, ctx);
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
-  if (pathname === '/index.html') return new Response(null, { status: 301, headers: { Location: '/' + url.search } });
+  if (pathname === '/index.html') return new Response(null, { status: 301, headers: { Location: '/' + url.search, 'Cache-Control': 'no-store' } });
   if (pathname.startsWith('/img/')) {
     if (env.IMAGE_LIMITER) {
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -567,14 +590,28 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     || pathname.startsWith('/assets/') || pathname.startsWith('/rom-patcher-js/') || pathname.startsWith('/webapp/')) {
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
+  const snapshot = (snapshots.pages as Record<string, string>)[pathname];
+  if (config.snapshotOnly && snapshot && !(pathname === '/hacks' && url.search)) {
+    const snapshotGeneratedAt = Date.parse(getCatalogueSnapshotUpdatedAt());
+    if (!Number.isFinite(snapshotGeneratedAt) || Date.now() - snapshotGeneratedAt > MAX_STALE_SNAPSHOT_MS) {
+      throw new Error('The deployed catalogue snapshot is older than the seven-day stale-content limit.');
+    }
+    const saved = await env.ASSETS.fetch(new Request(new URL(snapshot, request.url)));
+    if (saved.status === 200) {
+      return new Response(saved.body, { headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': getFallbackCatalogueCacheControl(),
+        'Last-Modified': new Date(snapshotGeneratedAt).toUTCString(),
+        'X-PokeSmith-Snapshot-Fallback': '1',
+      } });
+    }
+  }
   const needsCatalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname);
   const catalogue = needsCatalogue ? await cachedCatalogueRows(ctx) : null;
   const rows = catalogue?.rows ?? null;
-  const snapshot = (snapshots.pages as Record<string, string>)[pathname];
   const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
-  if (snapshot && !detailRoute) {
-    const hash = rows ? await catalogueDigest(rows) : null;
-    if (!rows || catalogue?.fallback || hash === snapshots.catalogueHash) {
+  if (snapshot && (!detailRoute || catalogue?.fallback)) {
+    if (!rows || catalogue?.fallback || (await catalogueDigest(rows)) === snapshots.catalogueHash) {
       const saved = await env.ASSETS.fetch(new Request(new URL(snapshot, request.url)));
       if (saved.status === 200) return new Response(saved.body, { headers: {
         'Content-Type': 'text/html; charset=utf-8',
@@ -589,10 +626,10 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     let param: string;
     try { param = decodeURIComponent(detailRoute[1]); }
     catch { return new Response('Invalid catalogue path.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }); }
-    const index = buildSlugIndex(rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })));
-    const id = rows.some((row) => String(row.id) === param)
+    const slugRows = rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at }));
+    const id = slugRows.some((row) => row.id === param)
       ? param
-      : findIdBySlug(index, rows.map(row => ({ id: String(row.id), title: row.title, createdAt: row.created_at })), param);
+      : findIdBySlug(buildSlugIndex(slugRows), slugRows, param);
     if (id) {
       let detail: PublicHack | null = null;
       try {
@@ -611,8 +648,9 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       if (detail) renderRows = rows.map((row) => String(row.id) === id ? { ...row, ...detail, detail_loaded: true } : row);
     }
   }
-  const result = render(pathname + url.search, renderRows);
-  if (result.location) return new Response(null, { status: result.status, headers: { Location: result.location, 'Cache-Control': 'public, max-age=300' } });
+  const entryServer = await loadEntryServer();
+  const result = entryServer.render(pathname + url.search, renderRows);
+  if (result.location) return new Response(null, { status: result.status, headers: { Location: result.location, 'Cache-Control': 'no-store' } });
   const html = htmlTemplate.replace('</head>', `${result.head}</head>`)
     .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
   return new Response(html, { status: result.status, headers: {
@@ -629,7 +667,10 @@ export default {
     if (url.hostname === 'pokesmith.com' || (url.hostname === 'www.pokesmith.com' && url.protocol !== 'https:')) {
       url.hostname = 'www.pokesmith.com';
       url.protocol = 'https:';
-      return withSecurityHeaders(Response.redirect(url.href, 301));
+      return withSecurityHeaders(new Response(null, {
+        status: 301,
+        headers: { Location: url.href, 'Cache-Control': 'no-store' },
+      }));
     }
     const safeRead = ['GET', 'HEAD'].includes(request.method);
     const apiRequest = url.pathname.startsWith('/api/');
@@ -658,11 +699,7 @@ export default {
       const { success } = await env.SITE_PAGE_LIMITER.limit({ key: ip });
       if (!success) return new Response('Too many page requests. Please wait and try again.', { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
     }
-    const config = {
-      origin: env.SUPABASE_URL || publicBackend.origin,
-      key: env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || publicBackend.key,
-      snapshotOnly: env.PUBLIC_CATALOGUE_MODE === 'snapshot',
-    };
+    const config = await resolveCatalogueConfig(env);
     // Public catalogue content can run from the bundled snapshot during a database incident.
     // Analytics cookies must not force every visitor to re-render. Admin, login,
     // and mutation responses are never shared.

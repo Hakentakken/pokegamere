@@ -4,6 +4,7 @@ import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
 import Skeleton from "../components/Skeleton";
 import CtaBand from "../components/CtaBand";
+import PubFutureAd from "../components/PubFutureAd";
 import { catalogueStatic, type Cheat } from "../lib/catalogueStatic";
 import { DUR, EASE, stagger } from "../lib/motion";
 import { useSeo } from "../lib/seo";
@@ -159,6 +160,13 @@ export default function Cheats() {
           </motion.div>
         )}
       </div>
+
+      <PubFutureAd
+        unit="6b27a6e09f1f19003d98f225"
+        id="pf-26247-1-cheats"
+        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
 
       <CtaBand
         eyebrow="Need a code that isn't here?"

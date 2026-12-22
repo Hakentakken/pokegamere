@@ -1,6 +1,7 @@
 import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
 import LegalSections, { type LegalSection } from "../components/LegalSections";
+import PubFutureAd from "../components/PubFutureAd";
 import { useSeo } from "../lib/seo";
 
 const SECTIONS: LegalSection[] = [
@@ -30,6 +31,13 @@ export default function Privacy() {
       <div className="shell pb-24">
         <LegalSections sections={SECTIONS} />
       </div>
+
+      <PubFutureAd
+        unit="6b27a6e09f1f19003d98f225"
+        id="pf-26247-1-privacy"
+        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
     </PageWrapper>
   );
 }

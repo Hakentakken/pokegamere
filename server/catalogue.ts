@@ -34,7 +34,7 @@ export function hasCatalogueSnapshotHack(id: string) {
 export function getFallbackCatalogueCacheControl() {
   const updatedAt = Date.parse(catalogueJson.updatedAt);
   const age = Date.now() - updatedAt;
-  const ttl = Math.min(900, Math.floor((MAX_SNAPSHOT_AGE_MS - age) / 1000));
+  const ttl = Math.min(3600, Math.floor((MAX_SNAPSHOT_AGE_MS - age) / 1000));
   if (!Number.isFinite(updatedAt) || age > MAX_SNAPSHOT_AGE_MS || ttl < 1) return 'no-store';
   return `public, max-age=0, s-maxage=${ttl}`;
 }
@@ -61,7 +61,7 @@ async function queryHacks(fields: string, filters: Record<string, string>, confi
   const rows: PublicHack[] = [];
   let offset = Number(filters.offset || 0);
   let pages = 0;
-  const maxPages = 100;
+  const maxPages = 20;
   while (true) {
     const url = new URL('/rest/v1/hacks', backend.origin);
     url.searchParams.set('select', fields);

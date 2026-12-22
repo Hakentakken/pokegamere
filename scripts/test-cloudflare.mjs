@@ -132,7 +132,7 @@ try {
   assert(sitemapText.includes(detailRoute));
 
   const feed = await get('/feed.xml');
-  assert.equal(feed.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=900');
+  assert.equal(feed.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
   assert.match(feed.headers.get('Link'), /rel="self"/);
   assert((await feed.text()).includes(`<title>${xmlEscape(catalogue.hacks[0].title)}</title>`));
 
@@ -152,7 +152,7 @@ try {
   const catalogueResponse = await get('/api/catalogue');
   assert.equal(catalogueResponse.status, 200);
   assert.match(catalogueResponse.headers.get('Content-Type'), /application\/json/);
-  assert.equal(catalogueResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=900');
+  assert.equal(catalogueResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
   const catalogueBody = await catalogueResponse.json();
   assert(Array.isArray(catalogueBody.hacks) && catalogueBody.hacks.length > 0);
   assert(catalogueBody.counts.hacks === catalogueBody.hacks.length);
@@ -170,7 +170,7 @@ try {
   const readsBeforeDetail = databaseReads;
   const detailResponse = await get(`/api/catalogue/${detailHack.id}`);
   assert.equal(detailResponse.status, 200);
-  assert.equal(detailResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=900');
+  assert.equal(detailResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
   const detailBody = await detailResponse.json();
   assert.equal(detailBody.id, detailHack.id);
   assert('screenshots' in detailBody && 'features' in detailBody && 'download_links' in detailBody);
@@ -204,7 +204,7 @@ try {
   const readsBeforeBypass = databaseReads;
   const authenticatedCatalogue = await get('/api/catalogue', { headers: { Authorization: 'Bearer cache-bypass-test' } });
   assert.equal(authenticatedCatalogue.status, 200);
-  assert.equal(authenticatedCatalogue.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=900');
+  assert.equal(authenticatedCatalogue.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
   assert.equal(databaseReads, readsBeforeBypass, 'Public catalogue requests share cache even with an irrelevant Authorization header');
   await new Promise((resolve) => setTimeout(resolve, 25));
   await get('/api/catalogue');
@@ -228,7 +228,7 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
-    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=900', route);
+    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600', route);
     assert.equal(response.headers.get('X-Frame-Options'), 'DENY', route);
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', route);
     assert.equal(response.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin', route);
@@ -375,7 +375,7 @@ try {
 
   assert.equal((await get(invalidationPath, { method: 'POST', headers: { ...invalidationHeaders, 'Content-Length': '2' }, body: '{}' })).status, 400, 'The purge endpoint rejects arbitrary or incomplete scopes');
   assert(databaseReads > 0, 'Public pages, feeds and sitemaps read the Supabase catalogue');
-  console.log(`PASS: ${Object.keys(snapshots.pages).length} SSR routes, 900-second catalogue caches, targeted detail reads, secured admin invalidation, redirects, 404s, admin noindex, feeds/sitemaps and image caching.`);
+  console.log(`PASS: ${Object.keys(snapshots.pages).length} SSR routes, 3600-second catalogue caches, targeted detail reads, secured admin invalidation, redirects, 404s, admin noindex, feeds/sitemaps and image caching.`);
 } finally {
   if (child.exitCode === null) {
     if (process.platform === 'win32') {

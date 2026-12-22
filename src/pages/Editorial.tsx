@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import PageWrapper from '../components/PageWrapper';
 import PageHero from '../components/PageHero';
 import LegalSections, { type LegalSection } from '../components/LegalSections';
+import PubFutureAd from '../components/PubFutureAd';
 import { useSeo } from '../lib/seo';
 
 const sections: LegalSection[] = [
@@ -14,5 +15,5 @@ const sections: LegalSection[] = [
 
 export default function Editorial() {
   useSeo({ title: 'Editorial standards & corrections', description: 'How to read PokéSmith game listings, creator credits, catalogue ratings and release information, and how to report a correction.', canonicalPath: '/editorial' });
-  return <PageWrapper><PageHero eyebrow="Behind the catalogue" title="Editorial standards" lede="What our listings tell you, what they do not, and how to help keep them accurate." /><div className="shell pb-24"><LegalSections sections={sections} /></div></PageWrapper>;
+  return <PageWrapper><PageHero eyebrow="Behind the catalogue" title="Editorial standards" lede="What our listings tell you, what they do not, and how to help keep them accurate." /><div className="shell pb-24"><LegalSections sections={sections} /></div><PubFutureAd unit="6b27a6e09f1f19003d98f225" id="pf-26247-1-editorial" slotClassName="min-h-[250px] w-[300px] max-w-full" className="border-t border-white/10" /></PageWrapper>;
 }
