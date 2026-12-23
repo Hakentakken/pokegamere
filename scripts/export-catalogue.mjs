@@ -61,6 +61,15 @@ if (!url && !configuredProjectRef) {
 }
 
 function extractFirstJsonObject(text) {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    try {
+      JSON.parse(trimmed);
+      return trimmed;
+    } catch {
+      // Fall through to scan for the first balanced JSON object.
+    }
+  }
   const start = text.indexOf("{");
   if (start < 0) throw new Error("Supabase CLI did not return JSON.");
   let depth = 0;
@@ -126,9 +135,17 @@ async function fetchCatalogueFromDatabase() {
       killSignal: "SIGTERM",
     });
     const result = JSON.parse(extractFirstJsonObject(stdout));
-    const catalogue = result.rows?.[0]?.catalogue;
+    const rawRow = Array.isArray(result) ? result[0] : (Array.isArray(result?.rows) ? result.rows[0] : result);
+    const rawCatalogue = rawRow?.catalogue;
+    const catalogue = typeof rawCatalogue === "string" ? JSON.parse(rawCatalogue) : rawCatalogue;
     if (!catalogue || !Array.isArray(catalogue.hacks) || !Array.isArray(catalogue.cheats) || !Array.isArray(catalogue.emulators)) {
-      throw new Error("Supabase CLI returned an invalid catalogue export.");
+      const shape = Array.isArray(result)
+        ? `array(${result.length})`
+        : `keys=[${Object.keys(result || {}).join(",")}]`;
+      const rowShape = rawRow && typeof rawRow === "object"
+        ? `rowKeys=[${Object.keys(rawRow).join(",")}]`
+        : `rowType=${typeof rawRow}`;
+      throw new Error(`Supabase CLI returned an invalid catalogue export (${shape}, ${rowShape}, catalogueType=${typeof rawCatalogue}).`);
     }
     return catalogue;
   } catch (error) {
