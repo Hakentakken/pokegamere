@@ -71,7 +71,8 @@ export default function PubFutureAd({
         ref={slotRef}
         id={id}
         data-format="display"
-        className={`flex max-w-full items-center justify-center ${slotClassName}`}
+        style={{ colorScheme: "light" }}
+        className={`mx-auto block max-w-full overflow-visible text-center ${slotClassName}`}
         data-pf-queued={queued ? "1" : "0"}
       />
     </aside>
