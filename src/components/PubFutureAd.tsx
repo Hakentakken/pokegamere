@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 declare global {
   interface Window {
@@ -33,17 +33,22 @@ export default function PubFutureAd({
   label = "Advertisement",
 }: PubFutureAdProps) {
   const slotRef = useRef<HTMLDivElement>(null);
+  const hasQueuedRef = useRef(false);
+  const [queued, setQueued] = useState(false);
 
   useEffect(() => {
     const el = slotRef.current;
-    if (!el) return;
+    if (!el || hasQueuedRef.current) return;
 
     // Queue on the next animation frame so layout dimensions are settled before
     // PubFuture measures the slot, while still failing soft under ad blockers.
     const frame = window.requestAnimationFrame(() => {
+      if (hasQueuedRef.current) return;
       try {
         window.pubfuturetag = window.pubfuturetag || [];
         window.pubfuturetag.push({ unit, id });
+        hasQueuedRef.current = true;
+        setQueued(true);
       } catch {
         // Ad blockers or restricted environments must never break the page.
       }
@@ -67,6 +72,7 @@ export default function PubFutureAd({
         id={id}
         data-format="display"
         className={`flex max-w-full items-center justify-center ${slotClassName}`}
+        data-pf-queued={queued ? "1" : "0"}
       />
     </aside>
   );
