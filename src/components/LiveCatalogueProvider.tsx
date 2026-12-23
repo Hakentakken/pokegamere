@@ -10,22 +10,35 @@ function readEmbeddedCatalogue(): PublicHack[] | null {
   if (!element) return null;
   try {
     const value = JSON.parse(element.textContent || "null") as unknown;
-    element.remove();
     return Array.isArray(value) ? value as PublicHack[] : null;
   } catch {
     return null;
   }
 }
 
-function publicCards(rows: HackCard[]): PublicHack[] {
-  return rows.map((hack) => ({
-    ...hack,
-    download_link: "",
-    download_links: [],
-    screenshots: [],
-    features: [],
-    detail_loaded: false,
-  }));
+function publicCards(rows: HackCard[], previous: PublicHack[] | null): PublicHack[] {
+  const loadedDetails = new Map(
+    (previous || []).filter((row) => row.detail_loaded === true).map((row) => [row.id, row]),
+  );
+  return rows.map((hack) => {
+    const existing = loadedDetails.get(hack.id);
+    if (existing) {
+      return {
+        ...existing,
+        ...hack,
+        description: existing.description || hack.description,
+        detail_loaded: true,
+      };
+    }
+    return {
+      ...hack,
+      download_link: "",
+      download_links: [],
+      screenshots: [],
+      features: [],
+      detail_loaded: false,
+    };
+  });
 }
 
 /** Hydrates once from Cloudflare and checks freshness when a visitor returns. */
@@ -34,6 +47,11 @@ export default function LiveCatalogueProvider({ children }: { children: ReactNod
   const [catalogue, setCatalogue] = useState<PublicHack[] | null>(readEmbeddedCatalogue);
   const lastFreshAt = useRef(0);
   const needsCatalogue = pathname === "/" || /^\/hacks?(\/|$)/.test(pathname);
+
+  useEffect(() => {
+    const element = document.getElementById("pokesmith-data");
+    if (element) element.remove();
+  }, []);
 
   useEffect(() => {
     if (catalogue && !lastFreshAt.current) lastFreshAt.current = Date.now();
@@ -49,7 +67,7 @@ export default function LiveCatalogueProvider({ children }: { children: ReactNod
       refreshInFlight = catalogueStatic.getCatalogue()
         .then((data) => {
           lastFreshAt.current = Date.now();
-          if (active) setCatalogue(publicCards(data.hacks));
+          if (active) setCatalogue((prev) => publicCards(data.hacks, prev));
         })
         .catch((error: unknown) => { console.warn("Live hack catalogue refresh failed.", error); })
         .finally(() => {

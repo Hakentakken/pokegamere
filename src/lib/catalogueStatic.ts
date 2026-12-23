@@ -103,7 +103,7 @@ export async function getCatalogue(): Promise<CatalogueData> {
     }
     return data;
   } catch (error) {
-    if (generation === catalogueGeneration) catalogueRetryAt = Date.now() + 5 * 60 * 1000;
+    if (generation === catalogueGeneration) catalogueRetryAt = Date.now() + 30 * 1000;
     if (generation === catalogueGeneration && lastGood && Date.now() - lastGoodAt < MAX_STALE_MS) {
       console.warn("Cloudflare catalogue unavailable; using the last in-memory public catalogue.", error);
       return lastGood;
@@ -149,7 +149,20 @@ export async function getHackDetail(id: string): Promise<HackDetail | null> {
       console.warn("Cloudflare hack detail unavailable; using the last in-memory public detail.", requestError);
       return cached.value;
     }
-    throw requestError;
+    try {
+      const staticDetail = await fetchJson<HackDetail>(`/data/hacks/${encodeURIComponent(id)}.json`);
+      const detail = withReviewedContent(withCreatorHostedMedia(staticDetail));
+      if (generation === catalogueGeneration) {
+        detailCache.set(id, { value: detail, fetchedAt: Date.now() });
+        if (detailCache.size > MAX_DETAIL_CACHE_ENTRIES) {
+          const oldestKey = detailCache.keys().next().value;
+          if (oldestKey !== undefined) detailCache.delete(oldestKey);
+        }
+      }
+      return detail;
+    } catch {
+      throw requestError;
+    }
   }
 }
 
