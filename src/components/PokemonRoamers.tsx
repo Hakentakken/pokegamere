@@ -80,6 +80,8 @@ export default function PokemonRoamers() {
               <img
                 src={`/pokemon/${pokemon.id}.png`}
                 alt=""
+                width="475"
+                height="475"
                 loading={slot.name === "left" ? "eager" : "lazy"}
                 decoding="async"
                 draggable={false}
@@ -95,7 +97,6 @@ export default function PokemonRoamers() {
                   image.src = "/pokemon/pikachu.png";
                 }}
                 className="pokemon-roamer__art"
-                style={{ maxWidth: "100%", height: "auto" }}
               />
             </picture>
             <span className="sr-only">{pokemon.name}</span>

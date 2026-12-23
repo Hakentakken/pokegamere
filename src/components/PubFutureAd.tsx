@@ -33,24 +33,31 @@ export default function PubFutureAd({
   label = "Advertisement",
 }: PubFutureAdProps) {
   const slotRef = useRef<HTMLDivElement>(null);
+  const hasQueuedRef = useRef(false);
   const [queued, setQueued] = useState(false);
 
   useEffect(() => {
     const el = slotRef.current;
-    if (!el) return;
+    if (!el || hasQueuedRef.current) return;
 
     // Queue on the next animation frame so layout dimensions are settled before
     // PubFuture measures the slot, while still failing soft under ad blockers.
-    window.requestAnimationFrame(() => {
+    const frame = window.requestAnimationFrame(() => {
+      if (hasQueuedRef.current) return;
       try {
         window.pubfuturetag = window.pubfuturetag || [];
         window.pubfuturetag.push({ unit, id });
+        hasQueuedRef.current = true;
         setQueued(true);
       } catch {
         // Ad blockers or restricted environments must never break the page.
       }
     });
-  }, [unit, id, queued]);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [unit, id]);
 
   return (
     <aside

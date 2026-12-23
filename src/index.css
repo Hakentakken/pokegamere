@@ -1754,14 +1754,143 @@ html.light .keyart {
   .hack-card-3d:hover .hack-card-copy { transform: none; }
 }
 
-/* Ensure no element can cause horizontal stretch */
-* {
-  max-width: 100%;
+/* ============================================================
+   LIGHT MODE — CUSTOM SECTIONS
+   `.latest-release` and `.poke-deck` define hardcoded dark gradients
+   and white text for their dramatic stage look. Override them under
+   `html.light` so headings, controls, and surfaces stay crisp and
+   readable in day mode.
+   ============================================================ */
+html.light .pokemon-roamer__shadow {
+  background: rgb(15 23 42 / 0.22);
 }
-img, iframe, video, canvas, svg {
-  max-width: 100%;
-  height: auto;
-  display: block;
+html.light .pokemon-roamer__art {
+  filter: drop-shadow(0 8px 10px rgb(15 23 42 / 0.16));
+}
+
+html.light .latest-release {
+  border-bottom-color: rgb(15 23 42 / 0.08);
+  background:
+    radial-gradient(ellipse 48% 80% at 12% 50%, rgb(220 38 38 / 0.06), transparent 75%),
+    linear-gradient(180deg, rgb(241 245 249 / 0.85), rgb(var(--c-ink-950) / 0.98));
+}
+html.light .latest-release__stamp {
+  border-color: rgb(220 38 38 / 0.35);
+  color: rgb(185 28 28);
+  background: rgb(254 242 242 / 0.9);
+}
+html.light .latest-release__panel {
+  border-color: rgb(15 23 42 / 0.12);
+  background: linear-gradient(130deg, #ffffff, #f8fafc 68%);
+  box-shadow: 0 24px 60px -30px rgb(15 23 42 / 0.22), inset 0 1px rgb(255 255 255 / 0.8);
+}
+html.light .latest-release__micro-label {
+  color: rgb(185 28 28);
+}
+html.light .latest-release__clue h3,
+html.light .latest-release__revealed-copy h3 {
+  color: rgb(var(--c-white));
+}
+html.light .latest-release__clue > p:not(.latest-release__micro-label),
+html.light .latest-release__description {
+  color: rgb(var(--c-n-400));
+}
+html.light .latest-release__reveal-link,
+html.light .latest-release__open-link {
+  border-color: rgb(220 38 38 / 0.4);
+  background: rgb(220 38 38 / 0.08);
+  color: rgb(153 27 27);
+}
+html.light .latest-release__reveal-link:hover,
+html.light .latest-release__open-link:hover {
+  border-color: rgb(220 38 38 / 0.72);
+  background: rgb(220 38 38 / 0.14);
+}
+html.light .latest-release__creator {
+  color: rgb(var(--c-n-500));
+}
+html.light .latest-release__tags span {
+  border-color: rgb(15 23 42 / 0.14);
+  color: rgb(var(--c-n-300));
+  background: rgb(241 245 249 / 0.8);
+}
+html.light .latest-release__reset {
+  color: rgb(var(--c-n-500));
+}
+html.light .latest-release__reset:hover {
+  color: rgb(var(--c-white));
+}
+html.light .latest-release__empty {
+  border-color: rgb(15 23 42 / 0.12);
+  background: #ffffff;
+}
+html.light .latest-release__empty h3 {
+  color: rgb(var(--c-white));
+}
+html.light .latest-release__empty p {
+  color: rgb(var(--c-n-400));
+}
+html.light .latest-release__empty > a {
+  color: rgb(185 28 28);
+}
+
+html.light .poke-deck {
+  border-block-color: rgb(15 23 42 / 0.08);
+  background:
+    radial-gradient(ellipse 45% 60% at 75% 48%, rgb(220 38 38 / 0.08), transparent 78%),
+    linear-gradient(180deg, rgb(var(--c-ink-950)), #eef2f6);
+}
+html.light .poke-deck::before {
+  background-image:
+    linear-gradient(rgb(15 23 42 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(15 23 42 / 0.045) 1px, transparent 1px);
+}
+html.light .poke-deck__orbit {
+  border-color: rgb(15 23 42 / 0.1);
+  box-shadow: 0 0 50px rgb(220 38 38 / 0.08);
+}
+html.light .poke-deck__orbit--two {
+  border-color: rgb(15 23 42 / 0.07);
+}
+html.light .poke-deck__ground {
+  background: radial-gradient(ellipse, rgb(15 23 42 / 0.22), transparent 68%);
+}
+html.light .poke-deck__arrow {
+  border-color: rgb(15 23 42 / 0.18);
+  background: rgb(255 255 255 / 0.92);
+  color: rgb(var(--c-white));
+  box-shadow: 0 6px 18px -10px rgb(15 23 42 / 0.35);
+}
+html.light .poke-deck__arrow:hover:not(:disabled) {
+  border-color: rgb(220 38 38 / 0.65);
+  background: rgb(254 242 242);
+}
+html.light .poke-deck__counter {
+  color: rgb(var(--c-white));
+}
+html.light .poke-deck__counter i {
+  color: rgb(15 23 42 / 0.32);
+}
+html.light .poke-deck__control-divider {
+  background: rgb(15 23 42 / 0.18);
+}
+html.light .poke-deck__shuffle {
+  border-color: rgb(15 23 42 / 0.16);
+  background: rgb(255 255 255 / 0.85);
+  color: rgb(var(--c-n-300));
+}
+html.light .poke-deck__shuffle:hover:not(:disabled) {
+  border-color: rgb(220 38 38 / 0.55);
+  background: rgb(254 242 242);
+  color: rgb(153 27 27);
+}
+html.light .poke-deck__empty {
+  border-color: rgb(15 23 42 / 0.14);
+  background: rgb(255 255 255 / 0.95);
+  color: rgb(var(--c-n-300));
+}
+html.light .poke-deck__empty span + span {
+  color: rgb(var(--c-n-500));
 }
 
 /* Firefox scrollbar */

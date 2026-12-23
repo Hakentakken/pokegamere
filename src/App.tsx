@@ -33,6 +33,16 @@ export default function App() {
         <ScrollToTop />
         <Navbar />
 
+        {/* Persistent top responsive banner across every public page (unique ID separate from the bottom unit). */}
+        {showSiteAd && (
+          <PubFutureAd
+            unit="6b265bfb9f1f19003d92b8aa"
+            id="pf-26244-1-top"
+            slotClassName="min-h-[90px] w-full max-w-[970px]"
+            className="border-b border-white/10 py-3"
+          />
+        )}
+
         <main id="main-content" className="relative min-w-0 flex-1">
           <Suspense fallback={<p className="shell py-24">Loading...</p>}>
           <Routes>
