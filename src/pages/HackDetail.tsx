@@ -229,10 +229,10 @@ export default function HackDetail() {
         </div>
       </section>
 
-      {/* Mid-page 300x250 banner above the download section (unique ID, separate from footer & 300x600 units). */}
+      {/* Mid-page PubFuture unit (unique unit & exact ID, separate from top & bottom units). */}
       <PubFutureAd
         unit="6b27a6e09f1f19003d98f225"
-        id="pf-26247-1-detail-mid"
+        id="pf-26247-1"
         slotClassName="min-h-[250px] w-[300px] max-w-full"
         className="border-t border-white/10"
       />
@@ -241,13 +241,6 @@ export default function HackDetail() {
       <DownloadBand
         hack={hack}
         steps={/fangame|fan game|windows|rpg maker|pc/i.test(hack.platform || '') ? FAN_GAME_STEPS : HOW_TO_PLAY}
-      />
-
-      <PubFutureAd
-        unit="6b27a7789f1f19003d98fbd8"
-        id="pf-26248-1-detail-sky"
-        slotClassName="min-h-[600px] w-[300px] max-w-full"
-        className="border-t border-white/10"
       />
 
       {/* RELATED */}

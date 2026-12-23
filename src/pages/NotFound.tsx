@@ -70,7 +70,7 @@ export default function NotFound() {
 
       <PubFutureAd
         unit="6b27a6e09f1f19003d98f225"
-        id="pf-26247-1-404"
+        id="pf-26247-1"
         slotClassName="min-h-[250px] w-[300px] max-w-full"
         className="border-t border-white/10"
       />
