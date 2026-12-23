@@ -8,7 +8,7 @@
   "workers_dev": false,
   "cache": { "enabled": true },
   "exports": {
-    "default": { "type": "worker", "cache": { "enabled": true } },
+    "default": { "type": "worker", "cache": { "enabled": false } },
     "CatalogueCache": { "type": "worker", "cache": { "enabled": true } }
   },
   "routes": [

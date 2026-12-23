@@ -724,6 +724,13 @@ export default {
 
 function withSecurityHeaders(response: Response) {
   const headers = new Headers(response.headers);
+  // Prevent Cloudflare's outer edge cache from serving stale HTML whose
+  // hashed /assets/* URLs belong to an earlier Worker deployment. HTML is
+  // still cached inside the Worker via caches.default keyed by DEPLOYMENT.id.
+  const contentType = headers.get('Content-Type') || '';
+  if (contentType.toLowerCase().startsWith('text/html')) {
+    headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
+  }
   headers.set('Content-Security-Policy', "frame-ancestors 'none'");
   headers.set('X-Frame-Options', 'DENY');
   headers.set('X-Content-Type-Options', 'nosniff');
