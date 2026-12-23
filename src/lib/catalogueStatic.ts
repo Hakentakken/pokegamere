@@ -56,9 +56,15 @@ let catalogueRetryAt = 0;
 let cheatsCache: Cheat[] | null = null;
 let emulatorsCache: Emulator[] | null = null;
 const detailCache = new Map<string, { value: HackDetail; fetchedAt: number }>();
-const descriptionSearchCache = new Map<string, { ids: string[]; fetchedAt: number }>();
 const CATALOGUE_TTL_MS = 5 * 60 * 1000;
 const MAX_STALE_MS = 15 * 60 * 1000;
+const DESCRIPTION_INDEX_TTL_MS = 5 * 60 * 1000;
+type DescriptionIndexRow = { id: string; normalizedDescription: string };
+let descriptionIndexCache: { rows: DescriptionIndexRow[]; fetchedAt: number } | null = null;
+const MAX_DETAIL_CACHE_ENTRIES = 40;
+
+const normalizeSearch = (value: string) =>
+  value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 function fetchJson<T>(path: string): Promise<T> {
   let request = inFlight.get(path);
@@ -97,7 +103,7 @@ export async function getCatalogue(): Promise<CatalogueData> {
     }
     return data;
   } catch (error) {
-    if (generation === catalogueGeneration) catalogueRetryAt = Date.now() + 15_000;
+    if (generation === catalogueGeneration) catalogueRetryAt = Date.now() + 5 * 60 * 1000;
     if (generation === catalogueGeneration && lastGood && Date.now() - lastGoodAt < MAX_STALE_MS) {
       console.warn("Cloudflare catalogue unavailable; using the last in-memory public catalogue.", error);
       return lastGood;
@@ -120,12 +126,22 @@ export async function getCounts(): Promise<CatalogueData["counts"]> {
 
 export async function getHackDetail(id: string): Promise<HackDetail | null> {
   const cached = detailCache.get(id);
-  if (cached && Date.now() - cached.fetchedAt < CATALOGUE_TTL_MS) return cached.value;
+  if (cached && Date.now() - cached.fetchedAt < CATALOGUE_TTL_MS) {
+    detailCache.delete(id);
+    detailCache.set(id, cached);
+    return cached.value;
+  }
   const generation = catalogueGeneration;
   try {
     const data = await fetchJson<HackDetail>(`/api/catalogue/${encodeURIComponent(id)}`);
     const detail = withReviewedContent(withCreatorHostedMedia(data));
-    if (generation === catalogueGeneration) detailCache.set(id, { value: detail, fetchedAt: Date.now() });
+    if (generation === catalogueGeneration) {
+      detailCache.set(id, { value: detail, fetchedAt: Date.now() });
+      if (detailCache.size > MAX_DETAIL_CACHE_ENTRIES) {
+        const oldestKey = detailCache.keys().next().value;
+        if (oldestKey !== undefined) detailCache.delete(oldestKey);
+      }
+    }
     return detail;
   } catch (requestError) {
     if (requestError instanceof Error && requestError.message.includes("HTTP 404")) return null;
@@ -138,19 +154,22 @@ export async function getHackDetail(id: string): Promise<HackDetail | null> {
 }
 
 export async function searchDescriptionIds(query: string): Promise<string[]> {
-  const cached = descriptionSearchCache.get(query);
-  if (cached && Date.now() - cached.fetchedAt < CATALOGUE_TTL_MS) return cached.ids;
-  const response = await fetchJson<{ ids: string[] }>(`/api/catalogue/search?q=${encodeURIComponent(query)}`);
-  if (!response || !Array.isArray(response.ids) || response.ids.some((id) => typeof id !== "string")) {
-    throw new Error("Cloudflare returned an invalid description search response.");
+  const normalizedQuery = normalizeSearch(query);
+  if (!normalizedQuery) return [];
+
+  let cache = descriptionIndexCache;
+  if (!cache || Date.now() - cache.fetchedAt >= DESCRIPTION_INDEX_TTL_MS) {
+    const response = await fetchJson<DescriptionIndexRow[]>("/api/catalogue/search-index");
+    if (!Array.isArray(response) || response.some((row) =>
+      !row || typeof row.id !== "string" || typeof row.normalizedDescription !== "string")) {
+      throw new Error("Cloudflare returned an invalid description search index.");
+    }
+    cache = { rows: response, fetchedAt: Date.now() };
+    descriptionIndexCache = cache;
   }
-  const ids = response.ids;
-  if (descriptionSearchCache.size >= 100) {
-    const oldest = descriptionSearchCache.keys().next().value;
-    if (oldest) descriptionSearchCache.delete(oldest);
-  }
-  descriptionSearchCache.set(query, { ids, fetchedAt: Date.now() });
-  return ids;
+  return cache.rows
+    .filter((row) => row.normalizedDescription.includes(normalizedQuery))
+    .map((row) => row.id);
 }
 
 export async function getCheats(): Promise<Cheat[]> {
@@ -186,9 +205,9 @@ export function invalidate(announce = true) {
   catalogueFetchedAt = 0;
   catalogueRetryAt = 0;
   detailCache.clear();
-  descriptionSearchCache.clear();
+  descriptionIndexCache = null;
   for (const path of inFlight.keys()) {
-    if (path === "/api/catalogue" || path.startsWith("/api/catalogue/") || path.startsWith("/api/catalogue/search?")) inFlight.delete(path);
+    if (path === "/api/catalogue" || path.startsWith("/api/catalogue/")) inFlight.delete(path);
   }
   if (announce && typeof window !== "undefined") {
     window.dispatchEvent(new Event("pokesmith:catalogue-invalidated"));

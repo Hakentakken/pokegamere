@@ -7,18 +7,19 @@ import PageHero from "../components/PageHero";
 import CtaBand from "../components/CtaBand";
 import HackCard from "../components/HackCard";
 import Skeleton from "../components/Skeleton";
+import PubFutureAd from "../components/PubFutureAd";
 import { catalogueStatic } from "../lib/catalogueStatic";
 import { useSeo } from "../lib/seo";
 import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
 
 import { useCatalogue, catalogueCards, type HackRecord } from "../lib/catalogue";
-// ratings removed;
 import { PLATFORM_GROUPS, platformGroupFor } from "../lib/platforms";
 import { baseGameFamily, matchesBaseGameFamily } from "../lib/baseGameFamilies";
 import { buildSlugIndex } from "../lib/slug";
 
 type Hack = HackRecord & { createdAt: string };
 const PAGE_SIZE = 12;
+const NO_DESCRIPTION_MATCHES = new Set<string>();
 
 /**
  * Search normalisation — NFD-decomposes and strips combining marks so "é"
@@ -64,7 +65,6 @@ const randomRank = (id: string, seed: string) => {
 export default function Hacks() {
   const reduced = useReducedMotionSafe();
   const initial = useCatalogue();
-  // stats removed();
   useSeo({
     title: "Browse Pokémon ROM Hacks",
     description:
@@ -83,7 +83,10 @@ export default function Hacks() {
   });
   const randomSeed = searchParams.get("seed") || "default";
   const [query, setQuery] = useState("");
-  const [descriptionMatchIds, setDescriptionMatchIds] = useState<Set<string>>(() => new Set());
+  const [descriptionMatches, setDescriptionMatches] = useState<{ term: string; ids: Set<string> }>({
+    term: "",
+    ids: NO_DESCRIPTION_MATCHES,
+  });
   const searchRef = useRef<HTMLInputElement>(null);
   const records = useMemo(() => initial ? catalogueCards(initial) : hacks, [initial, hacks]);
   const recordsLoading = loading && !initial;
@@ -150,19 +153,15 @@ export default function Hacks() {
   const searchTerm = normalize(query);
 
   useEffect(() => {
-    if (!searchTerm) {
-      setDescriptionMatchIds(new Set());
-      return;
-    }
+    if (!searchTerm) return;
     let active = true;
-    setDescriptionMatchIds(new Set());
     const timer = window.setTimeout(() => {
       void catalogueStatic.searchDescriptionIds(searchTerm)
-        .then((ids) => { if (active) setDescriptionMatchIds(new Set(ids)); })
+        .then((ids) => { if (active) setDescriptionMatches({ term: searchTerm, ids: new Set(ids) }); })
         .catch((error: unknown) => {
           if (active) {
             console.warn("Description search is temporarily unavailable.", error);
-            setDescriptionMatchIds(new Set());
+            setDescriptionMatches({ term: searchTerm, ids: NO_DESCRIPTION_MATCHES });
           }
         });
     }, 250);
@@ -172,6 +171,9 @@ export default function Hacks() {
     };
   }, [searchTerm]);
 
+  const descriptionMatchIds = descriptionMatches.term === searchTerm
+    ? descriptionMatches.ids
+    : NO_DESCRIPTION_MATCHES;
   const filtered = records.filter((hack) => {
     // The base-game filter and the search box narrow the list together.
     if (activeFilter !== "All" && !matchesBaseGameFamily(hack.baseGame, activeFilter)) return false;
@@ -188,11 +190,7 @@ export default function Hacks() {
 
   const sorted = [...filtered].sort((a, b) => {
     if (sort === "name") return a.title.localeCompare(b.title);
-    if (sort === "rating")
-      return (
-        b.rating -
-      }
-      );
+    if (sort === "rating") return b.rating - a.rating;
     if (sort === "random") return randomRank(a.id, randomSeed) - randomRank(b.id, randomSeed) || a.title.localeCompare(b.title);
     // Newest upload first (same direction as every other page's created_at
     // order); title breaks ties so equal timestamps keep a stable order.
@@ -392,6 +390,13 @@ export default function Hacks() {
           )}
         </div>
       </section>
+
+      <PubFutureAd
+        unit="6b27a6e09f1f19003d98f225"
+        id="pf-26247-1-hacks"
+        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
 
       <section className="relative isolate overflow-hidden border-t border-white/10 bg-ink-900/25" aria-labelledby="hack-player-guide">
         <div className="shell band">

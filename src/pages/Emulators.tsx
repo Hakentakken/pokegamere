@@ -4,6 +4,7 @@ import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
 import Skeleton from "../components/Skeleton";
 import CtaBand from "../components/CtaBand";
+import PubFutureAd from "../components/PubFutureAd";
 import { DUR, EASE, stagger } from "../lib/motion";
 import { useSeo } from "../lib/seo";
 import EmulatorGuide from "../components/EmulatorGuide";
@@ -87,6 +88,13 @@ export default function Emulators() {
           </div>
         )}
       </div>
+
+      <PubFutureAd
+        unit="6b27a6e09f1f19003d98f225"
+        id="pf-26247-1-emulators"
+        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
 
       <CtaBand
         eyebrow="First time patching?"

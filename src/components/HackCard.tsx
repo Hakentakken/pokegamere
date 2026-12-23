@@ -5,7 +5,6 @@ import { motion } from "framer-motion";
 import CoverImage from "./CoverImage";
 import { MetaChips, Stars } from "./HackMeta";
 import { DUR, EASE, useMotionPrefs } from "../lib/motion";
-// ratings removed;
 
 type Props = {
   id: string;
@@ -51,7 +50,6 @@ export default function HackCard({
   variant = "grid", index = 0, showActions = true, tilt = false,
 }: Props) {
   const { reduced, coarse } = useMotionPrefs();
-  // stats removed();
   const shown = { value: rating || 0, source: "catalogue" };
   const useTilt = tilt && !reduced && !coarse;
   const [resolvedSlug, setResolvedSlug] = useState(slug);

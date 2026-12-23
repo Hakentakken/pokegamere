@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import Atmosphere from "../components/Atmosphere";
 import SplitHeading from "../components/SplitHeading";
 import Reveal from "../components/Reveal";
+import PubFutureAd from "../components/PubFutureAd";
 import { DUR, EASE } from "../lib/motion";
 import { useSeo } from "../lib/seo";
 
@@ -66,6 +67,13 @@ export default function NotFound() {
           </div>
         </Reveal>
       </div>
+
+      <PubFutureAd
+        unit="6b27a6e09f1f19003d98f225"
+        id="pf-26247-1-404"
+        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
     </div>
   );
 }

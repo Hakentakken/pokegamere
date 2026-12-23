@@ -1,9 +1,6 @@
 import PublishingChecklist from "../components/PublishingChecklist";
 import ContentReviewQueue from "../components/ContentReviewQueue";
 import { withReviewedContent } from "../lib/catalogueContent";
-import { catalogueStatic } from "../lib/catalogueStatic";
-import { invalidateWorkerCatalogue } from "../lib/catalogueCache";
-import { buildSlugIndex } from "../lib/slug";
 import { saveHackListing } from "../lib/hackUpload";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
@@ -21,6 +18,27 @@ import type { PublicHack } from "../lib/catalogue";
 type AdminId = string | number;
 type AdminCheat = { id: AdminId; created_at?: string; title: string; game: string; code: string; description: string };
 type AdminEmulator = { id: AdminId; created_at?: string; name: string; platform: string; description: string };
+
+const COVER_IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+};
+const MAX_COVER_FILE_SIZE = 5 * 1024 * 1024;
+
+function coverUploadPath(file: File): string | null {
+  const extension = COVER_IMAGE_EXTENSIONS[file.type.toLowerCase()];
+  if (!extension || file.size > MAX_COVER_FILE_SIZE) return null;
+  const baseName = file.name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\.[^.]*$/, "")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64) || "cover";
+  return `covers/${Date.now()}-${crypto.randomUUID()}-${baseName}.${extension}`;
+}
 
 const emptyDownloadFields = (): DownloadLinkOption[] => [
   { name: "Download 1", url: "" },
@@ -111,11 +129,9 @@ export default function Admin() {
   const [publishNotice, setPublishNotice] = useState("");
   const [loadError, setLoadError] = useState("");
 
-  const showPublishReminder = (action: "saved" | "deleted", resource: "hacks" | "other" = "other") => {
+  const showPublishReminder = (action: "saved" | "deleted") => {
     const verb = action === "deleted" ? "Deleted" : "Saved";
-    setPublishNotice(resource === "hacks"
-      ? `${verb} in Supabase. Open public pages refresh automatically, and new page loads read the live catalogue.`
-      : `${verb} in Supabase. Run npm run deploy:cloudflare locally to publish the updated catalogue.`);
+    setPublishNotice(`${verb} in Supabase. Public pages use a bundled catalogue; run npm run deploy:cloudflare:refresh locally or use the GitHub Actions refresh workflow once it is enabled.`);
   };
 
   const [hacks, setHacks] = useState<PublicHack[]>([]);
@@ -251,17 +267,16 @@ export default function Admin() {
     if (table === 'hacks') {
       setHacks(hacks.filter(h => h.id !== id));
       setHacksCount(hacksCount - 1);
-      const oldSlug = buildSlugIndex(hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at }))).get(String(id));
-      await invalidateWorkerCatalogue(String(id), oldSlug ? [oldSlug] : []);
-      catalogueStatic.invalidate();
+      showPublishReminder("deleted");
     } else if (table === 'cheats') {
       setCheats(cheats.filter(c => c.id !== id));
       setCheatsCount(cheatsCount - 1);
+      showPublishReminder("deleted");
     } else if (table === 'emulators') {
       setEmulators(emulators.filter(e => e.id !== id));
       setEmulatorsCount(emulatorsCount - 1);
+      showPublishReminder("deleted");
     }
-    showPublishReminder("deleted", table === "hacks" ? "hacks" : "other");
   };
 
   // 🔧 PARSE LIST COLUMNS — shared codec (src/lib/imageList.ts) understands real
@@ -340,6 +355,11 @@ export default function Admin() {
       alert("Cover image URL must start with https:// (or choose a file instead)");
       return;
     }
+    const editCoverPath = editCoverFile ? coverUploadPath(editCoverFile) : null;
+    if (editCoverFile && !editCoverPath) {
+      alert("Choose a JPEG, PNG, WebP, or AVIF cover image no larger than 5 MB.");
+      return;
+    }
 
     const payload: Record<string, unknown> = {
       title: editTitle,
@@ -359,10 +379,9 @@ export default function Admin() {
       // A newly picked file replaces the cover; an untouched field leaves the
       // stored cover image exactly as it is.
       if (editCoverFile) {
-        const coverPath = `covers/${Date.now()}-${editCoverFile.name}`;
         const { error: uploadError } = await supabase.storage
           .from("hacks")
-          .upload(coverPath, editCoverFile, { cacheControl: "31536000" });
+          .upload(editCoverPath!, editCoverFile, { cacheControl: "31536000", contentType: editCoverFile.type, upsert: false });
         if (uploadError) {
           alert(`Cover upload failed ❌ (${uploadError.message})`);
           console.error(uploadError);
@@ -370,7 +389,7 @@ export default function Admin() {
         }
         payload.cover_image = supabase.storage
           .from("hacks")
-          .getPublicUrl(coverPath).data.publicUrl;
+          .getPublicUrl(editCoverPath!).data.publicUrl;
       } else if (typedCover !== (editingHack.cover_image || "")) {
         payload.cover_image = typedCover;
       }
@@ -400,20 +419,11 @@ export default function Admin() {
 
       alert("Hack updated ✅");
       setEditingHack(null);
-      const changedId = String(editingHack.id);
-      const oldSlug = buildSlugIndex(hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at }))).get(changedId);
-      const newSlug = buildSlugIndex(hacks.map((hack) => ({
-        id: hack.id,
-        title: hack.id === changedId ? editTitle : hack.title,
-        createdAt: hack.created_at,
-      }))).get(changedId);
-      await invalidateWorkerCatalogue(changedId, [oldSlug, newSlug].filter((slug): slug is string => Boolean(slug)));
-      catalogueStatic.invalidate();
       setEditCoverFile(null);
       // Update the hack in local state instead of full refetch
       const updatedHack = hacks.map(h => h.id === editingHack.id ? { ...h, ...payload } : h);
       setHacks(updatedHack);
-      showPublishReminder("saved", "hacks");
+      showPublishReminder("saved");
     } catch (err) {
       console.error(err);
       alert("Update failed ❌");
@@ -462,16 +472,22 @@ export default function Admin() {
       alert("Cover image URL must start with https:// (or choose a file instead)");
       return;
     }
+    const uploadPath = coverFile ? coverUploadPath(coverFile) : null;
+    if (coverFile && !uploadPath) {
+      alert("Choose a JPEG, PNG, WebP, or AVIF cover image no larger than 5 MB.");
+      return;
+    }
     savingHackRef.current = true;
     setSavingHack(true);
     try {
       // An uploaded file wins; otherwise the pasted URL is stored as-is.
       let resolvedCover = typedCover;
       if (coverFile) {
-        const coverPath = `covers/${Date.now()}-${coverFile.name}`;
         let uploadError: Error | null = null;
         try {
-          const result = await supabase.storage.from("hacks").upload(coverPath, coverFile, { cacheControl: "31536000" });
+          const result = await supabase.storage.from("hacks").upload(uploadPath!, coverFile, {
+            cacheControl: "31536000", contentType: coverFile.type, upsert: false,
+          });
           uploadError = result.error;
         } catch (e) {
           uploadError = e as Error;
@@ -486,26 +502,27 @@ export default function Admin() {
         }
         resolvedCover = supabase.storage
           .from("hacks")
-          .getPublicUrl(coverPath).data.publicUrl;
+          .getPublicUrl(uploadPath!).data.publicUrl;
       }
 
       let insertError: Error | null = null;
-      let insertedHackId: string | null = null;
+      let insertedHack: { id: string; created_at: string } | null = null;
+      const listingPayload = {
+        title,
+        author,
+        base_game: baseGame,
+        platform,
+        status,
+        rating,
+        description,
+        cover_image: resolvedCover,
+        download_link: links[0].url,
+        download_links: links,
+        screenshots: prepareScreenshots(screenshots, "Screenshots"),
+        features: features.filter((f) => f.trim() !== ""),
+      };
       try {
-        insertedHackId = await saveHackListing(supabase, {
-          title,
-          author,
-          base_game: baseGame,
-          platform,
-          status,
-          rating,
-          description,
-          cover_image: resolvedCover,
-          download_link: links[0].url,
-          download_links: links,
-          screenshots: prepareScreenshots(screenshots, "Screenshots"),
-          features: features.filter((f) => f.trim() !== ""),
-        });
+        insertedHack = await saveHackListing(supabase, listingPayload);
       } catch (e) {
         insertError = e as Error;
       }
@@ -520,24 +537,19 @@ export default function Admin() {
         return;
       }
 
-      if (!insertedHackId) {
+      if (!insertedHack) {
         alert("Supabase did not confirm the created game ID; public cache invalidation was skipped.");
         return;
       }
 
-      const insertedSlug = buildSlugIndex([
-        ...hacks.map((hack) => ({ id: hack.id, title: hack.title, createdAt: hack.created_at })),
-        { id: insertedHackId, title, createdAt: new Date().toISOString() },
-      ]).get(insertedHackId);
-      await invalidateWorkerCatalogue(insertedHackId, insertedSlug ? [insertedSlug] : []);
-      catalogueStatic.invalidate();
-      alert("Hack saved. Open public pages refresh automatically, and new page loads read the live catalogue.");
+      const savedHack = withReviewedContent({ ...listingPayload, ...insertedHack } as PublicHack);
+      alert("Hack saved.");
       setTitle(""); setAuthor(""); setBaseGame(""); setPlatform("");
       setStatus(""); setRating(0); setDescription(""); setCoverFile(null);
       setCoverUrl(""); setDownloadLinks(emptyDownloadFields()); setScreenshots([""]); setFeatures([""]);
+      setHacks((current) => [savedHack, ...current]);
       setHacksCount((count) => count + 1);
-      fetchAll();
-      showPublishReminder("saved", "hacks");
+      showPublishReminder("saved");
     } catch (err) {
       console.error(err);
       alert("Could not save the game listing ❌");
@@ -550,15 +562,26 @@ export default function Admin() {
   // 🧩 ADD CHEAT
   const addCheat = async () => {
     let cheatError: Error | null = null;
+    let insertedCheat: AdminCheat | null = null;
     try {
       const result = await supabase.from("cheats").insert({
         title: cheatTitle,
         game: cheatGame,
         code: cheatCode,
         description: cheatDesc,
-      }).select("id").maybeSingle();
+      }).select("id,created_at").maybeSingle();
       cheatError = result.error;
       if (!cheatError && !result.data) cheatError = new Error("Supabase did not return a created cheat record.");
+      if (!cheatError && result.data) {
+        insertedCheat = {
+          id: result.data.id,
+          created_at: result.data.created_at,
+          title: cheatTitle,
+          game: cheatGame,
+          code: cheatCode,
+          description: cheatDesc,
+        };
+      }
     } catch (e) {
       cheatError = e as Error;
     }
@@ -569,8 +592,8 @@ export default function Admin() {
     }
     alert("Cheat added ✅");
     setCheatTitle(""); setCheatGame(""); setCheatCode(""); setCheatDesc("");
+    if (insertedCheat) setCheats((current) => [insertedCheat, ...current]);
     setCheatsCount((count) => count + 1);
-    fetchAll();
     showPublishReminder("saved");
   };
 
@@ -578,14 +601,24 @@ export default function Admin() {
   const addEmu = async () => {
     // Only the columns that exist are written.
     let emuError: Error | null = null;
+    let insertedEmulator: AdminEmulator | null = null;
     try {
       const result = await supabase.from("emulators").insert({
         name: emuName,
         platform: emuPlatform,
         description: emuDesc,
-      }).select("id").maybeSingle();
+      }).select("id,created_at").maybeSingle();
       emuError = result.error;
       if (!emuError && !result.data) emuError = new Error("Supabase did not return a created emulator record.");
+      if (!emuError && result.data) {
+        insertedEmulator = {
+          id: result.data.id,
+          created_at: result.data.created_at,
+          name: emuName,
+          platform: emuPlatform,
+          description: emuDesc,
+        };
+      }
     } catch (e) {
       emuError = e as Error;
     }
@@ -596,8 +629,8 @@ export default function Admin() {
     }
     alert("Emulator added ✅");
     setEmuName(""); setEmuPlatform(""); setEmuDesc("");
+    if (insertedEmulator) setEmulators((current) => [insertedEmulator, ...current]);
     setEmulatorsCount((count) => count + 1);
-    fetchAll();
     showPublishReminder("saved");
   };
 
@@ -734,7 +767,7 @@ export default function Admin() {
                         onChange={(e) => setEditCoverUrl(e.target.value)}
                         placeholder="Cover image URL — https://drive.google.com/file/d/…"
                         className="input" />
-                      <input type="file" accept="image/*"
+                      <input type="file" accept="image/jpeg,image/png,image/webp,image/avif"
                         onChange={(e) => setEditCoverFile(e.target.files?.[0] || null)}
                         className="mt-2 block w-full text-sm text-gray-300
                           file:mr-4 file:py-2 file:px-4 file:rounded file:border-0
@@ -914,7 +947,7 @@ export default function Admin() {
                     onChange={(e) => setCoverUrl(e.target.value)}
                     placeholder="Cover image URL (optional) — https://drive.google.com/file/d/…"
                     className="input" />
-                  <input type="file" accept="image/*"
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/avif"
                     onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
                     className="mt-2 block w-full text-sm text-gray-300
                       file:mr-4 file:py-2 file:px-4 file:rounded file:border-0

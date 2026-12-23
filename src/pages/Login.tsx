@@ -13,6 +13,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -20,19 +21,21 @@ export default function Login() {
       return;
     }
 
+    setLoginError(null);
     setLoading(true);
-
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    setLoading(false);
-
-    if (error) {
-      alert(error.message);
-    } else {
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setLoginError(error.message);
+        return;
+      }
       window.location.href = "/admin";
+    } catch (error) {
+      setLoginError(error instanceof Error
+        ? error.message
+        : "The login request failed before Supabase returned a response.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -50,7 +53,7 @@ export default function Login() {
 
         <div className="relative flex flex-col items-center text-center">
           <span className="h-12 w-12 overflow-hidden rounded-full border border-white/15 shadow-glow-sm">
-            <img src="/logo.jpeg?v=2" alt="" className="h-full w-full object-cover" />
+            <img src="/logo.webp?v=3" alt="" className="h-full w-full object-cover" />
           </span>
 
           <h1 className="mt-4 font-display text-2xl font-bold text-white">Admin Login</h1>
@@ -93,6 +96,12 @@ export default function Login() {
               className="input"
             />
           </div>
+
+          {loginError && (
+            <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+              {loginError}
+            </p>
+          )}
 
           <button
             onClick={handleLogin}

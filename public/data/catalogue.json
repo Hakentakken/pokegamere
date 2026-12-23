@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-17T12:05:39.565Z",
+  "updatedAt": "2026-12-22T20:29:16.973Z",
   "counts": {
-    "hacks": 99,
+    "hacks": 100,
     "cheats": 54,
     "emulators": 1
   },
@@ -10,7 +10,7 @@
     "Pokémon FireRed": 17,
     "Emerald": 13,
     "FireRed": 9,
-    "Pokemon Emerald": 6,
+    "Pokemon Emerald": 7,
     "Fangame": 5,
     "Pokémon Emerald / pokeemerald-expansion": 3,
     "HeartGold": 2,
@@ -38,6 +38,18 @@
     "RPGXP": 1
   },
   "hacks": [
+    {
+      "id": "9d9e32d2-8634-4160-b2cf-ae373205f13f",
+      "created_at": "2026-12-22T14:09:29.545738+00:00",
+      "title": "Pokemon Team Rocket Edition",
+      "author": "Dragonsden",
+      "base_game": "Pokemon Emerald",
+      "platform": "GBA",
+      "status": "completed",
+      "rating": 4.8,
+      "cover_image": "https://drive.google.com/file/d/1RkN9AdJ0jyNF1I7C3BFYynDH58c0oR1T/view?usp=drive_link",
+      "description": "What if you weren't the Pokémon Trainer trying to stop Team Rocket, but actually worked for them? No saving the world, no collecting Gym Badges as the main goal, and definitely no playing the usual hero. Pokémon Team Rocket Edition by Dragonsden flips the familiar Pokémon adventure on its head and lets you experience the story from the other side! You begin as a low-ranking Rocket Grunt, starting with a Zubat, and gradually work your way up through the organisation by completing missions, following orders, and dealing with the many conflicts taking place across the Pokémon world.\n\nBut don't expect this to be a simple rehash of the original Pokémon games. The story has its own characters, political conflicts, secret experiments, rival organisations, and unexpected developments. You'll travel through Kanto, the Sevii Islands, and Johto before eventually continuing into Hoenn. Familiar events from the first three generations unfold from a completely different perspective, revealing what Team Rocket was doing behind the scenes while everyone else was busy collecting Badges.\n\nThere's also an incredible amount of Pokémon content packed into the adventure. The game includes Pokémon data through Generation IX, custom Pokémon created through Rocket experiments, special forms, Mega Evolutions from Pokémon Legends: Z-A, and even new Primal forms. You can choose between Easy, Normal, and Hard difficulty, explore with a day, afternoon, and night cycle, and build your team using Mints, EV training, Egg Moves, and hundreds of reusable TMs.\n\nAnd because you're a member of Team Rocket, you get access to some rather unusual activities. The latest English M4 update introduces a Snag Machine that lets you copy Pokémon from opposing Trainers, as well as the ability to rob Poké Marts for money! You'll even get a revamped Rocket title screen with seven classic Team Rocket music choices.\n\nThe English M4 version brings the latest v3.1 adventure to English-speaking players, covering the Kanto, Johto, and Hoenn storyline, along with a glimpse into Sinnoh. If you've ever wondered what the Pokémon world looks like when you're working for its most infamous villainous organisation, this is an adventure you really shouldn't miss!"
+    },
     {
       "id": "ee33088b-3798-4b90-9a53-28316a8755d2",
       "created_at": "2026-12-17T03:29:57.336173+00:00",

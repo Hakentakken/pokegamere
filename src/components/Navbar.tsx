@@ -4,9 +4,20 @@ import { motion, useScroll } from "framer-motion";
 import DesktopNav from "./DesktopNav";
 import MobileMenu from "./MobileMenu";
 import { PRIMARY, SECONDARY, type SessionUser } from "./navLinks";
-import { supabase } from "../lib/supabase";
 import { DUR, EASE } from "../lib/motion";
 import { useTheme } from "../lib/theme";
+
+function readSessionHint(): SessionUser {
+  try {
+    const projectRef = new URL(import.meta.env.VITE_SUPABASE_URL).hostname.split(".")[0];
+    const raw = localStorage.getItem(`sb-${projectRef}-auth-token`);
+    if (!raw) return null;
+    const user = (JSON.parse(raw) as { user?: { id?: unknown } }).user;
+    return typeof user?.id === "string" ? { id: user.id } : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Site header.
@@ -27,15 +38,17 @@ export default function Navbar() {
 
   const { scrollYProgress } = useScroll();
 
-  // 🔐 Auth
   useEffect(() => {
-    const checkUser = async () => {
-      const { data } = await supabase.auth.getUser();
-      setUser(data.user);
+    const updateHint = () => setUser(readSessionHint());
+    const timer = window.setTimeout(updateHint, 0);
+    window.addEventListener("storage", updateHint);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("storage", updateHint);
     };
-    checkUser();
   }, []);
 
+  // 🔐 Auth
   // 📜 Scroll state → the bar compacts and firms up once the page moves
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -83,7 +96,7 @@ export default function Navbar() {
           >
             <span className="relative h-9 w-9 overflow-hidden rounded-full border border-white/15 shadow-glow-sm">
               <img
-                src="/logo.jpeg?v=2"
+                src="/logo.webp?v=3"
                 alt=""
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
               />

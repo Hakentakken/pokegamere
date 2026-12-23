@@ -5,13 +5,11 @@ import { CatalogueContext, catalogueIndex, type PublicHack } from './lib/catalog
 import { SeoContext, SITE_URL, type SeoOptions } from './lib/seo';
 import { findIdBySlug } from './lib/slug';
 
-// These are the same public, RLS-filtered credentials already in the browser
-// bundle. Export them for the Worker, without requiring paid bindings or secrets.
+// This public credential is already exposed to browsers and remains governed
+// by RLS. It is used for public catalogue reads, never as an admin secret.
 export const publicBackend = {
   origin: import.meta.env.VITE_SUPABASE_URL as string,
-  // The anon key is already public in the browser bundle; the Worker uses it
-  // only for server-to-server RPCs that also require its private gateway token.
-  key: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+  key: (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string,
 };
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -24,10 +22,12 @@ export function render(url: string, catalogue: PublicHack[] | null) {
   const detail = path.match(/^\/(hacks|hack)\/([^/]+)\/?$/);
   let status = 200;
   if (detail) {
-    const param = decodeURIComponent(detail[2]);
-    const id = rows.find(h => h.id === param)?.id || findIdBySlug(index, rows, param);
-    if (!id) status = 404;
-    else if (path !== `/hacks/${index.get(id)}`) return { status: 301, location: `/hacks/${index.get(id)}` };
+    let param: string;
+    try { param = decodeURIComponent(detail[2]); }
+    catch { param = ''; status = 400; }
+    const id = status === 400 ? null : rows.find(h => h.id === param)?.id || findIdBySlug(index, rows, param);
+    if (status !== 400 && !id) status = 404;
+    else if (id && path !== `/hacks/${index.get(id)}`) return { status: 301, location: `/hacks/${index.get(id)}` };
   } else if (!['/', '/hacks', '/cheats', '/emulators', '/qa', '/about', '/privacy', '/terms', '/contact', '/editorial', '/guides', '/login', '/admin'].includes(path)) status = 404;
   const seo: { current?: SeoOptions } = {};
   const html = renderToString(

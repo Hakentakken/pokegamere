@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import PageWrapper from '../components/PageWrapper';
 import PageHero from '../components/PageHero';
+import PubFutureAd from '../components/PubFutureAd';
 import { useSeo } from '../lib/seo';
 
 const chapters = [{ id: 'choose', label: 'Choose a release' }, { id: 'formats', label: 'Understand file formats' }, { id: 'sources', label: 'Check the source' }, { id: 'saves', label: 'Protect your save' }];
@@ -41,5 +42,12 @@ export default function Guides() {
         <footer className="border-t border-white/10 pt-8"><p>Ready to compare games? <Link to="/hacks" className="link-underline text-brand-400">Explore the catalogue</Link>, or read our <Link to="/editorial" className="link-underline text-brand-400">editorial standards</Link> to understand creator credits and catalogue ratings.</p></footer>
       </article>
     </div>
+
+    <PubFutureAd
+      unit="6b27a6e09f1f19003d98f225"
+      id="pf-26247-1-guides"
+      slotClassName="min-h-[250px] w-[300px] max-w-full"
+      className="border-t border-white/10"
+    />
   </PageWrapper>;
 }

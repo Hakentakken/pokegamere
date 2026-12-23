@@ -5,7 +5,6 @@ import CoverImage from "./CoverImage";
 import SceneBoundary from "./SceneBoundary";
 import type { HackRecord } from "../lib/catalogue";
 import { useMotionPrefs, usePageVisible } from "../lib/motion";
-// ratings removed;
 
 const PokeballScene = lazy(() => import("./PokeballScene"));
 
@@ -36,7 +35,6 @@ export default function PokeballDeck({
   description,
 }: Props) {
   const { reduced, coarse } = useMotionPrefs();
-  // stats removed();
   const pageVisible = usePageVisible();
   const [manualOrder, setManualOrder] = useState<DeckOrder | null>(null);
   const [selection, setSelection] = useState<Selection>({ scope: shuffleKey, index: 0 });
@@ -63,7 +61,7 @@ export default function PokeballDeck({
     ? selection.index % total
     : 0;
   const active = orderedHacks[currentIndex] ?? null;
-  const activeShown = active ? active.rating : null;
+  const activeShown = active ? { value: active.rating || 0, votes: 0, source: "catalogue" } : null;
   const reduce = reduced;
 
   const move = (step: -1 | 1) => {

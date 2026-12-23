@@ -10,13 +10,13 @@ import SectionHeader from "../components/SectionHeader";
 import DetailHero from "../components/hack/DetailHero";
 import ScreenshotGallery from "../components/ScreenshotGallery";
 import DownloadBand from "../components/hack/DownloadBand";
+import PubFutureAd from "../components/PubFutureAd";
 import { parseImageList, parseTextList } from "../lib/imageList";
 import { useCatalogue, catalogueIndex, type PublicHack } from "../lib/catalogue";
 import { findIdBySlug } from "../lib/slug";
 import { useSeo } from "../lib/seo";
 import { gameMetadata } from "../lib/gameMetadata";
 import { parseDownloadLinks } from "../lib/downloadLinks";
-// ratings panel removed;
 // unlockOnDownload removed;
 
 const HOW_TO_PLAY = ["Check the required base game and revision in the release notes", "Use your own lawfully obtained base-game file", "Follow the creator instructions for the patch format", "Back up your save and use a compatible emulator"];
@@ -229,14 +229,26 @@ export default function HackDetail() {
         </div>
       </section>
 
+      {/* Mid-page 300x250 banner above the download section (unique ID, separate from footer & 300x600 units). */}
+      <PubFutureAd
+        unit="6b27a6e09f1f19003d98f225"
+        id="pf-26247-1-detail-mid"
+        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
+
       {/* HOW TO PLAY + DOWNLOAD */}
       <DownloadBand
         hack={hack}
         steps={/fangame|fan game|windows|rpg maker|pc/i.test(hack.platform || '') ? FAN_GAME_STEPS : HOW_TO_PLAY}
       />
 
-      {/* PLAYER VERDICT — rating + reactions, unlocked by a download click */}
-      /* rating display removed */
+      <PubFutureAd
+        unit="6b27a7789f1f19003d98fbd8"
+        id="pf-26248-1-detail-sky"
+        slotClassName="min-h-[600px] w-[300px] max-w-full"
+        className="border-t border-white/10"
+      />
 
       {/* RELATED */}
       <section className="relative border-t border-white/10">
@@ -287,7 +299,6 @@ export default function HackDetail() {
                   target="_blank"
                   className="btn-hero min-w-0 flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]"
                   aria-label={`Download for ${hack.title}`}
-                  onClick={() => unlockOnDownload(hack.id)}
                 >
                   Download ↗
                 </DownloadLink>

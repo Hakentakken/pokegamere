@@ -1,11 +1,16 @@
 {
-  "": "./node_modules/wrangler/config-schema.json",
+  "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "pokesmith",
   "account_id": "d0ed30e3eef2d88aa85e4e884adf30a3",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
+  "cache": { "enabled": true },
+  "exports": {
+    "default": { "type": "worker", "cache": { "enabled": true } },
+    "CatalogueCache": { "type": "worker", "cache": { "enabled": true } }
+  },
   "routes": [
     { "pattern": "pokesmith.com", "custom_domain": true },
     { "pattern": "www.pokesmith.com", "custom_domain": true }
@@ -14,13 +19,25 @@
   "send_metrics": false,
   "keep_vars": true,
   "minify": true,
-  "define": { "process.env.NODE_ENV": "production" },
+  "define": { "process.env.NODE_ENV": "\"production\"" },
   "version_metadata": { "binding": "DEPLOYMENT" },
-  "bindings": [],
-  "migrations": [],
+  "durable_objects": {
+    "bindings": [
+      { "name": "VOTE_GATEWAY", "class_name": "VoteGateway" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["VoteGateway"] }
+  ],
+  "vars": {
+    // Incident mode: keep public reads on the bundled data while Supabase recovers.
+    "PUBLIC_CATALOGUE_MODE": "snapshot"
+  },
   "ratelimits": [
     { "name": "IMAGE_LIMITER", "namespace_id": "713003", "simple": { "limit": 120, "period": 60 } },
-    { "name": "SITE_PAGE_LIMITER", "namespace_id": "713004", "simple": { "limit": 120, "period": 60 } }
+    { "name": "SITE_PAGE_LIMITER", "namespace_id": "713004", "simple": { "limit": 60, "period": 60 } },
+    { "name": "CATALOGUE_API_LIMITER", "namespace_id": "713005", "simple": { "limit": 30, "period": 60 } },
+    { "name": "CACHE_INVALIDATE_LIMITER", "namespace_id": "713006", "simple": { "limit": 5, "period": 60 } }
   ],
   "assets": {
     "directory": "./dist",
@@ -30,5 +47,5 @@
     "run_worker_first": ["/", "/index.html", "/sitemap-hacks.xml", "/feed.xml", "/api/*", "/_render/*", "/img/*"]
   },
   "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": false }],
-  "observability": { "enabled": false }
+  "observability": { "enabled": true }
 }

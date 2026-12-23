@@ -60,6 +60,36 @@ if (!url && !configuredProjectRef) {
   process.exit(1);
 }
 
+function extractFirstJsonObject(text) {
+  const start = text.indexOf("{");
+  if (start < 0) throw new Error("Supabase CLI did not return JSON.");
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === "\"") {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === "\"") {
+      inString = true;
+    } else if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  throw new Error("Supabase CLI returned incomplete JSON.");
+}
+
 async function fetchCatalogueFromDatabase() {
   const projectRef = configuredProjectRef || new URL(url).hostname.split(".")[0];
   if (!/^[a-z0-9]{10,30}$/i.test(projectRef)) {
@@ -81,20 +111,21 @@ async function fetchCatalogueFromDatabase() {
   await mkdir(path.dirname(queryPath), { recursive: true });
   await writeFile(queryPath, query, "utf8");
   try {
-    const command = process.platform === "win32" ? "npx.cmd" : "npx";
-    const { stdout } = await execFileAsync(command, [
-      "supabase", "db", "query", `--remote=${projectRef}`, "--read-only", "--output-format", "json", "--file", queryPath,
-    ], {
+    const configuredCliCommand = process.env.SUPABASE_CLI_COMMAND;
+    const command = configuredCliCommand || (process.platform === "win32" ? "npx.cmd" : "npx");
+    const cliArguments = [
+      "db", "query", `--remote=${projectRef}`, "--read-only", "--output-format", "json", "--file", queryPath,
+    ];
+    if (!configuredCliCommand) cliArguments.unshift("supabase");
+    const { stdout } = await execFileAsync(command, cliArguments, {
       cwd: root,
       windowsHide: true,
-      shell: process.platform === "win32",
+      shell: process.platform === "win32" && !configuredCliCommand,
       maxBuffer: 32 * 1024 * 1024,
-      timeout: 15000,
+      timeout: 30000,
       killSignal: "SIGTERM",
     });
-    const jsonStart = stdout.indexOf("{");
-    if (jsonStart < 0) throw new Error("Supabase CLI did not return JSON.");
-    const result = JSON.parse(stdout.slice(jsonStart));
+    const result = JSON.parse(extractFirstJsonObject(stdout));
     const catalogue = result.rows?.[0]?.catalogue;
     if (!catalogue || !Array.isArray(catalogue.hacks) || !Array.isArray(catalogue.cheats) || !Array.isArray(catalogue.emulators)) {
       throw new Error("Supabase CLI returned an invalid catalogue export.");
@@ -256,6 +287,16 @@ async function publishStagedData(stagedDir) {
 
 async function main() {
   const previous = await readPreviousCatalogue();
+  if (process.env.POKESMITH_CATALOGUE_SOURCE === "snapshot") {
+    const updatedAt = Date.parse(previous?.updatedAt ?? "");
+    const maxAgeMs = 7 * 24 * 60 * 60 * 1000;
+    if (!previous || previous.hacks.length < MIN_EXPECTED_HACKS
+      || !Number.isFinite(updatedAt) || Date.now() - updatedAt > maxAgeMs) {
+      throw new Error("Snapshot build mode requires a validated catalogue snapshot less than seven days old.");
+    }
+    console.log(`Snapshot build mode: keeping ${previous.hacks.length} bundled hacks from ${previous.updatedAt}; no database query was made.`);
+    return;
+  }
   console.log("Fetching public catalogue data with the authenticated Supabase CLI...");
 
   // Fetch and validate every dataset before touching the current generated files.
@@ -263,6 +304,7 @@ async function main() {
   try {
     liveCatalogue = await fetchCatalogueFromDatabase();
   } catch (error) {
+    if (process.env.POKESMITH_CATALOGUE_REQUIRE_LIVE === "1") throw error;
     if (!previous || previous.hacks.length < MIN_EXPECTED_HACKS) throw error;
     console.warn(
       "Supabase catalogue export failed; keeping the previously validated public snapshot.",

@@ -6,6 +6,12 @@ import { findIdBySlug } from '../src/lib/slug';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   if (req.method && !['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end();
   }
@@ -15,17 +21,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const { pathToFileURL } = await import('node:url');
     const { render } = await import(pathToFileURL(renderer).href);
     const pathname = new URL(req.url || '/', 'https://www.pokesmith.com').pathname;
-    const catalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname) ? await fetchCatalogue() : null;
+    const catalogue = pathname === '/' || /^\/hacks?(\/|$)/.test(pathname)
+      ? await fetchCatalogue(undefined, { snapshotOnly: true })
+      : null;
     const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
     if (catalogue && detailRoute) {
-      const param = decodeURIComponent(detailRoute[1]);
+      let param: string;
+      try { param = decodeURIComponent(detailRoute[1]); }
+      catch {
+        res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+        return res.end('Invalid catalogue path.');
+      }
       const index = catalogueIndex(catalogue);
       const id = catalogue.some((row) => row.id === param)
         ? param
         : findIdBySlug(index, catalogue, param);
       const rowIndex = catalogue.findIndex((row) => row.id === id);
       if (id && rowIndex >= 0) {
-        const detail = await fetchHackDetail(id);
+        const detail = await fetchHackDetail(id, { snapshotOnly: true });
         if (detail) catalogue[rowIndex] = { ...catalogue[rowIndex], ...detail, detail_loaded: true };
       }
     }
@@ -40,7 +53,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
     res.writeHead(result.status, {
       'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': result.status === 200 && !/^\/(admin|login)/.test(req.url || '') ? 'public, max-age=0, s-maxage=60' : 'no-store',
+      'Cache-Control': result.status === 200 && !/^\/(admin|login)/.test(req.url || '')
+        ? 'public, max-age=0, s-maxage=900, stale-while-revalidate=86400'
+        : 'no-store',
     });
     res.end(req.method === 'HEAD' ? undefined : html);
   } catch (error) {

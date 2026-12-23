@@ -1,6 +1,6 @@
--- Protect anonymous ratings from direct Data API access and cap their storage.
--- Apply after add-ratings.sql. The gateway token itself is stored only as a
--- Cloudflare Worker secret; this migration stores its SHA-256 digest.
+-- Legacy rating storage and summary setup retained for existing installations.
+-- Ratings are retired: this file no longer creates public RPC endpoints.
+-- Use disable-ratings-api.sql for the current anonymous API lockdown.
 
 begin;
 
@@ -255,90 +255,10 @@ drop policy if exists "visitors can remove their reaction" on public.hack_reacti
 revoke all on all tables in schema private from public, anon, authenticated;
 revoke all on all functions in schema private from public, anon, authenticated;
 
--- This hash corresponds to the 256-bit token configured as a Cloudflare
--- Worker secret. PostgREST forwards it in a private header, not in RPC args.
+-- Ratings are retired. Do not recreate public RPCs or grant anonymous execute.
 drop function if exists public.ratings_gateway_stats(text);
 drop function if exists public.ratings_gateway_vote(text, text, uuid, uuid, integer, text);
-
-create or replace function public.ratings_gateway_stats()
-returns setof public.hack_stats
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  gateway_secret text;
-begin
-  gateway_secret := (pg_catalog.current_setting('request.headers', true)::json ->> 'x-vote-gateway-secret');
-  if gateway_secret is null or
-     pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(gateway_secret, 'UTF8')), 'hex') <> '6f034ac48add685cfd9159e4b18af41bd4dbcbd8d8cd464e04a46b9930208a49' then
-    raise exception 'Forbidden.' using errcode = '42501';
-  end if;
-  return query select * from public.hack_stats order by hack_id;
-end;
-$$;
-
-create or replace function public.ratings_gateway_vote(
-  p_action text,
-  p_hack_id uuid,
-  p_voter_id uuid,
-  p_rating integer default null,
-  p_reaction text default null
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  result_row public.hack_stats%rowtype;
-  gateway_secret text;
-begin
-  gateway_secret := (pg_catalog.current_setting('request.headers', true)::json ->> 'x-vote-gateway-secret');
-  if gateway_secret is null or
-     pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(gateway_secret, 'UTF8')), 'hex') <> '6f034ac48add685cfd9159e4b18af41bd4dbcbd8d8cd464e04a46b9930208a49' then
-    raise exception 'Forbidden.' using errcode = '42501';
-  end if;
-  if p_hack_id is null or p_voter_id is null or not exists (
-    select 1 from public.hacks where id = p_hack_id
-  ) then
-    raise exception 'Invalid vote target.' using errcode = '22023';
-  end if;
-
-  if p_action = 'rating' then
-    if p_rating is null or p_rating < 1 or p_rating > 5 or p_reaction is not null then
-      raise exception 'Invalid rating.' using errcode = '22023';
-    end if;
-    insert into public.hack_ratings (hack_id, voter_id, rating, updated_at)
-    values (p_hack_id, p_voter_id, p_rating, pg_catalog.now())
-    on conflict (hack_id, voter_id) do update set
-      rating = excluded.rating,
-      updated_at = pg_catalog.now();
-  elsif p_action = 'reaction' then
-    if p_rating is not null or (p_reaction is not null and p_reaction not in ('love', 'enjoy', 'meh', 'dislike')) then
-      raise exception 'Invalid reaction.' using errcode = '22023';
-    end if;
-    if p_reaction is null then
-      delete from public.hack_reactions where hack_id = p_hack_id and voter_id = p_voter_id;
-    else
-      insert into public.hack_reactions (hack_id, voter_id, reaction, updated_at)
-      values (p_hack_id, p_voter_id, p_reaction, pg_catalog.now())
-      on conflict (hack_id, voter_id) do update set
-        reaction = excluded.reaction,
-        updated_at = pg_catalog.now();
-    end if;
-  else
-    raise exception 'Invalid vote action.' using errcode = '22023';
-  end if;
-
-  select * into result_row from public.hack_stats where hack_id = p_hack_id;
-  return pg_catalog.to_jsonb(result_row);
-end;
-$$;
-
-revoke all on function public.ratings_gateway_stats() from public, authenticated;
-revoke all on function public.ratings_gateway_vote(text, uuid, uuid, integer, text) from public, authenticated;
-grant execute on function public.ratings_gateway_stats() to anon;
-grant execute on function public.ratings_gateway_vote(text, uuid, uuid, integer, text) to anon;
+drop function if exists public.ratings_gateway_stats();
+drop function if exists public.ratings_gateway_vote(text, uuid, uuid, integer, text);
 
 commit;

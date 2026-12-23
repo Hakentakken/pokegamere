@@ -11,9 +11,10 @@ export const HACK_DETAIL_FIELDS = 'id,created_at,title,author,description,base_g
 export const HACK_SEARCH_FIELDS = 'id,title,status,description';
 export const HACK_SITEMAP_FIELDS = 'id,title,created_at';
 export const HACK_FEED_FIELDS = 'id,title,description,created_at';
-export type CatalogueConfig = { origin?: string; key?: string };
+export type CatalogueConfig = { origin?: string; key?: string; snapshotOnly?: boolean };
 const fallbackCatalogues = new WeakSet<PublicHack[]>();
-const CATALOGUE_RETRY_BACKOFF_MS = 15_000;
+const snapshotHackIds = new Set((catalogueJson.hacks as PublicHack[]).map((hack) => String(hack.id)));
+const CATALOGUE_RETRY_BACKOFF_MS = 5 * 60 * 1000;
 const MAX_SNAPSHOT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 let catalogueRetryAt = 0;
 
@@ -27,15 +28,18 @@ export function getCatalogueSnapshotCounts() {
 export function getCatalogueSnapshotUpdatedAt() {
   return catalogueJson.updatedAt;
 }
+export function hasCatalogueSnapshotHack(id: string) {
+  return snapshotHackIds.has(id);
+}
 export function getFallbackCatalogueCacheControl() {
   const updatedAt = Date.parse(catalogueJson.updatedAt);
   const age = Date.now() - updatedAt;
-  const ttl = Math.min(300, Math.floor((MAX_SNAPSHOT_AGE_MS - age) / 1000));
+  const ttl = Math.min(3600, Math.floor((MAX_SNAPSHOT_AGE_MS - age) / 1000));
   if (!Number.isFinite(updatedAt) || age > MAX_SNAPSHOT_AGE_MS || ttl < 1) return 'no-store';
   return `public, max-age=0, s-maxage=${ttl}`;
 }
 
-function backendConfig(config?: CatalogueConfig): Required<CatalogueConfig> {
+function backendConfig(config?: CatalogueConfig): { origin: string; key: string } {
   const origin = config?.origin || process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
   const key = config?.key || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
   if (!origin || !key) throw new Error('Supabase catalogue credentials are not configured.');
@@ -56,6 +60,8 @@ async function queryHacks(fields: string, filters: Record<string, string>, confi
   const paged = !filters.limit;
   const rows: PublicHack[] = [];
   let offset = Number(filters.offset || 0);
+  let pages = 0;
+  const maxPages = 20;
   while (true) {
     const url = new URL('/rest/v1/hacks', backend.origin);
     url.searchParams.set('select', fields);
@@ -76,6 +82,8 @@ async function queryHacks(fields: string, filters: Record<string, string>, confi
     if (!Array.isArray(page)) throw new Error('Supabase returned an invalid catalogue response.');
     rows.push(...page as PublicHack[]);
     if (!paged || page.length < pageSize) return rows;
+    pages += 1;
+    if (pages >= maxPages) throw new Error(`Supabase catalogue exceeded the ${maxPages}-page safety limit.`);
     offset += pageSize;
   }
 }
@@ -84,7 +92,10 @@ export async function fetchCatalogue(fields = HACK_FIELDS, config?: CatalogueCon
   const includeDescription = fields.split(',').includes('description');
   let rows: PublicHack[];
   let usedFallback = false;
-  if (Date.now() < catalogueRetryAt) {
+  if (config?.snapshotOnly) {
+    rows = fallbackRows();
+    usedFallback = true;
+  } else if (Date.now() < catalogueRetryAt) {
     rows = fallbackRows();
     usedFallback = true;
   } else {
@@ -111,6 +122,10 @@ export async function fetchCatalogue(fields = HACK_FIELDS, config?: CatalogueCon
 }
 
 export async function fetchHackDetail(id: string, config?: CatalogueConfig): Promise<PublicHack | null> {
+  if (config?.snapshotOnly) {
+    const row = (catalogueJson.hacks as PublicHack[]).find((hack) => String(hack.id) === id);
+    return row ? withReviewedContent(withCreatorHostedMedia(row)) : null;
+  }
   const rows = await queryHacks(HACK_DETAIL_FIELDS, { id: `eq.${id}`, limit: '1' }, config);
   const row = rows[0];
   return row ? withReviewedContent(withCreatorHostedMedia(row)) : null;

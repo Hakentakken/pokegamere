@@ -3,6 +3,7 @@ import faqs from "../data/faqs";
 import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
 import CtaBand from "../components/CtaBand";
+import PubFutureAd from "../components/PubFutureAd";
 import { useSeo } from "../lib/seo";
 
 const CATEGORIES = ["All", "Getting Started", "Patching", "Emulators", "Cheats"];
@@ -23,6 +24,13 @@ export default function QA() {
         </details>)}
       </div>
     </section>
+    <PubFutureAd
+      unit="6b27a6e09f1f19003d98f225"
+      id="pf-26247-1-qa"
+      slotClassName="min-h-[250px] w-[300px] max-w-full"
+      className="border-t border-white/10"
+    />
+
     <CtaBand eyebrow="Need a hand?" title="Ask about your setup" lede="Send the game title, release version and device details so we can understand the problem." primary={{ label: "Contact PokeSmith", to: "/contact" }} secondary={{ label: "Browse games", to: "/hacks" }} />
   </PageWrapper>;
 }

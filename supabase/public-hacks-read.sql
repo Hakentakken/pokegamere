@@ -1,32 +1,19 @@
--- The public catalogue reads these columns directly from Supabase.
--- Keep patch_file private; RLS still applies to every granted column.
-GRANT SELECT (
-  id,
-  created_at,
-  title,
-  author,
-  description,
-  base_game,
-  platform,
-  status,
-  rating,
-  cover_image,
-  download_link,
-  download_links,
-  screenshots,
-  features
-) ON TABLE public.hacks TO anon;
+-- Legacy setup file retained for existing operator notes. Public pages now use
+-- the Cloudflare catalogue snapshot, so never re-open anonymous table reads.
+begin;
+revoke all on table public.hacks from public, anon;
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-    FROM pg_publication_tables
-    WHERE pubname = 'supabase_realtime'
-      AND schemaname = 'public'
-      AND tablename = 'hacks'
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.hacks;
-  END IF;
-END
+do $$
+begin
+  if exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'hacks'
+  ) then
+    execute 'alter publication supabase_realtime drop table public.hacks';
+  end if;
+end;
 $$;
+
+commit;

@@ -1,7 +1,5 @@
--- Bootstrap the anonymous ratings tables and summary view.
--- Apply harden-ratings.sql immediately afterwards before enabling the feature.
--- That migration installs the private Worker gateway, request/storage caps,
--- incremental summaries, and least-privilege grants.
+-- Legacy ratings storage bootstrap. Community ratings are retired; do not run
+-- this file on a new project. Existing vote data is preserved by lockdown.
 
 begin;
 

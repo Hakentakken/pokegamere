@@ -7,7 +7,6 @@ import Reveal from "../Reveal";
 import { MetaChips, Stars } from "../HackMeta";
 import { DUR, EASE, stagger } from "../../lib/motion";
 import type { DownloadLinkOption } from "../../lib/downloadLinks";
-import { effectiveRating, useHackStats } from "../../lib/hackStats";
 
 /** The fields of a `hacks` row this page renders. */
 export type DetailHack = {
@@ -36,8 +35,7 @@ type Props = {
  * screenshots, the overview and the download information below.
  */
 export default function DetailHero({ hack }: Props) {
-  const { stats } = useHackStats();
-  const shown = effectiveRating(stats, hack.id, hack.rating);
+  const shown = { value: hack.rating || 0, votes: 0, source: "catalogue" };
   const description = hack.description?.replace(/\s+/g, ' ').trim() || '';
   const summary = description.length > 260 ? `${description.slice(0, 260).replace(/\s+\S*$/, '')}…` : description;
   const fields = [

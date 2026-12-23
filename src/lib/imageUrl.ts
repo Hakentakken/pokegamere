@@ -80,7 +80,7 @@ export function isRenderableImageRef(value: string): boolean {
  * Reference vetting
  *
  * Production rows hold at least two image values that are not image links: one
- * `screenshots` cell is an entire ChatGPT answer (fences, content-references,
+ * `screenshots` cell is an entire pasted answer (fences, content-references,
  * headings) and it also contains a HackDex *catalogue* URL. That is data, so it
  * is never rewritten in the database — it is sorted out at runtime, in the one
  * place every image flows through.
@@ -171,8 +171,8 @@ export function normalizeImageUrl(raw?: string | null): string {
   if (!value) return "";
 
   // Raw whitespace inside a URL means this is a blob of pasted text rather than
-  // a link — production has a `screenshots` cell holding an entire ChatGPT
-  // answer. Salvage the first real image URL out of it; nothing is rewritten in
+  // a link — production has a `screenshots` cell holding pasted text rather than
+  // a URL. Salvage the first real image URL out of it; nothing is rewritten in
   // the database, this only decides what an <img> is allowed to load.
   if (/\s/.test(value)) {
     value = extractImageUrl(value);

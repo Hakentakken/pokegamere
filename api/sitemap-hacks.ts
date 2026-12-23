@@ -5,49 +5,18 @@ type ApiResponse = {
   setHeader: (name: string, value: string) => void
   end: (body?: string) => void
 }
-// GET /sitemap-hacks.xml — dynamic hack sitemap (Vercel Serverless Function).
-//
-// Why this exists: static hosting cannot regenerate public/*.xml at runtime,
-// so a newly published hack would otherwise wait for the next full production
-// build before appearing in the sitemap. This endpoint queries Supabase at
-// request time and returns fresh XML within seconds of publishing.
+// GET /sitemap-hacks.xml — Vercel fallback generated from the bundled snapshot.
 //
 // Reached via the `/sitemap-hacks.xml -> /api/sitemap-hacks` rewrite in
 // vercel.json, which MUST stay above the SPA catch-all rewrite.
 //
-// Slug logic is an exact mirror of src/lib/slug.ts (keep in sync). Only the
-// anon key is used — never a service-role key. Minimum public fields only:
-// <loc> + <lastmod> (real created_at dates, no fabricated values).
-// Env vars (server-side, never VITE_-prefixed in the browser bundle):
-//   SUPABASE_URL / SUPABASE_ANON_KEY (preferred), falling back to the
-//   existing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY so the endpoint also
-//   works before dedicated server names are configured.
-// Configuration errors return 500; exhausted upstream retries return 503.
-// Never serve an empty or partial sitemap as a successful response.
+// Slug logic is an exact mirror of src/lib/slug.ts (keep in sync). Runtime
+// requests never query Supabase or rely on an anonymous table grant.
 export default async function handler(req: unknown, res: ApiResponse): Promise<void> {
   void req
   const SITE_URL = 'https://www.pokesmith.com'
-  const SB_URL =
-    process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || ''
-  const SB_KEY =
-    process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || ''
-
-  if (!SB_URL || !SB_KEY) {
-    console.error(
-      'sitemap-hacks: missing environment variables. Set SUPABASE_URL and ' +
-        'SUPABASE_ANON_KEY in Vercel → Project Settings → Environment Variables.'
-    )
-    res.statusCode = 500
-    res.setHeader('Cache-Control', 'no-store')
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8')
-    res.end(
-      'sitemap-hacks: server misconfigured (missing SUPABASE_URL / SUPABASE_ANON_KEY).'
-    )
-    return
-  }
-
   try {
-    const hacks = await fetchCatalogue('id,title,created_at')
+    const hacks = await fetchCatalogue('id,title,created_at', { snapshotOnly: true })
 
     const index = buildSlugIndex(
       (hacks || []).map((h) => ({
@@ -84,8 +53,7 @@ export default async function handler(req: unknown, res: ApiResponse): Promise<v
 
     res.statusCode = 200
     res.setHeader('Content-Type', 'application/xml; charset=utf-8')
-    // Fresh within minutes, cheap on the edge and the database.
-    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600')
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=900, stale-while-revalidate=86400')
     res.end(xml)
   } catch (err) {
     console.error('sitemap-hacks: failed to generate sitemap:', err instanceof Error ? err.message : 'unknown error')

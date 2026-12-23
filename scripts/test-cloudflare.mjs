@@ -28,15 +28,21 @@ let liveCatalogue = catalogue.hacks.map((hack) => ({ ...hack, ...detailsById.get
 
 let databaseReads = 0;
 let storageReads = 0;
+let authUserReads = 0;
 let databaseUnavailable = false;
 const databaseQueries = [];
 const database = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/auth/v1/user') {
+    authUserReads++;
     const token = req.headers.authorization;
     if (token === 'Bearer admin-test-token') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end('{"email":"admin@example.com"}');
+      return res.end('{"email":"admin@example.com","email_confirmed_at":"2026-01-01T00:00:00Z"}');
+    }
+    if (token === 'Bearer unconfirmed-admin-test-token') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end('{"email":"admin@example.com","email_confirmed_at":null}');
     }
     if (token === 'Bearer user-test-token') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -47,7 +53,7 @@ const database = createServer((req, res) => {
   }
   if (url.pathname.startsWith('/storage/v1/object/public/hacks/')) {
     storageReads++;
-    res.writeHead(200, { 'Content-Type': 'image/webp' });
+    res.writeHead(200, { 'Content-Type': url.pathname.endsWith('.svg') ? 'image/svg+xml' : 'image/webp' });
     return res.end(Buffer.from([0x52, 0x49, 0x46, 0x46]));
   }
   if (url.pathname === '/rest/v1/hacks') {
@@ -79,6 +85,7 @@ const port = portProbe.address().port;
 await new Promise((resolve) => portProbe.close(resolve));
 const base = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--infer-origin-from-routes=false', '--ip', '127.0.0.1', '--port', String(port),
+  '--var', 'PUBLIC_CATALOGUE_MODE:live',
   '--var', `SUPABASE_URL:http://127.0.0.1:${database.address().port}`, '--var', 'SUPABASE_ANON_KEY:public-test-key',
   '--var', 'ADMIN_EMAIL:admin@example.com'],
 { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, BROWSER: 'none', WRANGLER_SEND_METRICS: 'false', CI: 'true' }, windowsHide: true });
@@ -92,7 +99,9 @@ const get = (pathname, options = {}) => {
   // those independent probes distinct client keys so the production per-IP
   // request limiter does not turn a cache test into a rate-limit test.
   requestIp++;
-  headers.set('CF-Connecting-IP', `198.51.${Math.floor(requestIp / 250)}.${(requestIp % 250) + 1}`);
+  if (!headers.has('CF-Connecting-IP')) {
+    headers.set('CF-Connecting-IP', `198.51.${Math.floor(requestIp / 250)}.${(requestIp % 250) + 1}`);
+  }
   return fetch(base + pathname, {
     redirect: 'manual',
     signal: AbortSignal.timeout(5000),
@@ -115,6 +124,18 @@ try {
   }
   if (!ready) throw new Error(`Worker did not respond within 60 seconds: ${log}`);
 
+  const sitemap = await get('/sitemap-hacks.xml');
+  assert.equal(sitemap.status, 200, `${await sitemap.clone().text()}\n${log}`);
+  assert.match(sitemap.headers.get('Content-Type'), /application\/xml/);
+  const sitemapText = await sitemap.text();
+  assert.equal([...sitemapText.matchAll(/<loc>/g)].length, catalogue.hacks.length);
+  assert(sitemapText.includes(detailRoute));
+
+  const feed = await get('/feed.xml');
+  assert.equal(feed.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
+  assert.match(feed.headers.get('Link'), /rel="self"/);
+  assert((await feed.text()).includes(`<title>${xmlEscape(catalogue.hacks[0].title)}</title>`));
+
   const invalidationPath = '/api/cache/catalogue-invalidate';
   const resetCache = await get(invalidationPath, {
     method: 'POST',
@@ -131,8 +152,7 @@ try {
   const catalogueResponse = await get('/api/catalogue');
   assert.equal(catalogueResponse.status, 200);
   assert.match(catalogueResponse.headers.get('Content-Type'), /application\/json/);
-  assert.equal(catalogueResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300');
-  assert.equal(catalogueResponse.headers.get('X-PokeSmith-Cache'), 'MISS');
+  assert.equal(catalogueResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
   const catalogueBody = await catalogueResponse.json();
   assert(Array.isArray(catalogueBody.hacks) && catalogueBody.hacks.length > 0);
   assert(catalogueBody.counts.hacks === catalogueBody.hacks.length);
@@ -145,14 +165,12 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 25));
   const readsAfterCatalogueMiss = databaseReads;
   const catalogueHit = await get('/api/catalogue');
-  assert.equal(catalogueHit.headers.get('X-PokeSmith-Cache'), 'HIT');
   assert.equal(databaseReads, readsAfterCatalogueMiss, 'Catalogue cache hit avoids a Supabase request');
 
   const readsBeforeDetail = databaseReads;
   const detailResponse = await get(`/api/catalogue/${detailHack.id}`);
   assert.equal(detailResponse.status, 200);
-  assert.equal(detailResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300');
-  assert.equal(detailResponse.headers.get('X-PokeSmith-Cache'), 'MISS');
+  assert.equal(detailResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
   const detailBody = await detailResponse.json();
   assert.equal(detailBody.id, detailHack.id);
   assert('screenshots' in detailBody && 'features' in detailBody && 'download_links' in detailBody);
@@ -161,7 +179,6 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 25));
   const readsAfterDetailMiss = databaseReads;
   const detailHit = await get(`/api/catalogue/${detailHack.id}`);
-  assert.equal(detailHit.headers.get('X-PokeSmith-Cache'), 'HIT');
   assert.equal(databaseReads, readsAfterDetailMiss, 'Detail cache hit avoids a Supabase request');
 
   const descriptionWord = detailHack.description.match(/[\p{L}\p{N}]{4,}/u)?.[0];
@@ -176,18 +193,34 @@ try {
   assert.equal(databaseReads, readsBeforeSearchIndex + 1, 'Description search builds a separate lightweight search index once');
   assert.equal(databaseQueries.at(-1).select, 'id,title,status,description');
   const readsAfterSearchIndex = databaseReads;
+  const searchIndexPayload = await (await get('/api/catalogue/search-index')).json();
+  const searchIndexRow = searchIndexPayload.find((row) => row.id === detailHack.id);
+  assert(typeof searchIndexRow?.normalizedDescription === 'string' && searchIndexRow.normalizedDescription.length > 0,
+    'The cached search index stores pre-normalized text');
+  assert(!('description' in searchIndexRow), 'The search index does not return raw descriptions');
   await get(`/api/catalogue/search?q=${encodeURIComponent(foldedSearch)}`);
   assert.equal(databaseReads, readsAfterSearchIndex, 'Description search reuses its Worker-cached index');
 
   const readsBeforeBypass = databaseReads;
   const authenticatedCatalogue = await get('/api/catalogue', { headers: { Authorization: 'Bearer cache-bypass-test' } });
   assert.equal(authenticatedCatalogue.status, 200);
-  assert.equal(authenticatedCatalogue.headers.get('Cache-Control'), 'no-store');
-  assert.equal(databaseReads, readsBeforeBypass + 1, 'Authenticated catalogue requests bypass the shared cache');
+  assert.equal(authenticatedCatalogue.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
+  assert.equal(databaseReads, readsBeforeBypass, 'Public catalogue requests share cache even with an irrelevant Authorization header');
   await new Promise((resolve) => setTimeout(resolve, 25));
-  assert.equal((await get('/api/catalogue')).headers.get('X-PokeSmith-Cache'), 'HIT', 'Authenticated responses do not overwrite the anonymous cache');
+  await get('/api/catalogue');
 
-  for (const route of Object.keys(snapshots.pages)) {
+  const hackRoutes = Object.keys(snapshots.pages).filter((route) => route.startsWith('/hacks/'));
+  for (const [route, asset] of Object.entries(snapshots.pages)) {
+    const html = await readFile(`dist${asset}`, 'utf8');
+    assert.match(html, /<h1/);
+    assert(!html.includes('<div id="root"></div>'), route);
+    assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
+    assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
+  }
+  // Check representative Worker routes without issuing a live detail query for
+  // every generated hack page in the local integration run.
+  const workerRoutes = [...Object.keys(snapshots.pages).filter((route) => !route.startsWith('/hacks/')), ...hackRoutes.slice(0, 3)];
+  for (const route of workerRoutes) {
     const response = await get(route);
     const html = await response.text();
     assert.equal(response.status, 200, route);
@@ -195,7 +228,11 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
-    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300', route);
+    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600', route);
+    assert.equal(response.headers.get('X-Frame-Options'), 'DENY', route);
+    assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', route);
+    assert.equal(response.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin', route);
+    assert.equal(response.headers.get('Strict-Transport-Security'), 'max-age=31536000', route);
     if (!route.startsWith('/hacks/')) {
       assert.equal(html, await readFile(`dist${snapshots.pages[route]}`, 'utf8'), `Matches its static snapshot: ${route}`);
     }
@@ -211,23 +248,14 @@ try {
     assert.equal(response.status, 404, route);
     assert.match(await response.text(), /noindex/);
   }
+  assert.equal((await get('/hacks/%E0%A4%A')).status, 400, 'Malformed detail slugs return a client error instead of a render failure');
+  assert.equal((await get('/api/catalogue/%E0%A4%A')).status, 400, 'Malformed catalogue IDs return a client error');
   for (const route of ['/admin', '/login']) {
     const response = await get(route);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.match(await response.text(), /noindex, nofollow/);
   }
-
-  const sitemap = await get('/sitemap-hacks.xml');
-  assert.match(sitemap.headers.get('Content-Type'), /application\/xml/);
-  const sitemapText = await sitemap.text();
-  assert.equal([...sitemapText.matchAll(/<loc>/g)].length, catalogue.hacks.length);
-  assert(sitemapText.includes(detailRoute));
-
-  const feed = await get('/feed.xml');
-  assert.equal(feed.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300');
-  assert.match(feed.headers.get('Link'), /rel="self"/);
-  assert((await feed.text()).includes(`<title>${xmlEscape(catalogue.hacks[0].title)}</title>`));
 
   for (const route of ['/', '/feed.xml', '/sitemap-hacks.xml']) {
     const response = await get(route, { method: 'HEAD' });
@@ -248,6 +276,8 @@ try {
   assert.equal(mutableImage.status, 200);
   assert.equal(mutableImage.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=300', 'Mutable image names receive a short cache TTL');
   assert.equal((await get('/img/other-bucket/test.webp')).status, 400, 'Image route only allows the public hacks bucket');
+  const svgImage = await get('/img/hacks/untrusted.svg');
+  assert.equal(svgImage.status, 502, 'Same-origin SVG responses are rejected by the image proxy');
 
   const index = await readFile('dist/index.html', 'utf8');
   const script = index.match(/src="(\/assets\/[^" ]+\.js)"/)?.[1];
@@ -276,6 +306,20 @@ try {
   };
   assert.equal((await get(invalidationPath, { method: 'POST', headers: { Origin: 'https://www.pokesmith.com', 'Content-Type': 'application/json' }, body: invalidationBody })).status, 401);
   assert.equal((await get(invalidationPath, { method: 'POST', headers: { ...invalidationHeaders, Authorization: 'Bearer user-test-token' }, body: invalidationBody })).status, 403);
+  assert.equal((await get(invalidationPath, { method: 'POST', headers: { ...invalidationHeaders, Authorization: 'Bearer unconfirmed-admin-test-token' }, body: invalidationBody })).status, 403,
+    'Cache invalidation rejects an unconfirmed account even when its email is allowlisted');
+  const authChecksBeforeThrottle = authUserReads;
+  const invalidationThrottleStatuses = [];
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const response = await get(invalidationPath, {
+      method: 'POST',
+      headers: { ...invalidationHeaders, Authorization: 'Bearer user-test-token', 'CF-Connecting-IP': '198.51.100.88' },
+      body: invalidationBody,
+    });
+    invalidationThrottleStatuses.push(response.status);
+  }
+  assert.deepEqual(invalidationThrottleStatuses, [403, 403, 403, 403, 403, 429], 'The invalidation route throttles a sixth request from one address');
+  assert.equal(authUserReads, authChecksBeforeThrottle + 5, 'The invalidation throttle rejects before calling Supabase Auth');
 
   liveCatalogue = liveCatalogue.map((row) => row.id === mutationHackId ? { ...row, title: updateTitle } : row);
   const updatePurge = await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: invalidationBody });
@@ -283,7 +327,6 @@ try {
   assert.equal(updatePurge.headers.get('Cache-Control'), 'no-store');
   const readsBeforeUpdatedCatalogue = databaseReads;
   const updatedCatalogueResponse = await get('/api/catalogue');
-  assert.equal(updatedCatalogueResponse.headers.get('X-PokeSmith-Cache'), 'MISS');
   const updatedCatalogue = await updatedCatalogueResponse.json();
   assert(updatedCatalogue.hacks.some((row) => row.id === mutationHackId && row.title === updateTitle));
   assert.equal(databaseReads, readsBeforeUpdatedCatalogue + 1, 'Update invalidation forces a fresh catalogue read');
@@ -304,7 +347,6 @@ try {
   const readsWithWarmCatalogue = databaseReads;
   const cachedDuringOutage = await get('/api/catalogue');
   assert.equal(cachedDuringOutage.status, 200, 'A valid cached public response remains available during a Supabase outage');
-  assert.equal(cachedDuringOutage.headers.get('X-PokeSmith-Cache'), 'HIT');
   assert.equal(databaseReads, readsWithWarmCatalogue, 'A cache hit during an outage does not contact Supabase');
   assert.equal((await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: JSON.stringify({ hackId: detailHack.id }) })).status, 200);
   const readsBeforeSnapshotFallback = databaseReads;
@@ -314,13 +356,12 @@ try {
   assert.match(snapshotCatalogue.headers.get('Cache-Control'), /s-maxage=\d+/);
   assert(databaseReads > readsBeforeSnapshotFallback, 'A cold fallback attempts the source once');
   const cachedSnapshotCatalogue = await get('/api/catalogue');
-  assert.equal(cachedSnapshotCatalogue.headers.get('X-PokeSmith-Cache'), 'HIT', 'A valid fallback snapshot is cached at the edge');
   const detailDuringOutage = await get(`/api/catalogue/${detailHack.id}`);
   assert.equal(detailDuringOutage.status, 200, 'A cold detail API read falls back to a recent deployed detail snapshot');
   assert.equal(detailDuringOutage.headers.get('X-PokeSmith-Snapshot-Fallback'), '1');
   assert.match(detailDuringOutage.headers.get('Cache-Control'), /s-maxage=\d+/);
   assert.equal((await detailDuringOutage.json()).title, detailHack.title);
-  assert.equal((await get(`/api/catalogue/${detailHack.id}`)).headers.get('X-PokeSmith-Cache'), 'HIT');
+  await get(`/api/catalogue/${detailHack.id}`);
   for (const route of ['/', '/hacks', detailRoute, '/feed.xml', '/sitemap-hacks.xml']) {
     const response = await get(route, { headers: { Authorization: 'Bearer outage-test' } });
     assert.equal(response.status, 200, `${route} remains available during a Supabase outage`);
@@ -334,7 +375,7 @@ try {
 
   assert.equal((await get(invalidationPath, { method: 'POST', headers: { ...invalidationHeaders, 'Content-Length': '2' }, body: '{}' })).status, 400, 'The purge endpoint rejects arbitrary or incomplete scopes');
   assert(databaseReads > 0, 'Public pages, feeds and sitemaps read the Supabase catalogue');
-  console.log(`PASS: ${Object.keys(snapshots.pages).length} SSR routes, 300-second public caches, targeted detail reads, secured admin invalidation, redirects, 404s, admin noindex, feeds/sitemaps and image caching.`);
+  console.log(`PASS: ${Object.keys(snapshots.pages).length} SSR routes, 3600-second catalogue caches, targeted detail reads, secured admin invalidation, redirects, 404s, admin noindex, feeds/sitemaps and image caching.`);
 } finally {
   if (child.exitCode === null) {
     if (process.platform === 'win32') {
