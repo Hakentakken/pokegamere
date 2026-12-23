@@ -99,6 +99,7 @@ export default function HackDetail() {
         };
 
         const detail = await catalogueStatic.getHackDetail(recordId).catch(() => null);
+        if (!active || request !== requestId.current) return;
         if (detail) applyDetail(detail);
         else setLoadError(true);
       } catch (error) {
