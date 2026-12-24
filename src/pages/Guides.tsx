@@ -30,9 +30,9 @@ export default function Guides() {
           <p className="mt-5">For a patch-based release, follow the creator’s instructions for the required region, revision and checksum when supplied. Start from your legally obtained copy of the specified base game and avoid stacking unrelated patches. An archive extension such as ZIP only describes the container, not whether its contents are a patch file, a standalone game executable or something else.</p>
         </section>
         <PubFutureAd
-          unit="6b27a6e09f1f19003d98f225"
-          id="pf-26247-1"
-          slotClassName="min-h-[100px] w-full max-w-[970px]"
+          unit="6b265bfb9f1f19003d92b8aa"
+          id="pf-26244-1"
+          slotClassName="min-h-[250px] w-[300px] max-w-full"
           className="border-y border-white/10"
         />
         <section id="sources" className={sectionClass}><h2 className={headingClass}>03 / Read the source before the download</h2>

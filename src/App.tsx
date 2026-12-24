@@ -33,6 +33,15 @@ export default function App() {
         <ScrollToTop />
         <Navbar />
 
+        {showSiteAd && (
+          <PubFutureAd
+            unit="6b27a6e09f1f19003d98f225"
+            id="pf-26247-1"
+            slotClassName="min-h-[100px] w-full max-w-[970px]"
+            className="border-b border-white/10"
+          />
+        )}
+
         <div className={showSiteAd
           ? "mx-auto grid w-full min-w-0 flex-1 grid-cols-1 gap-6 min-[1440px]:grid-cols-[300px_minmax(0,1fr)_300px] min-[1440px]:gap-6 min-[1440px]:px-6"
           : "mx-auto flex w-full min-w-0 flex-1 flex-col"}>
@@ -66,7 +75,7 @@ export default function App() {
             <PubFutureAd
               unit="6b27a7789f1f19003d98fbd8"
               id="pf-26248-2"
-              slotClassName="min-h-[250px] w-[300px] max-w-full"
+              slotClassName="min-h-[600px] w-[300px] max-w-full"
               className="hidden min-[1440px]:col-start-1 min-[1440px]:row-start-1 min-[1440px]:mt-12 min-[1440px]:sticky min-[1440px]:top-28 min-[1440px]:h-fit min-[1440px]:px-0 min-[1440px]:flex border-0 py-4"
             />
           )}
@@ -79,6 +88,15 @@ export default function App() {
             />
           )}
         </div>
+
+        {showSiteAd && (
+          <PubFutureAd
+            unit="6b27a7789f1f19003d98fbd8"
+            id="pf-26248-1"
+            slotClassName="min-h-[600px] w-[300px] max-w-full"
+            className="min-[1440px]:hidden border-t border-white/10"
+          />
+        )}
 
         <Footer />
         <BackToTop />

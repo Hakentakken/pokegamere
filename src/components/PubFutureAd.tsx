@@ -18,12 +18,11 @@ type PubFutureAdProps = {
  * SSR-safe wrapper for PubFuture display ad units.
  *
  * Keeps an explicit, non-zero container box so SSP scripts can measure the
- * slot properly and queues visible slots on the client.
+ * slot properly and queues slots shortly before they enter the viewport.
  *
- * SPA-safe: every mount re-queues the slot so PubFuture re-fills after React
- * Router navigation (old slots unmount, new slots mount with fresh IDs). The
- * `pfQueued` guard is intentionally omitted — each mount creates a fresh DOM
- * element, so re-queueing on every mount is required for single-page apps.
+ * SPA-safe: every mounted slot is queued once when it approaches the viewport.
+ * CSS-hidden responsive alternatives stay idle, and offscreen slots do not
+ * make ad requests until a visitor scrolls near them.
  */
 export default function PubFutureAd({
   unit,
@@ -39,30 +38,38 @@ export default function PubFutureAd({
     const el = slotRef.current;
     if (!el) return;
 
-    const queueWhenVisible = () => {
-      if (hasQueuedRef.current || el.getClientRects().length === 0) return;
+    const queueSlot = () => {
+      if (hasQueuedRef.current || el.getClientRects().length === 0) return false;
 
-      // Queue only visible slots so responsive side rails don't request ads on
-      // narrow screens where they are intentionally hidden. The resize listener
-      // also lets a slot load if the viewport crosses its desktop breakpoint.
       try {
         window.pubfuturetag = window.pubfuturetag || [];
         window.pubfuturetag.push({ unit, id });
         hasQueuedRef.current = true;
+        return true;
       } catch {
         // Ad blockers or restricted environments must never break the page.
+        return false;
       }
     };
 
-    queueWhenVisible();
-    window.addEventListener("resize", queueWhenVisible, { passive: true });
-    return () => window.removeEventListener("resize", queueWhenVisible);
+    if (typeof IntersectionObserver === "undefined") {
+      queueSlot();
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting) && queueSlot()) {
+        observer.disconnect();
+      }
+    }, { rootMargin: "300px 0px", threshold: 0.01 });
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [unit, id]);
 
   return (
     <aside
       aria-label={label}
-      className={`flex w-full flex-col items-center justify-center px-4 py-4 ${className}`}
+      className={`flex w-full flex-col items-center justify-center px-2 py-4 sm:px-4 ${className}`}
     >
       <span className="mb-2 text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-500">
         {label}

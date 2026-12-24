@@ -171,13 +171,13 @@ export async function getHackDetail(id: string): Promise<HackDetail | null> {
     }
     return detail;
   } catch (requestError) {
-    if (requestError instanceof Error && requestError.message.includes("HTTP 404")) return null;
     if (generation === catalogueGeneration && cached && Date.now() - cached.fetchedAt < MAX_STALE_MS) {
       console.warn("Cloudflare hack detail unavailable; using the last in-memory public detail.", requestError);
       return cached.value;
     }
     try {
       const staticDetail = await fetchJson<HackDetail>(`/data/hacks/${encodeURIComponent(id)}.json`);
+      if (!staticDetail || staticDetail.id !== id) throw new Error("Bundled hack detail did not match the requested ID.");
       const detail = withReviewedContent(withCreatorHostedMedia(staticDetail));
       if (generation === catalogueGeneration) {
         detailCache.set(id, { value: detail, fetchedAt: Date.now() });
@@ -188,6 +188,10 @@ export async function getHackDetail(id: string): Promise<HackDetail | null> {
       }
       return detail;
     } catch {
+      // Only a missing API record *and* missing bundled detail is a real 404.
+      // A transient/stale Worker response must not turn a known catalogue card
+      // into the public "Hack not found" page.
+      if (requestError instanceof Error && requestError.message.includes("HTTP 404")) return null;
       throw requestError;
     }
   }
