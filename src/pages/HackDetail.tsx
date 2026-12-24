@@ -81,13 +81,21 @@ export default function HackDetail() {
         // SSR catalogue can be a different snapshot from a refresh already in
         // flight in LiveCatalogueProvider; mixing the two can resolve an ID
         // that is absent from `cards` and incorrectly show "Hack not found".
-        const cards = (await catalogueStatic.getHackCards()).map(cardAsPublicHack);
-        const index = catalogueIndex(cards);
+        let cards = catalogue || (await catalogueStatic.getHackCards()).map(cardAsPublicHack);
+        let index = catalogueIndex(cards);
         const param = slug || id;
-        const recordId = id && cards.some((row) => row.id === id)
+        let recordId = id && cards.some((row) => row.id === id)
           ? id
           : findIdBySlug(index, cards, param);
-        const card = recordId ? cards.find((row) => row.id === recordId) : undefined;
+        let card = recordId ? cards.find((row) => row.id === recordId) : undefined;
+        if ((!recordId || !card) && catalogue) {
+          cards = (await catalogueStatic.getHackCards()).map(cardAsPublicHack);
+          index = catalogueIndex(cards);
+          recordId = id && cards.some((row) => row.id === id)
+            ? id
+            : findIdBySlug(index, cards, param);
+          card = recordId ? cards.find((row) => row.id === recordId) : undefined;
+        }
         if (!recordId || !card) return;
 
         const canonical = index.get(recordId) || null;
