@@ -29,6 +29,10 @@ import snapshots from '../server-dist/cloudflare-snapshots.json';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 export { VoteGateway } from './voteGateway';
 
+const snapshotPages = snapshots.pages as Record<string, string>;
+const normalizedSnapshotPages = new Map(Object.entries(snapshotPages)
+  .map(([route, asset]) => [route.replace(/\/+$/, '').toLowerCase(), asset]));
+
 type Env = {
   ASSETS: Fetcher;
   SUPABASE_URL?: string;
@@ -590,7 +594,8 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
     || pathname.startsWith('/assets/') || pathname.startsWith('/rom-patcher-js/') || pathname.startsWith('/webapp/')) {
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
-  const snapshot = (snapshots.pages as Record<string, string>)[pathname];
+  const snapshot = snapshotPages[pathname]
+    || normalizedSnapshotPages.get(pathname.replace(/\/+$/, '').toLowerCase());
   if (config.snapshotOnly && snapshot && !(pathname === '/hacks' && url.search)) {
     const snapshotGeneratedAt = Date.parse(getCatalogueSnapshotUpdatedAt());
     if (!Number.isFinite(snapshotGeneratedAt) || Date.now() - snapshotGeneratedAt > MAX_STALE_SNAPSHOT_MS) {
@@ -648,6 +653,25 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       }
       if (detail) renderRows = rows.map((row) => String(row.id) === id ? { ...row, ...detail, detail_loaded: true } : row);
       else detailUnavailable = true;
+    } else if (snapshot) {
+      // A live catalogue can briefly lag the build-time route set (for
+      // example during a partial catalogue refresh). Keep a Google-indexed
+      // detail URL reachable from its already-prerendered page instead of
+      // turning that mismatch into a false 404. This path only reads the
+      // deployed static asset; it does not make another backend request.
+      const snapshotGeneratedAt = Date.parse(getCatalogueSnapshotUpdatedAt());
+      if (!Number.isFinite(snapshotGeneratedAt) || Date.now() - snapshotGeneratedAt > MAX_STALE_SNAPSHOT_MS) {
+        throw new Error('The deployed detail snapshot is older than the seven-day stale-content limit.');
+      }
+      const saved = await env.ASSETS.fetch(new Request(new URL(snapshot, request.url)));
+      if (saved.status === 200) {
+        return new Response(saved.body, { headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': getFallbackCatalogueCacheControl(),
+          'Last-Modified': new Date(snapshotGeneratedAt).toUTCString(),
+          'X-PokeSmith-Snapshot-Fallback': '1',
+        } });
+      }
     }
   }
   const entryServer = await loadEntryServer();

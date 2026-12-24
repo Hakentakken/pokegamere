@@ -343,6 +343,16 @@ try {
   const searchAfterDelete = await (await get(`/api/catalogue/search?q=${encodeURIComponent(foldedSearch)}`)).json();
   assert(!searchAfterDelete.ids.includes(mutationHackId), 'Deletion invalidation refreshes the Worker-cached description index');
 
+  const indexedRouteDuringCatalogueGap = await get(detailRoute);
+  assert.equal(indexedRouteDuringCatalogueGap.status, 200, 'A prerendered indexed detail route stays reachable when the live catalogue temporarily omits it');
+  assert.equal(indexedRouteDuringCatalogueGap.headers.get('X-PokeSmith-Snapshot-Fallback'), '1');
+  assert((await indexedRouteDuringCatalogueGap.text()).includes(detailHack.title));
+  liveCatalogue.push({ ...catalogue.hacks.find((row) => row.id === mutationHackId), ...detailsById.get(mutationHackId) });
+  const restorePurge = await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: JSON.stringify({ hackId: mutationHackId, slugs: [oldSlug] }) });
+  assert.equal(restorePurge.status, 200, 'Restoring the live catalogue invalidates the temporary snapshot page');
+  const restoredCatalogue = await (await get('/api/catalogue')).json();
+  assert(restoredCatalogue.hacks.some((row) => row.id === mutationHackId));
+
   databaseUnavailable = true;
   const readsWithWarmCatalogue = databaseReads;
   const cachedDuringOutage = await get('/api/catalogue');
