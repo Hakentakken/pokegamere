@@ -77,12 +77,16 @@ export default function HackDetail() {
       setHack(null);
       setCanonicalSlug(null);
       try {
-        const cards = catalogue || (await catalogueStatic.getHackCards()).map(cardAsPublicHack);
+        // Resolve the slug and card from one catalogue response. The embedded
+        // SSR catalogue can be a different snapshot from a refresh already in
+        // flight in LiveCatalogueProvider; mixing the two can resolve an ID
+        // that is absent from `cards` and incorrectly show "Hack not found".
+        const cards = (await catalogueStatic.getHackCards()).map(cardAsPublicHack);
         const index = catalogueIndex(cards);
         const param = slug || id;
         const recordId = id && cards.some((row) => row.id === id)
           ? id
-          : findIdBySlug(index, cards, param) || await catalogueStatic.resolveSlugToId(param);
+          : findIdBySlug(index, cards, param);
         const card = recordId ? cards.find((row) => row.id === recordId) : undefined;
         if (!recordId || !card) return;
 

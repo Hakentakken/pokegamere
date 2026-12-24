@@ -33,48 +33,74 @@ export default function App() {
         <ScrollToTop />
         <Navbar />
 
-        {/* Top PubFuture unit (unique unit & exact ID, separate from mid and bottom units). */}
+        {/* Top PubFuture unit (persistent outside Routes so it never remounts on SPA navigation). */}
         {showSiteAd && (
           <PubFutureAd
             unit="6b27a7789f1f19003d98fbd8"
             id="pf-26248-1"
-            slotClassName="min-h-[90px] w-full max-w-[970px]"
-            className="border-b border-white/10 py-3"
+            slotClassName="min-h-[250px] w-full max-w-[970px]"
+            className="border-b border-white/10"
           />
         )}
 
-        <main id="main-content" className="relative min-w-0 flex-1">
-          <Suspense fallback={<p className="shell py-24">Loading...</p>}>
-          <Routes>
-            <Route path="/about" element={<About />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route path="/editorial" element={<Editorial />} />
-            <Route path="/guides" element={<Guides />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/" element={<Home />} />
-            <Route path="/hacks" element={<Hacks />} />
-            {/* Canonical hack detail URL: readable slug, resolved to the DB id at runtime. */}
-            <Route path="/hacks/:slug" element={<HackDetail key={pathname} />} />
-            {/* Legacy UUID URLs — still work, and redirect to the canonical slug. */}
-            <Route path="/hack/:id" element={<HackDetail key={pathname} />} />
-            <Route path="/cheats" element={<Cheats />} />
-            <Route path="/emulators" element={<Emulators />} />
-            {/* No public patcher route. Its source is retained for future use. */}
-            <Route path="/qa" element={<QA />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          </Suspense>
-        </main>
+        <div className={showSiteAd
+          ? "mx-auto grid w-full min-w-0 flex-1 grid-cols-1 min-[1440px]:grid-cols-[minmax(160px,1fr)_minmax(0,72rem)_minmax(160px,1fr)] min-[1440px]:gap-6 min-[1440px]:px-6"
+          : "mx-auto flex w-full min-w-0 flex-1 flex-col"}>
+          {showSiteAd && (
+            <div className="hidden min-w-0 min-[1440px]:flex min-[1440px]:justify-end">
+              <PubFutureAd
+                unit="6b27a7789f1f19003d98fbd8"
+                id="pf-26248-2"
+                slotClassName="min-h-[600px] w-[300px] max-w-full"
+                className="min-[1440px]:sticky min-[1440px]:top-28 min-[1440px]:h-fit min-[1440px]:px-0 border-0 py-4"
+              />
+            </div>
+          )}
 
-        {/* Persistent responsive banner across every public page (outside Routes so it never unmounts on navigation). */}
+          <main id="main-content" className="relative min-w-0 flex-1">
+            <Suspense fallback={<p className="shell py-24">Loading...</p>}>
+              <Routes>
+                <Route path="/about" element={<About />} />
+                <Route path="/privacy" element={<Privacy />} />
+                <Route path="/terms" element={<Terms />} />
+                <Route path="/contact" element={<Contact />} />
+                <Route path="/editorial" element={<Editorial />} />
+                <Route path="/guides" element={<Guides />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/" element={<Home />} />
+                <Route path="/hacks" element={<Hacks />} />
+                {/* Canonical hack detail URL: readable slug, resolved to the DB id at runtime. */}
+                <Route path="/hacks/:slug" element={<HackDetail key={pathname} />} />
+                {/* Legacy UUID URLs — still work, and redirect to the canonical slug. */}
+                <Route path="/hack/:id" element={<HackDetail key={pathname} />} />
+                <Route path="/cheats" element={<Cheats />} />
+                <Route path="/emulators" element={<Emulators />} />
+                {/* No public patcher route. Its source is retained for future use. */}
+                <Route path="/qa" element={<QA />} />
+                <Route path="/admin" element={<Admin />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </main>
+
+          {showSiteAd && (
+            <div className="hidden min-w-0 min-[1440px]:flex min-[1440px]:justify-start">
+              <PubFutureAd
+                unit="6b265bfb9f1f19003d92b8aa"
+                id="pf-26244-2"
+                slotClassName="min-h-[600px] w-[300px] max-w-full"
+                className="min-[1440px]:sticky min-[1440px]:top-28 min-[1440px]:h-fit min-[1440px]:px-0 border-0 py-4"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Persistent bottom PubFuture unit (outside Routes so it never unmounts on navigation). */}
         {showSiteAd && (
           <PubFutureAd
             unit="6b265bfb9f1f19003d92b8aa"
             id="pf-26244-1"
-            slotClassName="min-h-[100px] w-full max-w-[970px]"
+            slotClassName="min-h-[250px] w-full max-w-[970px]"
             className="border-t border-white/10"
           />
         )}

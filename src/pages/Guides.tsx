@@ -29,6 +29,12 @@ export default function Guides() {
           </dl>
           <p className="mt-5">For a patch-based release, follow the creator’s instructions for the required region, revision and checksum when supplied. Start from your legally obtained copy of the specified base game and avoid stacking unrelated patches. An archive extension such as ZIP only describes the container, not whether its contents are a patch file, a standalone game executable or something else.</p>
         </section>
+        <PubFutureAd
+          unit="6b27a6e09f1f19003d98f225"
+          id="pf-26247-1"
+          slotClassName="min-h-[250px] w-[300px] max-w-full"
+          className="border-y border-white/10"
+        />
         <section id="sources" className={sectionClass}><h2 className={headingClass}>03 / Read the source before the download</h2>
           <p className="mt-5">Use the release page to check who published the file, which version it contains, and whether there are known issues or installation instructions. A file-hosting service is a delivery location, not evidence that a file is an official release. Compare the source with the creator’s own announcement when available.</p>
           <p className="mt-4">Keep the release notes and version number with your game files. If something breaks later, those details make it easier to distinguish an emulator issue from a release-specific bug. Avoid unrelated installers or browser extensions offered next to a download button. PokéSmith cannot independently certify every linked file’s contents, safety or distribution permissions.</p>
@@ -43,11 +49,5 @@ export default function Guides() {
       </article>
     </div>
 
-    <PubFutureAd
-      unit="6b27a6e09f1f19003d98f225"
-      id="pf-26247-1"
-      slotClassName="min-h-[250px] w-[300px] max-w-full"
-      className="border-t border-white/10"
-    />
   </PageWrapper>;
 }

@@ -40,29 +40,23 @@ export default function PubFutureAd({
     const el = slotRef.current;
     if (!el || hasQueuedRef.current) return;
 
-    // Queue on the next animation frame so layout dimensions are settled before
-    // PubFuture measures the slot, while still failing soft under ad blockers.
-    const frame = window.requestAnimationFrame(() => {
-      if (hasQueuedRef.current) return;
-      try {
-        window.pubfuturetag = window.pubfuturetag || [];
-        window.pubfuturetag.push({ unit, id });
-        hasQueuedRef.current = true;
-        setQueued(true);
-      } catch {
-        // Ad blockers or restricted environments must never break the page.
-      }
-    });
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
+    // Push immediately once the slot DOM node is mounted so PubFuture starts
+    // the ad request as early as possible without blocking SSR or hydration.
+    // `hasQueuedRef` keeps StrictMode from double-queuing the same mount.
+    try {
+      window.pubfuturetag = window.pubfuturetag || [];
+      window.pubfuturetag.push({ unit, id });
+      hasQueuedRef.current = true;
+      setQueued(true);
+    } catch {
+      // Ad blockers or restricted environments must never break the page.
+    }
   }, [unit, id]);
 
   return (
     <aside
       aria-label={label}
-      className={`flex w-full flex-col items-center justify-center px-4 py-6 ${className}`}
+      className={`flex w-full flex-col items-center justify-center px-4 py-4 ${className}`}
     >
       <span className="mb-2 text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-500">
         {label}

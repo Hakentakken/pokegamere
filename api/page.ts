@@ -25,6 +25,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       ? await fetchCatalogue(undefined, { snapshotOnly: true })
       : null;
     const detailRoute = pathname.match(/^\/(?:hacks|hack)\/([^/]+)\/?$/);
+    let detailUnavailable = false;
     if (catalogue && detailRoute) {
       let param: string;
       try { param = decodeURIComponent(detailRoute[1]); }
@@ -40,6 +41,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       if (id && rowIndex >= 0) {
         const detail = await fetchHackDetail(id, { snapshotOnly: true });
         if (detail) catalogue[rowIndex] = { ...catalogue[rowIndex], ...detail, detail_loaded: true };
+        else detailUnavailable = true;
       }
     }
     const result = render(req.url || '/', catalogue);
@@ -48,14 +50,21 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return res.end();
     }
     const template = await readFile(path.join(process.cwd(), 'dist/index.html'), 'utf8');
+    const responseStatus = detailUnavailable && result.status === 200 ? 503 : result.status;
+    const responseHead = responseStatus === 503
+      ? result.head
+        .replace(/<title>[\s\S]*?<\/title>/, '<title>Game details temporarily unavailable | PokéSmith</title>')
+        .replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex, follow">')
+      : result.head;
     const html = template.replace(/<title>[\s\S]*?<\/title>/, '').replace(/<meta\s+name="description"[\s\S]*?\/>/, '')
-      .replace('</head>', `${result.head}</head>`)
+      .replace('</head>', `${responseHead}</head>`)
       .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
-    res.writeHead(result.status, {
+    res.writeHead(responseStatus, {
       'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': result.status === 200 && !/^\/(admin|login)/.test(req.url || '')
+      'Cache-Control': responseStatus === 200 && !/^\/(admin|login)/.test(req.url || '')
         ? 'public, max-age=0, s-maxage=900, stale-while-revalidate=86400'
         : 'no-store',
+      ...(responseStatus === 503 ? { 'Retry-After': '30' } : {}),
     });
     res.end(req.method === 'HEAD' ? undefined : html);
   } catch (error) {

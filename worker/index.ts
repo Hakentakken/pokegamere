@@ -622,6 +622,7 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
   }
   let renderRows = rows;
   let usedStaleDetailSnapshot = false;
+  let detailUnavailable = false;
   if (rows && detailRoute) {
     let param: string;
     try { param = decodeURIComponent(detailRoute[1]); }
@@ -646,18 +647,27 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
         usedStaleDetailSnapshot = true;
       }
       if (detail) renderRows = rows.map((row) => String(row.id) === id ? { ...row, ...detail, detail_loaded: true } : row);
+      else detailUnavailable = true;
     }
   }
   const entryServer = await loadEntryServer();
   const result = entryServer.render(pathname + url.search, renderRows);
   if (result.location) return new Response(null, { status: result.status, headers: { Location: result.location, 'Cache-Control': 'no-store' } });
-  const html = htmlTemplate.replace('</head>', `${result.head}</head>`)
+  const responseStatus = detailUnavailable && result.status === 200 ? 503 : result.status;
+  const resultHead = result.head || '';
+  const responseHead = responseStatus === 503
+    ? resultHead
+      .replace(/<title>[\s\S]*?<\/title>/, '<title>Game details temporarily unavailable | PokéSmith</title>')
+      .replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex, follow">')
+    : resultHead;
+  const html = htmlTemplate.replace('</head>', `${responseHead}</head>`)
     .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
-  return new Response(html, { status: result.status, headers: {
+  return new Response(html, { status: responseStatus, headers: {
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': result.status === 200
+    'Cache-Control': responseStatus === 200
       && !(pathname === '/hacks' && url.search) && !/^\/(admin|login)(\/|$)/.test(pathname)
       ? (catalogue?.fallback || usedStaleDetailSnapshot ? getFallbackCatalogueCacheControl() : PUBLIC_CACHE_CONTROL) : 'no-store',
+    ...(responseStatus === 503 ? { 'Retry-After': '30' } : {}),
   } });
 }
 
