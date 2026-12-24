@@ -242,11 +242,11 @@ export default function HackDetail() {
         </div>
       </section>
 
-      {/* Mid-page PubFuture unit (unique unit & exact ID, separate from top & bottom units). */}
+      {/* Wide banner between the overview and download instructions. */}
       <PubFutureAd
         unit="6b27a6e09f1f19003d98f225"
         id="pf-26247-1"
-        slotClassName="min-h-[250px] w-[300px] max-w-full"
+        slotClassName="min-h-[100px] w-full max-w-[970px]"
         className="border-t border-white/10"
       />
 

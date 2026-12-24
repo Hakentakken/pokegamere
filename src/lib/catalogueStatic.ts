@@ -82,6 +82,16 @@ function fetchJson<T>(path: string): Promise<T> {
   return request as Promise<T>;
 }
 
+function hasCatalogueShape(data: unknown): data is CatalogueData {
+  if (!data || typeof data !== "object") return false;
+  const candidate = data as Partial<CatalogueData>;
+  return Array.isArray(candidate.hacks)
+    && !!candidate.counts
+    && typeof candidate.counts === "object"
+    && !!candidate.categories
+    && typeof candidate.categories === "object";
+}
+
 export async function getCatalogue(): Promise<CatalogueData> {
   if (catalogueCache && Date.now() - catalogueFetchedAt < CATALOGUE_TTL_MS) return catalogueCache;
   const lastGood = catalogueCache;
@@ -93,7 +103,7 @@ export async function getCatalogue(): Promise<CatalogueData> {
   }
   try {
     const data = await fetchJson<CatalogueData>("/api/catalogue");
-    if (!Array.isArray(data.hacks) || !data.counts || !data.categories) {
+    if (!hasCatalogueShape(data)) {
       throw new Error("Cloudflare catalogue data has an invalid shape.");
     }
     if (generation === catalogueGeneration) {
@@ -102,13 +112,30 @@ export async function getCatalogue(): Promise<CatalogueData> {
       catalogueRetryAt = 0;
     }
     return data;
-  } catch (error) {
-    if (generation === catalogueGeneration) catalogueRetryAt = Date.now() + 30 * 1000;
-    if (generation === catalogueGeneration && lastGood && Date.now() - lastGoodAt < MAX_STALE_MS) {
-      console.warn("Cloudflare catalogue unavailable; using the last in-memory public catalogue.", error);
-      return lastGood;
+  } catch (apiError) {
+    // Local static previews do not run the Cloudflare Worker, and a Worker/API
+    // outage should not block public detail pages when the bundled snapshot is
+    // available. `/data/catalogue.json` is a public static asset, so this
+    // fallback does not spend additional Worker or database requests.
+    try {
+      const snapshot = await fetchJson<CatalogueData>("/data/catalogue.json");
+      if (!hasCatalogueShape(snapshot)) {
+        throw new Error("Bundled catalogue snapshot has an invalid shape.");
+      }
+      if (generation === catalogueGeneration) {
+        catalogueCache = snapshot;
+        catalogueFetchedAt = Date.now();
+        catalogueRetryAt = 0;
+      }
+      return snapshot;
+    } catch (snapshotError) {
+      if (generation === catalogueGeneration) catalogueRetryAt = Date.now() + 30 * 1000;
+      if (generation === catalogueGeneration && lastGood && Date.now() - lastGoodAt < MAX_STALE_MS) {
+        console.warn("Public catalogue unavailable; using the last in-memory catalogue.", apiError);
+        return lastGood;
+      }
+      throw snapshotError;
     }
-    throw error;
   }
 }
 

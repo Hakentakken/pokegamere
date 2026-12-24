@@ -15,5 +15,5 @@ const sections: LegalSection[] = [
 
 export default function Editorial() {
   useSeo({ title: 'Editorial standards & corrections', description: 'How to read PokéSmith game listings, creator credits, catalogue ratings and release information, and how to report a correction.', canonicalPath: '/editorial' });
-  return <PageWrapper><PageHero eyebrow="Behind the catalogue" title="Editorial standards" lede="What our listings tell you, what they do not, and how to help keep them accurate." /><div className="shell pb-24"><LegalSections sections={sections} /></div><PubFutureAd unit="6b27a6e09f1f19003d98f225" id="pf-26247-1" slotClassName="min-h-[250px] w-[300px] max-w-full" className="border-t border-white/10" /></PageWrapper>;
+  return <PageWrapper><PageHero eyebrow="Behind the catalogue" title="Editorial standards" lede="What our listings tell you, what they do not, and how to help keep them accurate." /><div className="shell pb-24"><LegalSections sections={sections} /></div><PubFutureAd unit="6b27a6e09f1f19003d98f225" id="pf-26247-1" slotClassName="min-h-[100px] w-full max-w-[970px]" className="border-t border-white/10" /></PageWrapper>;
 }

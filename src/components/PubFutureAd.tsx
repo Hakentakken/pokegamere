@@ -17,8 +17,8 @@ type PubFutureAdProps = {
 /**
  * SSR-safe wrapper for PubFuture display ad units.
  *
- * Keeps an explicit, non-zero container box so SSP scripts always measure the
- * slot properly and queues each mounted DOM element on the client.
+ * Keeps an explicit, non-zero container box so SSP scripts can measure the
+ * slot properly and queues visible slots on the client.
  *
  * SPA-safe: every mount re-queues the slot so PubFuture re-fills after React
  * Router navigation (old slots unmount, new slots mount with fresh IDs). The
@@ -37,18 +37,26 @@ export default function PubFutureAd({
 
   useEffect(() => {
     const el = slotRef.current;
-    if (!el || hasQueuedRef.current) return;
+    if (!el) return;
 
-    // Push immediately once the slot DOM node is mounted so PubFuture starts
-    // the ad request as early as possible without blocking SSR or hydration.
-    // `hasQueuedRef` keeps StrictMode from double-queuing the same mount.
-    try {
-      window.pubfuturetag = window.pubfuturetag || [];
-      window.pubfuturetag.push({ unit, id });
-      hasQueuedRef.current = true;
-    } catch {
-      // Ad blockers or restricted environments must never break the page.
-    }
+    const queueWhenVisible = () => {
+      if (hasQueuedRef.current || el.getClientRects().length === 0) return;
+
+      // Queue only visible slots so responsive side rails don't request ads on
+      // narrow screens where they are intentionally hidden. The resize listener
+      // also lets a slot load if the viewport crosses its desktop breakpoint.
+      try {
+        window.pubfuturetag = window.pubfuturetag || [];
+        window.pubfuturetag.push({ unit, id });
+        hasQueuedRef.current = true;
+      } catch {
+        // Ad blockers or restricted environments must never break the page.
+      }
+    };
+
+    queueWhenVisible();
+    window.addEventListener("resize", queueWhenVisible, { passive: true });
+    return () => window.removeEventListener("resize", queueWhenVisible);
   }, [unit, id]);
 
   return (

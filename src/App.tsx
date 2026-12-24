@@ -33,31 +33,10 @@ export default function App() {
         <ScrollToTop />
         <Navbar />
 
-        {/* Top PubFuture unit (persistent outside Routes so it never remounts on SPA navigation). */}
-        {showSiteAd && (
-          <PubFutureAd
-            unit="6b27a7789f1f19003d98fbd8"
-            id="pf-26248-1"
-            slotClassName="min-h-[100px] w-full max-w-[970px]"
-            className="border-b border-white/10"
-          />
-        )}
-
         <div className={showSiteAd
-          ? "mx-auto grid w-full min-w-0 flex-1 grid-cols-1 min-[1600px]:grid-cols-[380px_minmax(0,72rem)_380px] min-[1600px]:gap-6 min-[1600px]:px-6"
+          ? "mx-auto grid w-full min-w-0 flex-1 grid-cols-1 gap-6 min-[1440px]:grid-cols-[300px_minmax(0,1fr)_300px] min-[1440px]:gap-6 min-[1440px]:px-6"
           : "mx-auto flex w-full min-w-0 flex-1 flex-col"}>
-          {showSiteAd && (
-            <div className="hidden min-w-0 min-[1600px]:flex min-[1600px]:justify-end">
-              <PubFutureAd
-                unit="6b27a7789f1f19003d98fbd8"
-                id="pf-26248-2"
-                slotClassName="min-h-[250px] w-[375px] max-w-full"
-                className="min-[1600px]:sticky min-[1600px]:top-28 min-[1600px]:h-fit min-[1600px]:px-0 border-0 py-4"
-              />
-            </div>
-          )}
-
-          <main id="main-content" className="relative min-w-0 flex-1">
+          <main id="main-content" className="relative min-w-0 flex-1 min-[1440px]:col-start-2 min-[1440px]:row-start-1">
             <Suspense fallback={<p className="shell py-24">Loading...</p>}>
               <Routes>
                 <Route path="/about" element={<About />} />
@@ -84,26 +63,22 @@ export default function App() {
           </main>
 
           {showSiteAd && (
-            <div className="hidden min-w-0 min-[1600px]:flex min-[1600px]:justify-start">
-              <PubFutureAd
-                unit="6b265bfb9f1f19003d92b8aa"
-                id="pf-26244-2"
-                slotClassName="min-h-[250px] w-[375px] max-w-full"
-                className="min-[1600px]:sticky min-[1600px]:top-28 min-[1600px]:h-fit min-[1600px]:px-0 border-0 py-4"
-              />
-            </div>
+            <PubFutureAd
+              unit="6b27a7789f1f19003d98fbd8"
+              id="pf-26248-2"
+              slotClassName="min-h-[250px] w-[300px] max-w-full"
+              className="hidden min-[1440px]:col-start-1 min-[1440px]:row-start-1 min-[1440px]:mt-12 min-[1440px]:sticky min-[1440px]:top-28 min-[1440px]:h-fit min-[1440px]:px-0 min-[1440px]:flex border-0 py-4"
+            />
+          )}
+          {showSiteAd && (
+            <PubFutureAd
+              unit="6b265bfb9f1f19003d92b8aa"
+              id="pf-26244-2"
+              slotClassName="min-h-[250px] w-[300px] max-w-full"
+              className="hidden min-[1440px]:col-start-3 min-[1440px]:row-start-1 min-[1440px]:mt-12 min-[1440px]:sticky min-[1440px]:top-28 min-[1440px]:h-fit min-[1440px]:px-0 min-[1440px]:flex border-0 py-4"
+            />
           )}
         </div>
-
-        {/* Persistent bottom PubFuture unit (outside Routes so it never unmounts on navigation). */}
-        {showSiteAd && (
-          <PubFutureAd
-            unit="6b265bfb9f1f19003d92b8aa"
-            id="pf-26244-1"
-            slotClassName="min-h-[100px] w-full max-w-[970px]"
-            className="border-t border-white/10"
-          />
-        )}
 
         <Footer />
         <BackToTop />

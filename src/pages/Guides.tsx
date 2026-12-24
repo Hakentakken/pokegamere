@@ -32,7 +32,7 @@ export default function Guides() {
         <PubFutureAd
           unit="6b27a6e09f1f19003d98f225"
           id="pf-26247-1"
-          slotClassName="min-h-[250px] w-[300px] max-w-full"
+          slotClassName="min-h-[100px] w-full max-w-[970px]"
           className="border-y border-white/10"
         />
         <section id="sources" className={sectionClass}><h2 className={headingClass}>03 / Read the source before the download</h2>
