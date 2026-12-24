@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 declare global {
   interface Window {
@@ -34,7 +34,6 @@ export default function PubFutureAd({
 }: PubFutureAdProps) {
   const slotRef = useRef<HTMLDivElement>(null);
   const hasQueuedRef = useRef(false);
-  const [queued, setQueued] = useState(false);
 
   useEffect(() => {
     const el = slotRef.current;
@@ -47,7 +46,6 @@ export default function PubFutureAd({
       window.pubfuturetag = window.pubfuturetag || [];
       window.pubfuturetag.push({ unit, id });
       hasQueuedRef.current = true;
-      setQueued(true);
     } catch {
       // Ad blockers or restricted environments must never break the page.
     }
@@ -67,7 +65,6 @@ export default function PubFutureAd({
         data-format="display"
         style={{ colorScheme: "light" }}
         className={`mx-auto block max-w-full overflow-visible text-center ${slotClassName}`}
-        data-pf-queued={queued ? "1" : "0"}
       />
     </aside>
   );

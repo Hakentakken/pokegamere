@@ -38,21 +38,21 @@ export default function App() {
           <PubFutureAd
             unit="6b27a7789f1f19003d98fbd8"
             id="pf-26248-1"
-            slotClassName="min-h-[250px] w-full max-w-[970px]"
+            slotClassName="min-h-[100px] w-full max-w-[970px]"
             className="border-b border-white/10"
           />
         )}
 
         <div className={showSiteAd
-          ? "mx-auto grid w-full min-w-0 flex-1 grid-cols-1 min-[1440px]:grid-cols-[minmax(160px,1fr)_minmax(0,72rem)_minmax(160px,1fr)] min-[1440px]:gap-6 min-[1440px]:px-6"
+          ? "mx-auto grid w-full min-w-0 flex-1 grid-cols-1 min-[1600px]:grid-cols-[380px_minmax(0,72rem)_380px] min-[1600px]:gap-6 min-[1600px]:px-6"
           : "mx-auto flex w-full min-w-0 flex-1 flex-col"}>
           {showSiteAd && (
-            <div className="hidden min-w-0 min-[1440px]:flex min-[1440px]:justify-end">
+            <div className="hidden min-w-0 min-[1600px]:flex min-[1600px]:justify-end">
               <PubFutureAd
                 unit="6b27a7789f1f19003d98fbd8"
                 id="pf-26248-2"
-                slotClassName="min-h-[600px] w-[300px] max-w-full"
-                className="min-[1440px]:sticky min-[1440px]:top-28 min-[1440px]:h-fit min-[1440px]:px-0 border-0 py-4"
+                slotClassName="min-h-[250px] w-[375px] max-w-full"
+                className="min-[1600px]:sticky min-[1600px]:top-28 min-[1600px]:h-fit min-[1600px]:px-0 border-0 py-4"
               />
             </div>
           )}
@@ -84,12 +84,12 @@ export default function App() {
           </main>
 
           {showSiteAd && (
-            <div className="hidden min-w-0 min-[1440px]:flex min-[1440px]:justify-start">
+            <div className="hidden min-w-0 min-[1600px]:flex min-[1600px]:justify-start">
               <PubFutureAd
                 unit="6b265bfb9f1f19003d92b8aa"
                 id="pf-26244-2"
-                slotClassName="min-h-[600px] w-[300px] max-w-full"
-                className="min-[1440px]:sticky min-[1440px]:top-28 min-[1440px]:h-fit min-[1440px]:px-0 border-0 py-4"
+                slotClassName="min-h-[250px] w-[375px] max-w-full"
+                className="min-[1600px]:sticky min-[1600px]:top-28 min-[1600px]:h-fit min-[1600px]:px-0 border-0 py-4"
               />
             </div>
           )}
@@ -100,7 +100,7 @@ export default function App() {
           <PubFutureAd
             unit="6b265bfb9f1f19003d92b8aa"
             id="pf-26244-1"
-            slotClassName="min-h-[250px] w-full max-w-[970px]"
+            slotClassName="min-h-[100px] w-full max-w-[970px]"
             className="border-t border-white/10"
           />
         )}
