@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import PageWrapper from "../components/PageWrapper";
 import CoverImage from "../components/CoverImage";
 import DownloadLink from "../components/DownloadLink";
-import ScreenshotGallery from "../components/ScreenshotGallery";
 import Loader from "../components/Loader";
 import CtaBand from "../components/CtaBand";
 import { getDownloadSourceHost } from "../lib/downloadLinks";
@@ -316,16 +315,6 @@ export default function TopListDetail() {
                         </svg>
                         Download #{item.rank}
                       </DownloadLink>
-                    </div>
-                  )}
-
-                  {/* Additional Screenshots Below */}
-                  {item.screenshots.length > 0 && (
-                    <div className="space-y-3 pt-2">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-neutral-400">
-                        Screenshots ({item.screenshots.length})
-                      </p>
-                      <ScreenshotGallery images={item.screenshots} title={item.title} />
                     </div>
                   )}
                 </div>

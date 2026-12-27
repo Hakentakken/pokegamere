@@ -23,7 +23,6 @@ type EditableItem = {
   description: string;
   cover_image: string;
   download_link: string;
-  screenshots: string[];
 };
 
 const makeEmptyItem = (rank: number): EditableItem => ({
@@ -34,7 +33,6 @@ const makeEmptyItem = (rank: number): EditableItem => ({
   description: "",
   cover_image: "",
   download_link: "",
-  screenshots: [""],
 });
 
 const toEditableItems = (items: TopListItem[]): EditableItem[] => {
@@ -47,7 +45,6 @@ const toEditableItems = (items: TopListItem[]): EditableItem[] => {
     description: item.description,
     cover_image: item.cover_image,
     download_link: item.download_link,
-    screenshots: item.screenshots.length > 0 ? [...item.screenshots] : [""],
   }));
 };
 
@@ -218,8 +215,7 @@ export default function TopListsAdminTab({
       const hasOtherData =
         item.description.trim() ||
         item.cover_image.trim() ||
-        item.download_link.trim() ||
-        item.screenshots.some((s) => s.trim());
+        item.download_link.trim();
 
       if (!gameTitle && !hasOtherData) continue;
       if (!gameTitle) {
@@ -248,17 +244,6 @@ export default function TopListsAdminTab({
         return;
       }
 
-      const invalidShot = item.screenshots.find(
-        (s) => s.trim() !== "" && !isImageRef(s.trim()),
-      );
-      if (invalidShot) {
-        setStatusMessage({
-          type: "error",
-          text: `A screenshot URL for "${gameTitle}" is not a valid image link: ${invalidShot}`,
-        });
-        return;
-      }
-
       const rankNum = Math.max(1, Math.round(Number(item.rank) || i + 1));
       cleanedItems.push({
         rank: rankNum,
@@ -268,7 +253,7 @@ export default function TopListsAdminTab({
         download_link: download,
         base_game: item.base_game.trim() || undefined,
         platform: item.platform.trim() || undefined,
-        screenshots: item.screenshots.map((s) => s.trim()).filter(Boolean),
+        screenshots: [],
       });
     }
 
@@ -812,62 +797,6 @@ export default function TopListsAdminTab({
                         />
                       )}
                     </div>
-                  </div>
-
-                  {/* Additional Screenshots */}
-                  <div className="mt-4">
-                    <span className="block text-xs uppercase tracking-wider text-neutral-400">
-                      Additional Screenshots (shown below the game)
-                    </span>
-                    <div className="mt-2 space-y-2">
-                      {item.screenshots.map((shotUrl, sIdx) => (
-                        <div key={sIdx} className="flex items-start gap-3">
-                          <input
-                            value={shotUrl}
-                            onChange={(e) => {
-                              const nextShots = [...item.screenshots];
-                              nextShots[sIdx] = e.target.value;
-                              updateItem(idx, { screenshots: nextShots });
-                            }}
-                            placeholder={`Screenshot ${sIdx + 1} URL — Google Drive or direct image link`}
-                            className="input flex-1"
-                          />
-                          {shotUrl.trim() !== "" ? (
-                            <Screenshot
-                              src={shotUrl}
-                              alt={`Screenshot ${sIdx + 1} preview`}
-                              variant="preview"
-                            />
-                          ) : (
-                            <div
-                              className="h-20 w-32 shrink-0 rounded-lg border border-dashed border-white/10 bg-white/[0.02]"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const nextShots = item.screenshots.filter((_, k) => k !== sIdx);
-                              updateItem(idx, {
-                                screenshots: nextShots.length > 0 ? nextShots : [""],
-                              });
-                            }}
-                            className="shrink-0 rounded-lg border border-white/15 px-3 py-2 text-xs text-neutral-400 transition hover:border-rose-400/40 hover:bg-rose-500/10 hover:text-rose-300"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateItem(idx, { screenshots: [...item.screenshots, ""] })
-                      }
-                      className="mt-2 text-xs font-medium text-brand-400 hover:underline"
-                    >
-                      + Add Screenshot
-                    </button>
                   </div>
                 </div>
               ))}
