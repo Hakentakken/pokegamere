@@ -13,6 +13,7 @@ export type TopListItem = {
   download_link: string;
   base_game?: string;
   platform?: string;
+  honorable?: boolean;
 };
 
 export type TopListRecord = {
@@ -84,6 +85,7 @@ export function parseTopListItems(raw: unknown): TopListItem[] {
     const downloadLink = typeof record.download_link === "string" ? record.download_link.trim() : "";
     const baseGame = typeof record.base_game === "string" ? record.base_game.trim() : "";
     const platform = typeof record.platform === "string" ? record.platform.trim() : "";
+    const honorable = Boolean(record.honorable);
     const screenshots = parseImageList(record.screenshots);
 
     parsed.push({
@@ -95,10 +97,25 @@ export function parseTopListItems(raw: unknown): TopListItem[] {
       download_link: downloadLink && isHttpDownloadUrl(downloadLink) ? downloadLink : "",
       base_game: baseGame || undefined,
       platform: platform || undefined,
+      honorable: honorable || undefined,
     });
   });
 
   return sortTopListItems(parsed);
+}
+
+/** Splits a list's items into ranked entries and honorable mentions. */
+export function splitTopListItems(items: TopListItem[]): {
+  ranked: TopListItem[];
+  honorable: TopListItem[];
+} {
+  const ranked: TopListItem[] = [];
+  const honorable: TopListItem[] = [];
+  for (const item of items) {
+    if (item.honorable) honorable.push(item);
+    else ranked.push(item);
+  }
+  return { ranked: sortTopListItems(ranked), honorable: sortTopListItems(honorable) };
 }
 
 /** Normalizes a Supabase row into a strongly typed `TopListRecord`. */

@@ -12,6 +12,7 @@ import {
   fetchPublishedTopLists,
   formatTopListDate,
   isMissingTopListsTableError,
+  splitTopListItems,
   topListBadgeLabel,
   type TopListRecord,
 } from "../lib/topLists";
@@ -68,11 +69,12 @@ export default function TopLists() {
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     return lists.filter((list) => {
-      if (filterKind === "top5" && list.items.length !== 5) return false;
-      if (filterKind === "top10" && list.items.length !== 10) return false;
+      const rankedCount = splitTopListItems(list.items).ranked.length;
+      if (filterKind === "top5" && rankedCount !== 5) return false;
+      if (filterKind === "top10" && rankedCount !== 10) return false;
       if (
         filterKind === "other" &&
-        (list.items.length === 5 || list.items.length === 10)
+        (rankedCount === 5 || rankedCount === 10)
       ) {
         return false;
       }
@@ -286,7 +288,7 @@ export default function TopLists() {
                 />
                 <div className="absolute top-4 left-4 z-10 flex flex-wrap gap-2">
                   <span className="rounded-full bg-brand px-3.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-oncolor shadow-glow-sm">
-                    Latest · {topListBadgeLabel(featured.items.length)}
+                    Latest · {topListBadgeLabel(splitTopListItems(featured.items).ranked.length)}
                   </span>
                   {featured.period_label && (
                     <span className="rounded-full border border-white/20 bg-ink-950/75 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-white backdrop-blur">
@@ -311,14 +313,22 @@ export default function TopLists() {
                 )}
 
                 <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-neutral-400">
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono uppercase tracking-wider text-neutral-200">
-                    {featured.items.length} {featured.items.length === 1 ? "game" : "games"} ranked
-                  </span>
-                  {featured.items.slice(0, 3).map((item) => (
-                    <span key={`${item.rank}-${item.title}`} className="truncate text-neutral-400">
-                      #{item.rank} {item.title}
-                    </span>
-                  ))}
+                  {(() => {
+                    const { ranked, honorable } = splitTopListItems(featured.items);
+                    return (
+                      <>
+                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono uppercase tracking-wider text-neutral-200">
+                          {ranked.length} {ranked.length === 1 ? "game" : "games"} ranked
+                          {honorable.length > 0 ? ` + ${honorable.length} HM` : ""}
+                        </span>
+                        {ranked.slice(0, 3).map((item) => (
+                          <span key={`${item.rank}-${item.title}`} className="truncate text-neutral-400">
+                            #{item.rank} {item.title}
+                          </span>
+                        ))}
+                      </>
+                    );
+                  })()}
                 </div>
 
                 <div className="mt-8">
@@ -376,7 +386,7 @@ export default function TopLists() {
                       scrimClassName="bg-gradient-to-t from-black/80 via-black/20 to-transparent"
                     />
                     <span className="absolute top-3 left-3 z-10 rounded-full bg-brand px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-oncolor shadow-lg">
-                      {topListBadgeLabel(list.items.length)}
+                      {topListBadgeLabel(splitTopListItems(list.items).ranked.length)}
                     </span>
                     {list.period_label && (
                       <span className="absolute top-3 right-3 z-10 rounded-full border border-white/20 bg-ink-950/75 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-white backdrop-blur">
@@ -387,7 +397,12 @@ export default function TopLists() {
 
                   <div className="flex flex-1 flex-col gap-3 p-5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-neutral-500">
-                      {list.items.length} {list.items.length === 1 ? "game" : "games"}
+                      {(() => {
+                        const { ranked, honorable } = splitTopListItems(list.items);
+                        return `${ranked.length} ${ranked.length === 1 ? "game" : "games"}${
+                          honorable.length > 0 ? ` + ${honorable.length} HM` : ""
+                        }`;
+                      })()}
                       {formatTopListDate(list.created_at) ? ` · ${formatTopListDate(list.created_at)}` : ""}
                     </p>
                     <h3 className="font-display text-xl font-bold leading-snug text-white transition-colors group-hover:text-brand-400">

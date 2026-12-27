@@ -9,6 +9,7 @@ import {
   isMissingTopListsTableError,
   normalizeTopListRow,
   sortTopListItems,
+  splitTopListItems,
   TOP_LIST_COLUMNS,
   topListBadgeLabel,
   type TopListItem,
@@ -35,9 +36,8 @@ const makeEmptyItem = (rank: number): EditableItem => ({
   download_link: "",
 });
 
-const toEditableItems = (items: TopListItem[]): EditableItem[] => {
-  if (items.length === 0) return [makeEmptyItem(1)];
-  return sortTopListItems(items).map((item, idx) => ({
+const toEditableItems = (items: TopListItem[]): EditableItem[] =>
+  sortTopListItems(items).map((item, idx) => ({
     rank: item.rank || idx + 1,
     title: item.title,
     base_game: item.base_game ?? "",
@@ -46,7 +46,6 @@ const toEditableItems = (items: TopListItem[]): EditableItem[] => {
     cover_image: item.cover_image,
     download_link: item.download_link,
   }));
-};
 
 const inputCls = "input mt-2";
 const labelCls = "type-overline mt-5 mb-1.5 block text-neutral-500";
@@ -78,6 +77,7 @@ export default function TopListsAdminTab({
   const [coverImage, setCoverImage] = useState("");
   const [isPublished, setIsPublished] = useState(true);
   const [items, setItems] = useState<EditableItem[]>([makeEmptyItem(1)]);
+  const [honorableItems, setHonorableItems] = useState<EditableItem[]>([]);
 
   const loadLists = useCallback(async () => {
     setLoading(true);
@@ -124,6 +124,7 @@ export default function TopListsAdminTab({
     setCoverImage("");
     setIsPublished(true);
     setItems([makeEmptyItem(1)]);
+    setHonorableItems([]);
   };
 
   const handleTitleChange = (value: string) => {
@@ -143,7 +144,9 @@ export default function TopListsAdminTab({
     setDescription(list.description);
     setCoverImage(list.cover_image);
     setIsPublished(list.is_published);
-    setItems(toEditableItems(list.items));
+    const { ranked, honorable } = splitTopListItems(list.items);
+    setItems(ranked.length > 0 ? toEditableItems(ranked) : [makeEmptyItem(1)]);
+    setHonorableItems(toEditableItems(honorable));
     document.getElementById("top-list-editor")?.scrollIntoView({
       behavior: "smooth",
       block: "start",
@@ -189,6 +192,89 @@ export default function TopListsAdminTab({
     setItems((current) => current.map((item, idx) => ({ ...item, rank: idx + 1 })));
   };
 
+  const updateHonorable = (index: number, patch: Partial<EditableItem>) => {
+    setHonorableItems((current) =>
+      current.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const addHonorable = () => {
+    setHonorableItems((current) => [...current, makeEmptyItem(current.length + 1)]);
+  };
+
+  const removeHonorable = (index: number) => {
+    setHonorableItems((current) =>
+      current
+        .filter((_, idx) => idx !== index)
+        .map((item, idx) => ({ ...item, rank: idx + 1 })),
+    );
+  };
+
+  const moveHonorable = (index: number, direction: -1 | 1) => {
+    setHonorableItems((current) => {
+      const target = index + direction;
+      if (target < 0 || target >= current.length) return current;
+      const copy = [...current];
+      const [moved] = copy.splice(index, 1);
+      copy.splice(target, 0, moved);
+      return copy.map((item, idx) => ({ ...item, rank: idx + 1 }));
+    });
+  };
+
+  const validateEntries = (
+    source: EditableItem[],
+    honorable: boolean,
+  ): { ok: true; items: TopListItem[] } | { ok: false; error: string } => {
+    const label = honorable ? "Honorable mention" : "Ranked game";
+    const cleaned: TopListItem[] = [];
+    for (let i = 0; i < source.length; i++) {
+      const item = source[i];
+      const gameTitle = item.title.trim();
+      const hasOtherData =
+        item.description.trim() ||
+        item.cover_image.trim() ||
+        item.download_link.trim();
+
+      if (!gameTitle && !hasOtherData) continue;
+      if (!gameTitle) {
+        return { ok: false, error: `${label} #${i + 1} is missing a title.` };
+      }
+
+      const cover = item.cover_image.trim();
+      if (cover && !isImageRef(cover)) {
+        return {
+          ok: false,
+          error: `Cover image URL for "${gameTitle}" is not a valid image link.`,
+        };
+      }
+
+      const download = item.download_link.trim();
+      if (download && !isHttpDownloadUrl(download)) {
+        return {
+          ok: false,
+          error: `Download link for "${gameTitle}" must start with http:// or https://.`,
+        };
+      }
+
+      const rankNum = honorable
+        ? i + 1
+        : Math.max(1, Math.round(Number(item.rank) || i + 1));
+
+      cleaned.push({
+        rank: rankNum,
+        title: gameTitle,
+        description: item.description.trim(),
+        cover_image: cover,
+        download_link: download,
+        base_game: item.base_game.trim() || undefined,
+        platform: item.platform.trim() || undefined,
+        screenshots: [],
+        ...(honorable ? { honorable: true } : {}),
+      });
+    }
+    return { ok: true, items: honorable ? cleaned : sortTopListItems(cleaned) };
+  };
+
   const handleSave = async () => {
     setStatusMessage(null);
     const trimmedTitle = title.trim();
@@ -207,57 +293,20 @@ export default function TopListsAdminTab({
       return;
     }
 
-    // Validate & clean ranked games
-    const cleanedItems: TopListItem[] = [];
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      const gameTitle = item.title.trim();
-      const hasOtherData =
-        item.description.trim() ||
-        item.cover_image.trim() ||
-        item.download_link.trim();
-
-      if (!gameTitle && !hasOtherData) continue;
-      if (!gameTitle) {
-        setStatusMessage({
-          type: "error",
-          text: `Ranked game #${i + 1} is missing a title.`,
-        });
-        return;
-      }
-
-      const cover = item.cover_image.trim();
-      if (cover && !isImageRef(cover)) {
-        setStatusMessage({
-          type: "error",
-          text: `Cover image URL for "${gameTitle}" is not a valid image link.`,
-        });
-        return;
-      }
-
-      const download = item.download_link.trim();
-      if (download && !isHttpDownloadUrl(download)) {
-        setStatusMessage({
-          type: "error",
-          text: `Download link for "${gameTitle}" must start with http:// or https://.`,
-        });
-        return;
-      }
-
-      const rankNum = Math.max(1, Math.round(Number(item.rank) || i + 1));
-      cleanedItems.push({
-        rank: rankNum,
-        title: gameTitle,
-        description: item.description.trim(),
-        cover_image: cover,
-        download_link: download,
-        base_game: item.base_game.trim() || undefined,
-        platform: item.platform.trim() || undefined,
-        screenshots: [],
-      });
+    // Validate & clean ranked games + honorable mentions
+    const rankedResult = validateEntries(items, false);
+    if (!rankedResult.ok) {
+      setStatusMessage({ type: "error", text: rankedResult.error });
+      return;
     }
 
-    if (cleanedItems.length === 0) {
+    const honorableResult = validateEntries(honorableItems, true);
+    if (!honorableResult.ok) {
+      setStatusMessage({ type: "error", text: honorableResult.error });
+      return;
+    }
+
+    if (rankedResult.items.length === 0) {
       setStatusMessage({
         type: "error",
         text: "Add at least one ranked game before saving.",
@@ -272,7 +321,7 @@ export default function TopListsAdminTab({
       description: description.trim(),
       cover_image: trimmedCover,
       is_published: isPublished,
-      items: sortTopListItems(cleanedItems),
+      items: [...rankedResult.items, ...honorableResult.items],
     };
 
     setSaving(true);
@@ -460,30 +509,45 @@ export default function TopListsAdminTab({
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-brand/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-brand-300">
-                        {topListBadgeLabel(list.items.length)}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
-                          list.is_published
-                            ? "bg-emerald-500/15 text-emerald-300"
-                            : "bg-white/10 text-neutral-400"
-                        }`}
-                      >
-                        {list.is_published ? "Published" : "Draft"}
-                      </span>
-                      {list.period_label && (
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
-                          {list.period_label}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 truncate font-semibold text-white">{list.title}</p>
-                    <p className="truncate font-mono text-[11px] text-neutral-500">
-                      /top-5-10/{list.slug} · {list.items.length}{" "}
-                      {list.items.length === 1 ? "game" : "games"}
-                    </p>
+                    {(() => {
+                      const { ranked, honorable } = splitTopListItems(list.items);
+                      return (
+                        <>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-brand/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-brand-300">
+                              {topListBadgeLabel(ranked.length)}
+                            </span>
+                            {honorable.length > 0 && (
+                              <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                                +{honorable.length} HM
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
+                                list.is_published
+                                  ? "bg-emerald-500/15 text-emerald-300"
+                                  : "bg-white/10 text-neutral-400"
+                              }`}
+                            >
+                              {list.is_published ? "Published" : "Draft"}
+                            </span>
+                            {list.period_label && (
+                              <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
+                                {list.period_label}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 truncate font-semibold text-white">{list.title}</p>
+                          <p className="truncate font-mono text-[11px] text-neutral-500">
+                            /top-5-10/{list.slug} · {ranked.length}{" "}
+                            {ranked.length === 1 ? "ranked" : "ranked"}
+                            {honorable.length > 0
+                              ? ` · ${honorable.length} honorable`
+                              : ""}
+                          </p>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -808,6 +872,162 @@ export default function TopListsAdminTab({
               className="mt-5 w-full rounded-xl border border-dashed border-brand/40 bg-brand/5 py-3 text-sm font-semibold text-brand-300 transition hover:border-brand/70 hover:bg-brand/10"
             >
               + Add Ranked Game (#{items.length + 1})
+            </button>
+          </div>
+
+          {/* Honorable Mentions Builder */}
+          <div className="mt-10 border-t border-white/10 pt-7">
+            <div>
+              <h3 className="font-display text-lg font-bold text-white">
+                Honorable Mentions ({honorableItems.length})
+              </h3>
+              <p className="text-xs text-neutral-500">
+                Optional bonus picks shown below #1 on the public page — same fields as ranked games.
+              </p>
+            </div>
+
+            {honorableItems.length > 0 && (
+              <div className="mt-5 space-y-6">
+                {honorableItems.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-amber-400/20 bg-amber-500/[0.03] p-5"
+                  >
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                      <div className="flex items-center gap-3">
+                        <span className="rounded-lg border border-amber-400/40 bg-amber-400/15 px-2.5 py-1 font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
+                          HM {idx + 1}
+                        </span>
+                        <span className="truncate text-sm font-semibold text-white">
+                          {item.title.trim() || `Honorable Mention ${idx + 1}`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => moveHonorable(idx, -1)}
+                          disabled={idx === 0}
+                          aria-label={`Move honorable mention ${idx + 1} up`}
+                          className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-neutral-300 transition hover:bg-white/10 disabled:opacity-35"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveHonorable(idx, 1)}
+                          disabled={idx === honorableItems.length - 1}
+                          aria-label={`Move honorable mention ${idx + 1} down`}
+                          className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-neutral-300 transition hover:bg-white/10 disabled:opacity-35"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeHonorable(idx)}
+                          className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <div className="sm:col-span-3">
+                        <label className="block text-xs uppercase tracking-wider text-neutral-400">
+                          Game Title *
+                          <input
+                            value={item.title}
+                            onChange={(e) => updateHonorable(idx, { title: e.target.value })}
+                            placeholder="e.g. Pokémon Gaia"
+                            className="input mt-1.5"
+                          />
+                        </label>
+                      </div>
+                      <div className="sm:col-span-1">
+                        <label className="block text-xs uppercase tracking-wider text-neutral-400">
+                          Base Game (optional)
+                          <input
+                            value={item.base_game}
+                            onChange={(e) => updateHonorable(idx, { base_game: e.target.value })}
+                            placeholder="e.g. FireRed"
+                            className="input mt-1.5"
+                          />
+                        </label>
+                      </div>
+                      <div className="sm:col-span-1">
+                        <label className="block text-xs uppercase tracking-wider text-neutral-400">
+                          Platform (optional)
+                          <input
+                            value={item.platform}
+                            onChange={(e) => updateHonorable(idx, { platform: e.target.value })}
+                            placeholder="e.g. GBA"
+                            className="input mt-1.5"
+                          />
+                        </label>
+                      </div>
+                      <div className="sm:col-span-1">
+                        <label className="block text-xs uppercase tracking-wider text-neutral-400">
+                          Download URL
+                          <input
+                            type="url"
+                            value={item.download_link}
+                            onChange={(e) => updateHonorable(idx, { download_link: e.target.value })}
+                            placeholder="https://..."
+                            className="input mt-1.5"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <label className="mt-4 block text-xs uppercase tracking-wider text-neutral-400">
+                      Short Description
+                      <textarea
+                        value={item.description}
+                        onChange={(e) => updateHonorable(idx, { description: e.target.value })}
+                        rows={2}
+                        placeholder="Why this hack deserves an honorable mention..."
+                        className="input mt-1.5"
+                      />
+                    </label>
+
+                    <div className="mt-4">
+                      <span className="block text-xs uppercase tracking-wider text-neutral-400">
+                        Cover Image URL
+                      </span>
+                      <div className="mt-1.5 flex items-start gap-3">
+                        <input
+                          value={item.cover_image}
+                          onChange={(e) => updateHonorable(idx, { cover_image: e.target.value })}
+                          placeholder="https://drive.google.com/file/d/... or direct image URL"
+                          className="input flex-1"
+                        />
+                        {item.cover_image.trim() !== "" ? (
+                          <Screenshot
+                            src={item.cover_image}
+                            alt={`${item.title || "Honorable mention"} cover preview`}
+                            variant="preview"
+                            unavailableLabel="Cover unavailable"
+                          />
+                        ) : (
+                          <div
+                            className="h-20 w-32 shrink-0 rounded-lg border border-dashed border-white/10 bg-white/[0.02]"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={addHonorable}
+              className="mt-5 w-full rounded-xl border border-dashed border-amber-400/35 bg-amber-500/5 py-3 text-sm font-semibold text-amber-300 transition hover:border-amber-400/65 hover:bg-amber-500/10"
+            >
+              + Add Honorable Mention
             </button>
           </div>
 
