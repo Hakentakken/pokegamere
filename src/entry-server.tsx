@@ -21,6 +21,7 @@ export function render(url: string, catalogue: PublicHack[] | null) {
   const index = catalogueIndex(rows);
   const detail = path.match(/^\/(hacks|hack)\/([^/]+)\/?$/);
   let status = 200;
+  const isTopListDetail = /^\/top-5-10\/[^/]+\/?$/.test(path);
   if (detail) {
     let param: string;
     try { param = decodeURIComponent(detail[2]); }
@@ -28,7 +29,7 @@ export function render(url: string, catalogue: PublicHack[] | null) {
     const id = status === 400 ? null : rows.find(h => h.id === param)?.id || findIdBySlug(index, rows, param);
     if (status !== 400 && !id) status = 404;
     else if (id && path !== `/hacks/${index.get(id)}`) return { status: 301, location: `/hacks/${index.get(id)}` };
-  } else if (!['/', '/hacks', '/cheats', '/emulators', '/qa', '/about', '/privacy', '/terms', '/contact', '/editorial', '/guides', '/login', '/admin'].includes(path)) status = 404;
+  } else if (!isTopListDetail && !['/', '/hacks', '/top-5-10', '/cheats', '/emulators', '/qa', '/about', '/privacy', '/terms', '/contact', '/editorial', '/guides', '/login', '/admin'].includes(path)) status = 404;
   const seo: { current?: SeoOptions } = {};
   const html = renderToString(
     <SeoContext.Provider value={seo}>

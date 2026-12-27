@@ -7,6 +7,7 @@ export type SessionUser = { id?: string } | null;
 export const PRIMARY: NavItem[] = [
   { to: "/", label: "Home" },
   { to: "/hacks", label: "Hacks" },
+  { to: "/top-5-10", label: "Top 5/10" },
   { to: "/guides", label: "Guides" },
   { to: "/cheats", label: "Cheats" },
   { to: "/emulators", label: "Emulators" },

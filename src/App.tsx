@@ -22,6 +22,8 @@ import NotFound from "./pages/NotFound";
 const Admin = lazy(() => import("./pages/Admin"));
 import Editorial from "./pages/Editorial";
 import Guides from "./pages/Guides";
+import TopLists from "./pages/TopLists";
+import TopListDetail from "./pages/TopListDetail";
 
 export default function App() {
   const { pathname } = useLocation();
@@ -57,6 +59,8 @@ export default function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/" element={<Home />} />
                 <Route path="/hacks" element={<Hacks />} />
+                <Route path="/top-5-10" element={<TopLists />} />
+                <Route path="/top-5-10/:slug" element={<TopListDetail key={pathname} />} />
                 {/* Canonical hack detail URL: readable slug, resolved to the DB id at runtime. */}
                 <Route path="/hacks/:slug" element={<HackDetail key={pathname} />} />
                 {/* Legacy UUID URLs — still work, and redirect to the canonical slug. */}

@@ -1,5 +1,6 @@
 import PublishingChecklist from "../components/PublishingChecklist";
 import ContentReviewQueue from "../components/ContentReviewQueue";
+import TopListsAdminTab from "../components/TopListsAdminTab";
 import { withReviewedContent } from "../lib/catalogueContent";
 import { saveHackListing } from "../lib/hackUpload";
 import { useState, useEffect, useRef } from "react";
@@ -140,6 +141,7 @@ export default function Admin() {
   const [hacksCount, setHacksCount] = useState(0);
   const [cheatsCount, setCheatsCount] = useState(0);
   const [emulatorsCount, setEmulatorsCount] = useState(0);
+  const [topListsCount, setTopListsCount] = useState<number | null>(null);
 
   // 🔥 HACK FORM
   const [title, setTitle] = useState("");
@@ -672,6 +674,7 @@ export default function Admin() {
             </h1>
             <p className="mt-1 font-mono text-[11px] tracking-widest text-neutral-500 uppercase">
               {hacks.length} hacks · {cheats.length} cheats · {emulators.length} emulators
+              {topListsCount !== null ? ` · ${topListsCount} top lists` : ""}
             </p>
           </div>
           <button
@@ -686,17 +689,22 @@ export default function Admin() {
         </div>
 
         {/* TABS */}
-        <div className="mb-8 inline-flex rounded-xl border border-white/10 bg-ink-900/80 p-1">
-          {["hack", "cheat", "emulator"].map((tab) => (
+        <div className="mb-8 inline-flex flex-wrap rounded-xl border border-white/10 bg-ink-900/80 p-1">
+          {[
+            { key: "hack", label: "HACK" },
+            { key: "top-lists", label: "TOP 5/10" },
+            { key: "cheat", label: "CHEAT" },
+            { key: "emulator", label: "EMULATOR" },
+          ].map((tab) => (
             <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              aria-pressed={activeTab === tab}
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              aria-pressed={activeTab === tab.key}
               className={`relative rounded-lg px-5 py-2 text-sm font-semibold tracking-wide transition-colors duration-300 ${
-                activeTab === tab ? "text-white" : "text-neutral-400 hover:text-white"
+                activeTab === tab.key ? "text-white" : "text-neutral-400 hover:text-white"
               }`}
             >
-              {activeTab === tab && (
+              {activeTab === tab.key && (
                 <motion.span
                   layoutId="admin-tab-pill"
                   aria-hidden="true"
@@ -704,10 +712,15 @@ export default function Admin() {
                   transition={SPRING}
                 />
               )}
-              {tab.toUpperCase()}
+              {tab.label}
             </button>
           ))}
         </div>
+
+        {/* ================= TOP 5/10 ================= */}
+        {activeTab === "top-lists" && (
+          <TopListsAdminTab onCountChange={setTopListsCount} />
+        )}
 
         {/* ================= HACKS ================= */}
         {activeTab === "hack" && (

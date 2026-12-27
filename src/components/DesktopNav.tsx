@@ -20,7 +20,7 @@ type Props = {
  */
 export default function DesktopNav({ user, theme, onToggleTheme }: Props) {
   return (
-    <div className="hidden items-center gap-6 md:flex">
+    <div className="hidden items-center gap-3 md:flex lg:gap-5">
       {PRIMARY.map((link) => (
         <NavLink
           key={link.to}
@@ -28,7 +28,7 @@ export default function DesktopNav({ user, theme, onToggleTheme }: Props) {
           end={link.to === "/"}
           className={({ isActive }) =>
             [
-              "group relative rounded-lg px-2.5 py-1.5 text-[13px] font-medium tracking-wide transition-colors duration-300",
+              "group relative whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium tracking-wide transition-colors duration-300",
               isActive ? "text-white" : "text-neutral-400 hover:text-white",
             ].join(" ")
           }
