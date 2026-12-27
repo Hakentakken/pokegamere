@@ -120,6 +120,8 @@ export default function TopListDetail() {
     );
   }
 
+  const countdownItems = [...list.items].reverse();
+
   return (
     <PageWrapper>
       {/* Hero with Main Cover Image */}
@@ -176,12 +178,12 @@ export default function TopListDetail() {
               )}
 
               {/* Quick Jump Ranking Bar */}
-              {list.items.length > 0 && (
+              {countdownItems.length > 0 && (
                 <nav
                   aria-label="Jump to ranked game"
                   className="mt-7 flex flex-wrap gap-2"
                 >
-                  {list.items.map((item) => (
+                  {countdownItems.map((item) => (
                     <a
                       key={`${item.rank}-${item.title}`}
                       href={`#rank-${item.rank}`}
@@ -213,13 +215,13 @@ export default function TopListDetail() {
 
       {/* Ranked Games List */}
       <section className="shell band-tight" aria-label="Ranked games">
-        {list.items.length === 0 ? (
+        {countdownItems.length === 0 ? (
           <div className="glass rounded-3xl border border-white/10 px-6 py-16 text-center">
             <p className="text-neutral-400">No games have been added to this ranking yet.</p>
           </div>
         ) : (
           <div className="mx-auto flex max-w-4xl flex-col gap-10">
-            {list.items.map((item, index) => (
+            {countdownItems.map((item, index) => (
               <motion.article
                 key={`${item.rank}-${item.title}-${index}`}
                 id={`rank-${item.rank}`}
