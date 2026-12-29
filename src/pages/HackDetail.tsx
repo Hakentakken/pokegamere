@@ -294,19 +294,19 @@ export default function HackDetail() {
 
       {/* Sticky mobile download bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-ink-950/95 backdrop-blur-xl md:hidden">
-        <div className="shell flex items-center justify-between gap-4 px-6 py-4">
+        <div className="shell flex flex-col gap-2 px-6 py-3">
           <span className="type-overline text-neutral-500">Ready to play?</span>
-          <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+          <div className="flex max-h-[35vh] min-w-0 flex-wrap gap-2 overflow-y-auto">
             {downloadLinks.length > 0 ? (
-              downloadLinks.map((link) => (
+              downloadLinks.map((link, index) => (
                 <DownloadLink
-                  key={link.url}
+                  key={`${link.url}-${index}`}
                   href={link.url}
                   target="_blank"
-                  className="btn-hero min-w-0 flex-1 text-center text-sm px-4 py-2.5 text-base min-h-[48px]"
-                  aria-label={`Download for ${hack.title}`}
+                  className="btn-hero min-h-[48px] min-w-0 flex-[1_1_8rem] px-4 py-2.5 text-center text-sm [overflow-wrap:anywhere]"
+                  aria-label={`${link.name} for ${hack.title}`}
                 >
-                  Download ↗
+                  {link.name} ↗
                 </DownloadLink>
               ))
             ) : (

@@ -69,7 +69,7 @@ const MISSING_DOWNLOAD_LINKS_SQL =
 type DownloadFieldsProps = {
   fields: DownloadLinkOption[];
   idPrefix: string;
-  onChange: (index: number, value: string) => void;
+  onChange: (index: number, field: keyof DownloadLinkOption, value: string) => void;
   onAdd: () => void;
   onRemove: (index: number) => void;
 };
@@ -79,10 +79,21 @@ function DownloadFields({ fields, idPrefix, onChange, onAdd, onRemove }: Downloa
     <div className="mt-5 space-y-3">
       <p className="type-overline text-neutral-500">External release sources</p>
       <p className="text-xs leading-relaxed text-neutral-500">
-        Public button labels show each destination host so visitors can see where a link opens.
+        Give each download button a name visitors will see. Leave it blank to use Download 1, Download 2, and so on.
       </p>
       {fields.map((field, index) => (
         <div key={index} className="grid gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-4">
+          <label htmlFor={`${idPrefix}-${index}-name`} className="block text-sm text-neutral-300">
+            Button name {index + 1} (optional)
+            <input
+              id={`${idPrefix}-${index}-name`}
+              type="text"
+              value={field.name}
+              onChange={(event) => onChange(index, "name", event.target.value)}
+              placeholder={`Download ${index + 1}`}
+              className="input mt-2"
+            />
+          </label>
           <label htmlFor={`${idPrefix}-${index}-url`} className="block text-sm text-neutral-300">
             External source {index + 1} URL {index === 0 ? "(required)" : "(optional)"}
             <input
@@ -90,7 +101,7 @@ function DownloadFields({ fields, idPrefix, onChange, onAdd, onRemove }: Downloa
               type="url"
               inputMode="url"
               value={field.url}
-              onChange={(event) => onChange(index, event.target.value)}
+              onChange={(event) => onChange(index, "url", event.target.value)}
               placeholder="https://..."
               className="input mt-2"
             />
@@ -808,8 +819,8 @@ export default function Admin() {
                   <DownloadFields
                     fields={editDownloadLinks}
                     idPrefix="edit-download"
-                    onChange={(index, value) => setEditDownloadLinks((current) =>
-                      current.map((field, i) => i === index ? { ...field, url: value } : field)
+                    onChange={(index, fieldName, value) => setEditDownloadLinks((current) =>
+                      current.map((field, i) => i === index ? { ...field, [fieldName]: value } : field)
                     )}
                     onAdd={() => setEditDownloadLinks((current) => [...current, { name: "", url: "" }])}
                     onRemove={(index) => setEditDownloadLinks((current) =>
@@ -984,8 +995,8 @@ export default function Admin() {
               <DownloadFields
                 fields={downloadLinks}
                 idPrefix="new-download"
-                onChange={(index, value) => setDownloadLinks((current) =>
-                  current.map((field, i) => i === index ? { ...field, url: value } : field)
+                onChange={(index, fieldName, value) => setDownloadLinks((current) =>
+                  current.map((field, i) => i === index ? { ...field, [fieldName]: value } : field)
                 )}
                 onAdd={() => setDownloadLinks((current) => [...current, { name: "", url: "" }])}
                 onRemove={(index) => setDownloadLinks((current) =>

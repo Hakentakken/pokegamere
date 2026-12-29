@@ -19,8 +19,7 @@ type Props = {
  * The numbered steps draw in one after another down a vertical rail, then the
  * download CTA rises last — the page resolves on the thing you came for.
  *
- * Download buttons deliberately keep a generic label: the destination host
- * is not exposed in visible text, aria-labels, or the page markup.
+ * Download buttons use the names saved by the admin for each destination.
  */
 export default function DownloadBand({ hack, steps }: Props) {
   const downloadLinks = parseDownloadLinks(hack.download_links, hack.download_link);
@@ -90,15 +89,15 @@ export default function DownloadBand({ hack, steps }: Props) {
               </dl>}
 
               <div className="mt-8 flex flex-wrap gap-3">
-                {downloadLinks.map((download) => (
+                {downloadLinks.map((download, index) => (
                   <DownloadLink
-                    key={download.url}
+                    key={`${download.url}-${index}`}
                     href={download.url}
                     target="_blank"
-                    className="btn-hero group"
-                    aria-label={`Download for ${hack.title}`}
+                    className="btn-hero group max-w-full text-center [overflow-wrap:anywhere]"
+                    aria-label={`${download.name} for ${hack.title}`}
                   >
-                    Download ↗
+                    {download.name} ↗
                   </DownloadLink>
                 ))}
                 <Link to="/emulators" className="btn-hero-ghost">
