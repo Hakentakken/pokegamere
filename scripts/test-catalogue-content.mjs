@@ -12,7 +12,11 @@ const vite = await createServer({
 const originalFetch = globalThis.fetch;
 try {
   const { catalogueDescriptionRevisions: revisions } = await vite.ssrLoadModule('/src/data/catalogueDescriptions.ts');
-  const { withReviewedContent } = await vite.ssrLoadModule('/src/lib/catalogueContent.ts');
+  const { cardSummary, withReviewedContent } = await vite.ssrLoadModule('/src/lib/catalogueContent.ts');
+  assert.equal(cardSummary(null), '');
+  assert.equal(cardSummary('  A short\n description.  '), 'A short description.');
+  assert.equal(cardSummary('x'.repeat(120)), 'x'.repeat(120));
+  assert.equal(cardSummary('x'.repeat(121)), `${'x'.repeat(120)}…`);
   const { default: ReviewQueue } = await vite.ssrLoadModule('/src/components/ContentReviewQueue.tsx');
   const { fetchCatalogue, HACK_SEARCH_FIELDS } = await vite.ssrLoadModule('/server/catalogue.ts');
   const queue = entries => renderToStaticMarkup(createElement(ReviewQueue, { entries, onEdit() {} }));

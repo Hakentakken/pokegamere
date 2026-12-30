@@ -1,11 +1,11 @@
 import catalogueJson from '../public/data/catalogue.json' assert { type: 'json' };
-import { withReviewedContent } from '../src/lib/catalogueContent.js';
+import { cardSummary, withReviewedContent } from '../src/lib/catalogueContent.js';
 import { withCreatorHostedMedia } from '../src/lib/catalogueMedia.js';
 import type { PublicHack } from '../src/lib/catalogue';
 
-// Keep the card projection light. Description-only search uses a separate
-// Worker-cached index so listing and SSR reads do not download long copy.
-export const HACK_LISTING_FIELDS = 'id,title,created_at,author,base_game,platform,status,rating,cover_image';
+// Fetch descriptions for cards, then return summaries to listing and SSR clients.
+// Description search and detail reads retain the full copy.
+export const HACK_LISTING_FIELDS = 'id,title,created_at,author,base_game,platform,status,rating,cover_image,description';
 export const HACK_FIELDS = HACK_LISTING_FIELDS;
 export const HACK_DETAIL_FIELDS = 'id,created_at,title,author,description,base_game,platform,status,rating,cover_image,download_link,download_links,screenshots,features';
 export const HACK_SEARCH_FIELDS = 'id,title,status,description';
@@ -116,7 +116,9 @@ export async function fetchCatalogue(fields = HACK_FIELDS, config?: CatalogueCon
     download_links: [],
     screenshots: [],
     features: [],
-  } as PublicHack)));
+  } as PublicHack))).map(row => fields === HACK_LISTING_FIELDS
+    ? { ...row, description: cardSummary(row.description) }
+    : row);
   if (usedFallback) fallbackCatalogues.add(catalogue);
   return catalogue;
 }

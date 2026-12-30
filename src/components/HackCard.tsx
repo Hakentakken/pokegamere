@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { slugForId } from "../lib/hackSlugs";
+import { cardSummary } from "../lib/catalogueContent";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import CoverImage from "./CoverImage";
@@ -141,7 +142,7 @@ export default function HackCard({
         <Stars rating={shown.value} size={13} />
 
         {!compact && (
-          <p className="line-clamp-2 text-sm leading-relaxed text-neutral-400">{description || "No description available."}</p>
+          <p className="line-clamp-2 text-sm leading-relaxed text-neutral-400">{cardSummary(description) || "No description available."}</p>
         )}
 
         {showActions && (

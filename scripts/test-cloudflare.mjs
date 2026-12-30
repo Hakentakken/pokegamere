@@ -156,12 +156,16 @@ try {
   const catalogueBody = await catalogueResponse.json();
   assert(Array.isArray(catalogueBody.hacks) && catalogueBody.hacks.length > 0);
   assert(catalogueBody.counts.hacks === catalogueBody.hacks.length);
-  assert.equal(catalogueBody.hacks[0].description, '', 'Listing responses do not include full descriptions');
+  for (const card of catalogueBody.hacks) {
+    const source = liveCatalogue.find(row => row.id === card.id).description.replace(/\s+/g, ' ').trim();
+    assert.equal(card.description, source.length > 120 ? `${source.slice(0, 120).trimEnd()}…` : source,
+      `Listing preserves a short description for ${card.title}`);
+  }
   assert(!('screenshots' in catalogueBody.hacks[0]) && !('features' in catalogueBody.hacks[0])
     && !('download_link' in catalogueBody.hacks[0]) && !('download_links' in catalogueBody.hacks[0]), 'Listing responses omit detail-only fields');
   assert.equal(databaseReads, readsBeforeCatalogue + 1, 'Catalogue cache miss reads Supabase once');
   assert(!databaseQueries.at(-1).select.includes('screenshots') && !databaseQueries.at(-1).select.includes('download_links')
-    && !databaseQueries.at(-1).select.split(',').includes('description'));
+    && databaseQueries.at(-1).select.split(',').includes('description'));
   await new Promise((resolve) => setTimeout(resolve, 25));
   const readsAfterCatalogueMiss = databaseReads;
   const catalogueHit = await get('/api/catalogue');
@@ -173,6 +177,7 @@ try {
   assert.equal(detailResponse.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
   const detailBody = await detailResponse.json();
   assert.equal(detailBody.id, detailHack.id);
+  assert.equal(detailBody.description, detailHack.description, 'Detail API retains the full description');
   assert('screenshots' in detailBody && 'features' in detailBody && 'download_links' in detailBody);
   assert.equal(databaseReads, readsBeforeDetail + 1, 'Detail cache miss performs one targeted Supabase query');
   assert.equal(databaseQueries.at(-1).id, `eq.${detailHack.id}`);
@@ -216,6 +221,9 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
+    if (route === '/hacks' || route.startsWith('/hacks/')) {
+      assert(!html.includes('No description available.'), `Cards retain descriptions in ${route}`);
+    }
   }
   // Check representative Worker routes without issuing a live detail query for
   // every generated hack page in the local integration run.
