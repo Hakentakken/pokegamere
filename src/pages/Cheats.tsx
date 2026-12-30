@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import PageWrapper from "../components/PageWrapper";
 import PageHero from "../components/PageHero";
@@ -8,6 +8,7 @@ import PubFutureAd from "../components/PubFutureAd";
 import { catalogueStatic, type Cheat } from "../lib/catalogueStatic";
 import { DUR, EASE, stagger } from "../lib/motion";
 import { useSeo } from "../lib/seo";
+import { CheatsContext } from "../lib/cheats";
 
 const needsParameters = (code: string) => /\[[^\]]+\]/.test(code);
 
@@ -17,11 +18,12 @@ export default function Cheats() {
     description: "Search any game, copy a cheat code, and jump straight back into the action.",
     canonicalPath: "/cheats",
   });
-  const [cheats, setCheats] = useState<Cheat[]>([]);
+  const initialCheats = useContext(CheatsContext);
+  const [cheats, setCheats] = useState<Cheat[]>(initialCheats ?? []);
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialCheats === null);
 
   const fetchCheats = async () => {
     try {
@@ -35,8 +37,9 @@ export default function Cheats() {
   };
 
   useEffect(() => {
+    if (initialCheats !== null) return;
     void fetchCheats();
-  }, []);
+  }, [initialCheats]);
 
   const filtered = cheats.filter(
     (c) =>
@@ -55,7 +58,7 @@ export default function Cheats() {
   };
 
   return (
-    <PageWrapper>
+    <PageWrapper animateEntrance={initialCheats === null}>
       <PageHero
         eyebrow="Code vault"
         title="Cheat Codes"
@@ -118,7 +121,7 @@ export default function Cheats() {
             {filtered.map((c, i) => (
               <motion.article
                 key={c.id}
-                initial={{ opacity: 0, y: 20 }}
+                initial={initialCheats !== null ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: DUR.component, delay: stagger(i, 0.06), ease: EASE.out }}
                 className="group glass edge-lit relative rounded-2xl p-5 transition-[border-color,transform] duration-500 ease-cinematic hover:-translate-y-1 hover:border-white/20"

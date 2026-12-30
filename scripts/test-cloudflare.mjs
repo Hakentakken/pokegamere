@@ -7,6 +7,25 @@ import { readFile } from 'node:fs/promises';
 
 const catalogue = { hacks: JSON.parse(await readFile('server-dist/cloudflare-catalogue.json', 'utf8')) };
 const snapshots = JSON.parse(await readFile('server-dist/cloudflare-snapshots.json', 'utf8'));
+const cheats = JSON.parse(await readFile('public/data/cheats/index.json', 'utf8'));
+function assertCheatsHtml(html) {
+  const embedded = html.match(/<script id="pokesmith-cheats" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
+  assert(embedded, 'Cheats include initial data for matching browser hydration');
+  assert.deepEqual(JSON.parse(embedded), cheats);
+  const visible = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+  const escape = value => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[c]);
+  const titles = [...visible.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map(match => match[1]);
+  const codes = [...visible.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/g)].map(match => match[1]);
+  assert.equal(codes.length, cheats.length, 'Every cheat has a code block in the initial HTML');
+  for (const cheat of cheats) {
+    assert(titles.includes(escape(cheat.title)), `Server-rendered cheat title: ${cheat.title}`);
+    assert(codes.some(code => code === escape(cheat.code) || code === `\n${escape(cheat.code)}`), `Server-rendered code: ${cheat.title}`);
+  }
+  assert(!visible.includes('Cheats Coming Soon...'));
+  for (const article of visible.matchAll(/<article\b[^>]*>/g)) {
+    assert(!article[0].includes('opacity:0'), 'Server-rendered cheats are visible before JavaScript runs');
+  }
+}
 assert(Array.isArray(catalogue.hacks) && catalogue.hacks.length > 0, 'Static catalogue has hacks');
 const detailRoute = Object.keys(snapshots.pages).find((route) => route.startsWith('/hacks/'));
 assert(detailRoute, 'A hack detail snapshot was generated');
@@ -221,6 +240,8 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
+    if (route === '/cheats') assertCheatsHtml(html);
+    else assert(!html.includes('id="pokesmith-cheats"'), 'Cheat data is only embedded on its own route');
     if (route === '/hacks' || route.startsWith('/hacks/')) {
       assert(!html.includes('No description available.'), `Cards retain descriptions in ${route}`);
     }
@@ -232,6 +253,7 @@ try {
     const response = await get(route);
     const html = await response.text();
     assert.equal(response.status, 200, route);
+    if (route === '/cheats') assertCheatsHtml(html);
     assert.match(html, /<h1/);
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);

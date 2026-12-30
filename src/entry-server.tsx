@@ -4,6 +4,8 @@ import App from './App';
 import { CatalogueContext, catalogueIndex, type PublicHack } from './lib/catalogue';
 import { SeoContext, SITE_URL, type SeoOptions } from './lib/seo';
 import { findIdBySlug } from './lib/slug';
+import { CheatsContext } from './lib/cheats';
+import cheatsSnapshot from '../public/data/cheats/index.json';
 
 // This public credential is already exposed to browsers and remains governed
 // by RLS. It is used for public catalogue reads, never as an admin secret.
@@ -17,6 +19,7 @@ export const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, 
 
 export function render(url: string, catalogue: PublicHack[] | null) {
   const path = new URL(url, SITE_URL).pathname;
+  const cheats = path.replace(/\/+$/, '') === '/cheats' ? cheatsSnapshot : null;
   const rows = catalogue || [];
   const index = catalogueIndex(rows);
   const detail = path.match(/^\/(hacks|hack)\/([^/]+)\/?$/);
@@ -34,7 +37,9 @@ export function render(url: string, catalogue: PublicHack[] | null) {
   const html = renderToString(
     <SeoContext.Provider value={seo}>
       <CatalogueContext.Provider value={catalogue}>
-        <StaticRouter location={url}><App /></StaticRouter>
+        <CheatsContext.Provider value={cheats}>
+          <StaticRouter location={url}><App /></StaticRouter>
+        </CheatsContext.Provider>
       </CatalogueContext.Provider>
     </SeoContext.Provider>,
   );
@@ -60,6 +65,7 @@ export function render(url: string, catalogue: PublicHack[] | null) {
     <meta name="twitter:description" content="${escapeHtml(meta.description || '')}">
     ${meta.image ? `<meta property="og:image" content="${escapeHtml(meta.image)}"><meta name="twitter:image" content="${escapeHtml(meta.image)}">` : ''}
     ${meta.image && meta.imageAlt ? `<meta property="og:image:alt" content="${escapeHtml(meta.imageAlt)}"><meta name="twitter:image:alt" content="${escapeHtml(meta.imageAlt)}">` : ''}
-    ${meta.jsonLd ? `<script id="pokesmith-jsonld" type="application/ld+json">${safeJson(meta.jsonLd)}</script>` : ''}`;
+    ${meta.jsonLd ? `<script id="pokesmith-jsonld" type="application/ld+json">${safeJson(meta.jsonLd)}</script>` : ''}
+    ${cheats !== null ? `<script id="pokesmith-cheats" type="application/json">${safeJson(cheats)}</script>` : ''}`;
   return { status, html, head, data: safeJson(catalogue) };
 }
