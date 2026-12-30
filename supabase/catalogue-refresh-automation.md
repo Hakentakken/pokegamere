@@ -4,6 +4,10 @@ The catalogue is served from a bundled snapshot. The Worker does not make public
 
 The workflow never runs `npm run db:lockdown`; that command performs database DDL and is not part of routine refreshes. `npm run deploy:cloudflare:refresh` now does only the live export, build, checks, and deployment.
 
+The export also includes hack content timestamps and published Top 5/10 route metadata. Apply `add-hack-content-dates.sql` once before deploying the exporter that selects `hacks.updated_at`. Its trigger advances that date only for changes to content fields, not ratings or unchanged saves. Historical edit times were not recorded; existing rows use `created_at` as their initial baseline. `test-hack-content-dates.sql` checks this behavior using temporary rows and rolls back all test work.
+
+`/sitemap.xml` includes `/top-5-10` and reads the published list routes on each request, so publication, unpublication, deletion, and slug edits appear without rebuilding. The exported sitemap is retained as a fallback during database outages and refreshed by this workflow. Hack sitemap `lastmod` uses the content timestamp, never the export timestamp.
+
 ## Required repository secrets
 
 In GitHub, open **Settings → Secrets and variables → Actions → Repository secrets** and add:

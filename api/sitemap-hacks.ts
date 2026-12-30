@@ -16,7 +16,7 @@ export default async function handler(req: unknown, res: ApiResponse): Promise<v
   void req
   const SITE_URL = 'https://www.pokesmith.com'
   try {
-    const hacks = await fetchCatalogue('id,title,created_at', { snapshotOnly: true })
+    const hacks = await fetchCatalogue('id,title,created_at,updated_at', { snapshotOnly: true })
 
     const index = buildSlugIndex(
       (hacks || []).map((h) => ({
@@ -30,8 +30,8 @@ export default async function handler(req: unknown, res: ApiResponse): Promise<v
       .map((h) => {
         const slug = index.get(String(h.id))
         if (!slug) return null
-        const lastmod = h.created_at && Number.isFinite(Date.parse(h.created_at))
-          ? new Date(h.created_at).toISOString().slice(0, 10)
+        const lastmod = (h.updated_at || h.created_at) && Number.isFinite(Date.parse(h.updated_at || h.created_at))
+          ? new Date(h.updated_at || h.created_at).toISOString().slice(0, 10)
           : null
         return (
           '  <url><loc>' +

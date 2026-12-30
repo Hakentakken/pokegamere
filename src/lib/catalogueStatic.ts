@@ -6,6 +6,7 @@ import { withCreatorHostedMedia } from "./catalogueMedia";
 export type HackCard = {
   id: string;
   created_at: string;
+  updated_at?: string;
   title: string;
   author: string;
   base_game: string;
@@ -18,6 +19,8 @@ export type HackCard = {
 
 export type HackDetail = {
   id: string;
+  created_at?: string;
+  updated_at?: string;
   title: string;
   description: string;
   download_link: string;

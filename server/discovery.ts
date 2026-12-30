@@ -20,7 +20,7 @@ export function renderFeed(games: FeedGame[]) {
       `<guid isPermaLink="false">pokesmith:game:${xml(String(game.id))}</guid>` +
       `<description>${xml(game.description || '')}</description>${published}</item>`;
   });
-  // No fabricated update dates: the schema currently only records created_at.
+  // RSS pubDate stays the original publication date, not the latest edit time.
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
 <title>PokeSmith game catalogue</title><link>${SITE_ORIGIN}/hacks</link>

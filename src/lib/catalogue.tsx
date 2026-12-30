@@ -5,6 +5,7 @@ import type { DownloadLinkOption } from './downloadLinks';
 
 export type PublicHack = {
   id: string; title: string; created_at: string;
+  updated_at?: string;
   author: string; description: string; base_game: string; platform: string;
   status: string; rating: number; cover_image: string; download_link: string;
   download_links?: DownloadLinkOption[];

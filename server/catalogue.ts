@@ -5,11 +5,11 @@ import type { PublicHack } from '../src/lib/catalogue';
 
 // Fetch descriptions for cards, then return summaries to listing and SSR clients.
 // Description search and detail reads retain the full copy.
-export const HACK_LISTING_FIELDS = 'id,title,created_at,author,base_game,platform,status,rating,cover_image,description';
+export const HACK_LISTING_FIELDS = 'id,title,created_at,updated_at,author,base_game,platform,status,rating,cover_image,description';
 export const HACK_FIELDS = HACK_LISTING_FIELDS;
-export const HACK_DETAIL_FIELDS = 'id,created_at,title,author,description,base_game,platform,status,rating,cover_image,download_link,download_links,screenshots,features';
+export const HACK_DETAIL_FIELDS = 'id,created_at,updated_at,title,author,description,base_game,platform,status,rating,cover_image,download_link,download_links,screenshots,features';
 export const HACK_SEARCH_FIELDS = 'id,title,status,description';
-export const HACK_SITEMAP_FIELDS = 'id,title,created_at';
+export const HACK_SITEMAP_FIELDS = 'id,title,created_at,updated_at';
 export const HACK_FEED_FIELDS = 'id,title,description,created_at';
 export type CatalogueConfig = { origin?: string; key?: string; snapshotOnly?: boolean };
 const fallbackCatalogues = new WeakSet<PublicHack[]>();

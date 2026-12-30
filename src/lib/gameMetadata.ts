@@ -1,4 +1,5 @@
 import type { PublicHack } from './catalogue';
+import { hackDates } from './hackDates';
 import { normalizeImageUrl } from './imageUrl';
 import { SITE_URL, type SeoOptions } from './seo';
 
@@ -20,6 +21,7 @@ export function gameMetadata(game: PublicHack, slug: string | null): SeoOptions 
   const canonicalPath = slug ? `/hacks/${slug}` : undefined;
   const url = canonicalPath ? `${SITE_URL}${canonicalPath}` : undefined;
   const image = httpUrl(normalizeImageUrl(game.cover_image));
+  const dates = hackDates(game);
   return {
     title: `${game.title}${titlePlatform} — ${httpUrl(game.download_link) ? 'Download & Details' : 'Game Details'}`,
     description: summary || undefined,
@@ -35,6 +37,12 @@ export function gameMetadata(game: PublicHack, slug: string | null): SeoOptions 
         gamePlatform: game.platform || undefined,
         url, image,
       },
+      ...(url ? [{
+        '@context': 'https://schema.org', '@type': 'WebPage',
+        '@id': url, url, name: game.title,
+        datePublished: dates.added, dateModified: dates.updated,
+        mainEntity: { '@type': 'VideoGame', name: game.title, url },
+      }] : []),
       ...(url ? [{
         '@context': 'https://schema.org', '@type': 'BreadcrumbList',
         itemListElement: [

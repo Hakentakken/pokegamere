@@ -23,6 +23,7 @@ import {
   type CatalogueConfig,
 } from '../server/catalogue';
 import { FEED_URL, renderFeed } from '../server/discovery';
+import { fetchPublishedListRoutes, withPublishedListRoutes } from '../server/topListSitemap';
 import { buildSlugIndex, findIdBySlug } from '../src/lib/slug';
 import type { PublicHack } from '../src/lib/catalogue';
 import snapshots from '../server-dist/cloudflare-snapshots.json';
@@ -221,6 +222,7 @@ async function buildCatalogueResponse(config: CatalogueConfig): Promise<Response
   const hacks = rows.map((row) => ({
     id: row.id,
     created_at: row.created_at,
+    updated_at: row.updated_at,
     title: row.title,
     author: row.author,
     base_game: row.base_game,
@@ -582,6 +584,20 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       } });
     }, ctx);
   }
+  if (pathname === '/sitemap.xml') {
+    const asset = await env.ASSETS.fetch(new Request(new URL('/sitemap.xml', request.url)));
+    if (!asset.ok) throw new Error('Base sitemap unavailable.');
+    let xml = await asset.text();
+    try {
+      xml = withPublishedListRoutes(xml, await fetchPublishedListRoutes(config));
+    } catch (error) {
+      console.error('Published-list sitemap read failed; using the exported sitemap.', error instanceof Error ? error.message : 'unknown error');
+    }
+    return new Response(xml, { headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'no-store', 'Cloudflare-CDN-Cache-Control': 'no-store',
+    } });
+  }
   if (pathname === '/sitemap-hacks.xml' || pathname === '/api/sitemap-hacks') {
     const asset = await env.ASSETS.fetch(new Request(new URL('/sitemap-hacks.xml', request.url)));
     if (!asset.ok) return new Response('Sitemap unavailable.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
@@ -739,7 +755,7 @@ export default {
     // and mutation responses are never shared.
     const cacheable = ['GET', 'HEAD'].includes(request.method)
       && !(url.pathname === '/hacks' && url.search)
-      && !/^\/(admin|login|api|img)(\/|$)/.test(url.pathname) && url.pathname !== '/feed.xml';
+      && !/^\/(admin|login|api|img)(\/|$)/.test(url.pathname) && !['/feed.xml', '/sitemap.xml'].includes(url.pathname);
     // Old cached HTML must not refer to asset hashes from an earlier deployment.
     const cacheKey = pageCacheKey(url.pathname, env.DEPLOYMENT?.id || 'local');
     try {

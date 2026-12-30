@@ -108,7 +108,7 @@ async function fetchCatalogueFromDatabase() {
   const queryPath = path.join(root, ".wrangler", "catalogue-export.sql");
   const query = `select jsonb_build_object(
     'hacks', coalesce((select jsonb_agg(to_jsonb(h) order by h.created_at desc, h.id asc) from (
-      select id, created_at, title, author, base_game, platform, status, rating, cover_image, description,
+      select id, created_at, updated_at, title, author, base_game, platform, status, rating, cover_image, description,
         download_link, download_links, screenshots, features from public.hacks
     ) h), '[]'::jsonb),
     'cheats', coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at desc, c.id asc) from (
@@ -116,7 +116,10 @@ async function fetchCatalogueFromDatabase() {
     ) c), '[]'::jsonb),
     'emulators', coalesce((select jsonb_agg(to_jsonb(e) order by e.created_at desc, e.id asc) from (
       select id, created_at, name, platform, description from public.emulators
-    ) e), '[]'::jsonb)
+    ) e), '[]'::jsonb),
+    'topLists', coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at desc, t.id asc) from (
+      select id, slug, created_at, updated_at, is_published from public.top_lists where is_published = true
+    ) t), '[]'::jsonb)
   ) as catalogue;`;
   await mkdir(path.dirname(queryPath), { recursive: true });
   await writeFile(queryPath, query, "utf8");
@@ -139,7 +142,7 @@ async function fetchCatalogueFromDatabase() {
     const rawRow = Array.isArray(result) ? result[0] : (Array.isArray(result?.rows) ? result.rows[0] : result);
     const rawCatalogue = rawRow?.catalogue;
     const catalogue = typeof rawCatalogue === "string" ? JSON.parse(rawCatalogue) : rawCatalogue;
-    if (!catalogue || !Array.isArray(catalogue.hacks) || !Array.isArray(catalogue.cheats) || !Array.isArray(catalogue.emulators)) {
+    if (!catalogue || !Array.isArray(catalogue.hacks) || !Array.isArray(catalogue.cheats) || !Array.isArray(catalogue.emulators) || !Array.isArray(catalogue.topLists)) {
       const shape = Array.isArray(result)
         ? `array(${result.length})`
         : `keys=[${Object.keys(result || {}).join(",")}]`;
@@ -329,7 +332,7 @@ async function main() {
     );
     return;
   }
-  const { hacks, cheats, emulators } = liveCatalogue;
+  const { hacks, cheats, emulators, topLists } = liveCatalogue;
 
   if (hacks.length === 0) throw new Error("Supabase returned 0 hacks; refusing to replace the existing export.");
   if (hacks.length < MIN_EXPECTED_HACKS) {
@@ -363,11 +366,13 @@ async function main() {
   }
   const catalogue = {
     updatedAt: new Date().toISOString(),
+    topLists,
     counts: { hacks: hacks.length, cheats: cheats.length, emulators: emulators.length },
     categories: Object.fromEntries([...categories.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))),
     hacks: hacks.map((hack) => ({
       id: String(hack.id),
       created_at: safeName(hack.created_at),
+      updated_at: safeName(hack.updated_at || hack.created_at),
       title: safeName(hack.title),
       author: safeName(hack.author),
       base_game: safeName(hack.base_game),
@@ -388,6 +393,8 @@ async function main() {
     for (const hack of hacks) {
       await writeJson(stagedDir, `hacks/${hack.id}.json`, {
         id: String(hack.id),
+        created_at: safeName(hack.created_at),
+        updated_at: safeName(hack.updated_at || hack.created_at),
         title: safeName(hack.title),
         description: safeName(hack.description),
         download_link: safeName(hack.download_link),

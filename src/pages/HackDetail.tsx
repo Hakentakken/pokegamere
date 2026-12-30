@@ -16,6 +16,7 @@ import { useCatalogue, catalogueIndex, type PublicHack } from "../lib/catalogue"
 import { findIdBySlug } from "../lib/slug";
 import { useSeo } from "../lib/seo";
 import { gameMetadata } from "../lib/gameMetadata";
+import { hackDates, formatHackDate } from "../lib/hackDates";
 import { parseDownloadLinks } from "../lib/downloadLinks";
 // unlockOnDownload removed;
 
@@ -165,10 +166,15 @@ export default function HackDetail() {
   const screenshots = parseImageList(hack.screenshots);
   const features = parseTextList(hack.features);
   const downloadLinks = parseDownloadLinks(hack.download_links, hack.download_link);
+  const dates = hackDates(hack);
 
   return (
     <PageWrapper animateEntrance={false}>
       <DetailHero hack={hack} />
+      <dl className="shell flex flex-wrap gap-x-8 gap-y-2 pb-8 text-sm text-neutral-400">
+        <div className="flex gap-2"><dt>Added</dt><dd>{dates.added ? <time dateTime={dates.added}>{formatHackDate(dates.added)}</time> : 'Not recorded'}</dd></div>
+        <div className="flex gap-2"><dt>Last updated</dt><dd>{dates.updated ? <time dateTime={dates.updated}>{formatHackDate(dates.updated)}</time> : 'Not recorded'}</dd></div>
+      </dl>
 
       {/* SCREENSHOTS */}
       <section id="screenshots" className="scroll-mt-24 relative border-t border-white/10">

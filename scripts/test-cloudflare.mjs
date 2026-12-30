@@ -44,6 +44,11 @@ for (const [route, asset] of Object.entries(snapshots.pages)) {
   if (row) detailsById.set(row.id, row);
 }
 let liveCatalogue = catalogue.hacks.map((hack) => ({ ...hack, ...detailsById.get(hack.id) }));
+let liveTopLists = [
+  { id: 'published', slug: 'published-ranking', is_published: true, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-02-01T00:00:00Z' },
+  { id: 'draft', slug: 'draft-ranking', is_published: false },
+];
+let topListsUnavailable = false;
 
 let databaseReads = 0;
 let storageReads = 0;
@@ -52,6 +57,14 @@ let databaseUnavailable = false;
 const databaseQueries = [];
 const database = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/rest/v1/top_lists') {
+    if (topListsUnavailable) { res.writeHead(503); return res.end(); }
+    assert.equal(url.searchParams.get('is_published'), 'eq.true');
+    const offset = Number(url.searchParams.get('offset'));
+    const limit = Number(url.searchParams.get('limit'));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(liveTopLists.filter(row => row.is_published).slice(offset, offset + limit)));
+  }
   if (url.pathname === '/auth/v1/user') {
     authUserReads++;
     const token = req.headers.authorization;
@@ -149,6 +162,26 @@ try {
   const sitemapText = await sitemap.text();
   assert.equal([...sitemapText.matchAll(/<loc>/g)].length, catalogue.hacks.length);
   assert(sitemapText.includes(detailRoute));
+  const siteMap = await get('/sitemap.xml');
+  assert.equal(siteMap.status, 200);
+  assert.equal(siteMap.headers.get('Cache-Control'), 'no-store');
+  const siteXml = await siteMap.text();
+  assert(siteXml.includes('<loc>https://www.pokesmith.com/top-5-10</loc>'));
+  assert(siteXml.includes('/top-5-10/published-ranking</loc>'));
+  assert(!siteXml.includes('draft-ranking'));
+  liveTopLists[0].is_published = false;
+  liveTopLists[1].is_published = true;
+  const republishedXml = await (await get('/sitemap.xml')).text();
+  assert(!republishedXml.includes('published-ranking'));
+  assert(republishedXml.includes('/top-5-10/draft-ranking</loc>'), 'Publishing appears without a rebuild or cache purge');
+  liveTopLists = Array.from({ length: 501 }, (_, i) => ({ id: String(i), slug: `ranking-${i}`, is_published: true }));
+  const pagedXml = await (await get('/sitemap.xml')).text();
+  assert.equal([...pagedXml.matchAll(/\/top-5-10\/ranking-/g)].length, 501, 'All published lists are paginated');
+  topListsUnavailable = true;
+  const fallbackSiteMap = await get('/sitemap.xml');
+  assert.equal(fallbackSiteMap.status, 200);
+  assert.equal(await fallbackSiteMap.text(), await readFile('public/sitemap.xml', 'utf8'), 'Upstream outage retains the exported sitemap');
+  topListsUnavailable = false;
 
   const feed = await get('/feed.xml');
   assert.equal(feed.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600');
@@ -244,6 +277,18 @@ try {
     else assert(!html.includes('id="pokesmith-cheats"'), 'Cheat data is only embedded on its own route');
     if (route === '/hacks' || route.startsWith('/hacks/')) {
       assert(!html.includes('No description available.'), `Cards retain descriptions in ${route}`);
+    }
+    if (route.startsWith('/hacks/')) {
+      const data = JSON.parse(html.match(/<script id="pokesmith-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+      const hack = data.find(row => row.detail_loaded);
+      const added = new Date(hack.created_at).toISOString();
+      const updated = new Date(hack.updated_at).toISOString();
+      assert(html.includes(`<dt>Added</dt><dd><time dateTime="${added}"`), `Visible Added date: ${route}`);
+      assert(html.includes(`<dt>Last updated</dt><dd><time dateTime="${updated}"`), `Visible updated date: ${route}`);
+      const structured = JSON.parse(html.match(/<script id="pokesmith-jsonld" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+      const page = structured.find(item => item['@type'] === 'WebPage');
+      assert.equal(page.datePublished, added);
+      assert.equal(page.dateModified, updated);
     }
   }
   // Check representative Worker routes without issuing a live detail query for

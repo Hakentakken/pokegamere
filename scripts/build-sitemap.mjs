@@ -58,14 +58,14 @@ function xmlEscape(value) {
 }
 
 const staticRoutes = [
-  '/', '/hacks', '/cheats', '/emulators', '/editorial', '/guides', '/qa',
+  '/', '/hacks', '/top-5-10', '/cheats', '/emulators', '/editorial', '/guides', '/qa',
   '/about', '/privacy', '/terms', '/contact',
 ]
 const index = buildSlugIndex(hacks)
 const hackRoutes = hacks.map((hack) => ({
   loc: `/hacks/${index.get(String(hack.id))}`,
-  lastmod: hack.created_at && Number.isFinite(Date.parse(hack.created_at))
-    ? new Date(hack.created_at).toISOString().slice(0, 10)
+  lastmod: (hack.updated_at || hack.created_at) && Number.isFinite(Date.parse(hack.updated_at || hack.created_at))
+    ? new Date(hack.updated_at || hack.created_at).toISOString().slice(0, 10)
     : undefined,
 }))
 
@@ -77,7 +77,12 @@ function writeSitemap(routes, filename) {
   writeFileSync(path.join(root, 'public', filename), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`)
 }
 
-writeSitemap(staticRoutes.map((loc) => ({ loc })), 'sitemap.xml')
+const listRoutes = (catalogue.topLists || []).filter(list => list.is_published === true && list.slug).map(list => ({
+  loc: `/top-5-10/${encodeURIComponent(list.slug)}`,
+  lastmod: Number.isFinite(Date.parse(list.updated_at || list.created_at))
+    ? new Date(list.updated_at || list.created_at).toISOString() : undefined,
+}))
+writeSitemap([...staticRoutes.map((loc) => ({ loc })), ...listRoutes], 'sitemap.xml')
 writeSitemap(hackRoutes, 'sitemap-hacks.xml')
-console.log(`Wrote public/sitemap.xml (${staticRoutes.length} routes).`)
+console.log(`Wrote public/sitemap.xml (${staticRoutes.length} static routes and ${listRoutes.length} published lists).`)
 console.log(`Wrote public/sitemap-hacks.xml (${hackRoutes.length} routes).`)
