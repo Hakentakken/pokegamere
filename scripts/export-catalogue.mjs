@@ -4,6 +4,7 @@ import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } fr
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { describeCliError } from "./lib/cli-error.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -149,8 +150,7 @@ async function fetchCatalogueFromDatabase() {
     }
     return catalogue;
   } catch (error) {
-    const detail = error && typeof error === "object" && "stderr" in error ? String(error.stderr) : String(error);
-    throw new Error(`Could not export with the Supabase CLI. Confirm it is installed and logged in with database_read access. ${detail.slice(-1200)}`);
+    throw new Error(`Could not export with the Supabase CLI. ${describeCliError(error)}`);
   } finally {
     await rm(queryPath, { force: true });
   }
