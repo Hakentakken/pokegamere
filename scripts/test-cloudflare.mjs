@@ -303,14 +303,13 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
-    assert.equal(response.headers.get('Cache-Control'), route === '/' ? 'public, max-age=0, must-revalidate' : 'public, max-age=0, s-maxage=3600', route);
+    const staticPage = route === '/' || route.startsWith('/hacks/');
+    assert.equal(response.headers.get('Cache-Control'), staticPage ? 'public, max-age=0, must-revalidate' : 'public, max-age=0, s-maxage=3600', route);
     assert.equal(response.headers.get('X-Frame-Options'), 'DENY', route);
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', route);
     assert.equal(response.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin', route);
     assert.equal(response.headers.get('Strict-Transport-Security'), 'max-age=31536000', route);
-    if (!route.startsWith('/hacks/')) {
-      assert.equal(html, await readFile(`dist${snapshots.pages[route]}`, 'utf8'), `Matches its static snapshot: ${route}`);
-    }
+    assert.equal(html, await readFile(`dist${snapshots.pages[route]}`, 'utf8'), `Matches its static snapshot: ${route}`);
   }
 
   const legacy = await get('/hack/' + detailHack.id);
@@ -424,7 +423,7 @@ try {
 
   const indexedRouteDuringCatalogueGap = await get(detailRoute);
   assert.equal(indexedRouteDuringCatalogueGap.status, 200, 'A prerendered indexed detail route stays reachable when the live catalogue temporarily omits it');
-  assert.equal(indexedRouteDuringCatalogueGap.headers.get('X-PokeSmith-Snapshot-Fallback'), '1');
+  assert.equal(indexedRouteDuringCatalogueGap.headers.get('Cache-Control'), 'public, max-age=0, must-revalidate');
   assert((await indexedRouteDuringCatalogueGap.text()).includes(detailHack.title));
   liveCatalogue.push({ ...catalogue.hacks.find((row) => row.id === mutationHackId), ...detailsById.get(mutationHackId) });
   const restorePurge = await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: JSON.stringify({ hackId: mutationHackId, slugs: [oldSlug] }) });

@@ -24,6 +24,7 @@ try {
   const template = (await readFile('dist/index.html', 'utf8')).replace(/<title>[\s\S]*?<\/title>/, '')
     .replace(/<meta\s+name="description"[\s\S]*?\/>/, '');
   const pages = {};
+  const detailRewrites = [];
   await mkdir('dist/_render', { recursive: true });
   for (const [i, route] of routes.entries()) {
     let data = route === '/' || route.startsWith('/hacks') ? rows : null;
@@ -43,17 +44,20 @@ try {
     }
     const result = render(route, data);
     if (result.status !== 200 || result.location) throw new Error(`Cannot pre-render ${route}`);
-    // Asset rewrites only accept relative paths. Forward apex homepage visitors
+    // Asset rewrites only accept relative paths. Forward apex visitors
     // before hydration, retaining referral parameters and fragment links.
-    const canonicalHostScript = route === '/'
-      ? '<script>if(location.hostname==="pokesmith.com")location.replace("https://www.pokesmith.com/"+location.search+location.hash)</script>'
+    const canonicalHostScript = route === '/' || detailRoute
+      ? '<script>if(location.hostname==="pokesmith.com")location.replace("https://www.pokesmith.com"+location.pathname+location.search+location.hash)</script>'
       : '';
     const html = template.replace('<head>', '<head>' + canonicalHostScript).replace('</head>', `${result.head}</head>`)
       .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
     const asset = route === '/' ? '/_render/home.html' : `/_render/${i}.html`;
     await writeFile('dist' + asset, html);
     pages[route] = asset;
+    if (detailRoute) detailRewrites.push(`${route} ${asset} 200`);
   }
+  const baseRewrites = await readFile('public/_redirects', 'utf8');
+  await writeFile('dist/_redirects', [baseRewrites.trimEnd(), ...detailRewrites, ''].join('\n'));
   await writeFile('server-dist/cloudflare-snapshots.json', JSON.stringify({ generatedAt: new Date().toISOString(), catalogueHash, pages }));
   // Local integration fixtures only; never uploaded as a public asset.
   await writeFile('server-dist/cloudflare-catalogue.json', JSON.stringify(rows));
