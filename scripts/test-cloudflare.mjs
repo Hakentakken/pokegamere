@@ -303,7 +303,7 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
-    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=3600', route);
+    assert.equal(response.headers.get('Cache-Control'), route === '/' ? 'public, max-age=0, must-revalidate' : 'public, max-age=0, s-maxage=3600', route);
     assert.equal(response.headers.get('X-Frame-Options'), 'DENY', route);
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', route);
     assert.equal(response.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin', route);
@@ -314,6 +314,10 @@ try {
   }
 
   const legacy = await get('/hack/' + detailHack.id);
+  const campaignHome = await get('/?utm_source=youtube');
+  assert.equal(campaignHome.status, 200);
+  assert.equal(campaignHome.headers.get('Cache-Control'), 'public, max-age=0, must-revalidate');
+  assert.equal(await campaignHome.text(), await readFile(`dist${snapshots.pages['/']}`, 'utf8'));
   assert.equal(legacy.status, 301);
   assert.equal(legacy.headers.get('Location'), detailRoute);
   assert.equal((await get('/index.html')).status, 301);
@@ -357,7 +361,7 @@ try {
   const index = await readFile('dist/index.html', 'utf8');
   const script = index.match(/src="(\/assets\/[^" ]+\.js)"/)?.[1];
   assert(script, 'Built browser script exists');
-  for (const route of ['/robots.txt', '/sitemap.xml', '/ads.txt', '/logo.jpeg', script]) {
+  for (const route of ['/favicon.ico', '/robots.txt', '/sitemap.xml', '/ads.txt', '/logo.jpeg', script]) {
     const response = await get(route);
     assert.equal(response.status, 200, route);
     assert(!response.headers.get('Content-Type')?.includes('text/html'), route);

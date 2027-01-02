@@ -45,7 +45,7 @@ try {
     if (result.status !== 200 || result.location) throw new Error(`Cannot pre-render ${route}`);
     const html = template.replace('</head>', `${result.head}</head>`)
       .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
-    const asset = `/_render/${i}.html`;
+    const asset = route === '/' ? '/_render/home.html' : `/_render/${i}.html`;
     await writeFile('dist' + asset, html);
     pages[route] = asset;
   }

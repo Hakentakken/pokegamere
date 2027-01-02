@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import PageWrapper from "../components/PageWrapper";
 import { useSeo } from "../lib/seo";
 import Marquee from "../components/Marquee";
@@ -26,7 +26,10 @@ const uploadTime = (value: string | null | undefined) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-function buildHomeData(rows: CatalogueCardRow[], stats: Stats = null): HomeData {
+function buildHomeData(rows: CatalogueCardRow[], stats: Stats = {
+  ...import.meta.env.POKESMITH_CATALOGUE_COUNTS,
+  hacks: rows.length,
+}): HomeData {
   const categoryCounts = new Map<string, number>();
   for (const hack of rows) {
     const family = baseGameFamily(hack.base_game);
@@ -71,7 +74,8 @@ export default function Home() {
       url: "https://www.pokesmith.com/",
     },
   });
-  const [homeData, setHomeData] = useState<HomeData | null>(() => initial ? buildHomeData(initial) : null);
+  const [fetchedHomeData, setFetchedHomeData] = useState<HomeData | null>(null);
+  const homeData = useMemo(() => initial ? buildHomeData(initial) : fetchedHomeData, [initial, fetchedHomeData]);
   const latestHacks = homeData?.latestHacks ?? [];
   const stats = homeData?.stats ?? null;
   const categories = homeData?.categories ?? [];
@@ -79,19 +83,19 @@ export default function Home() {
   const loading = homeData === null;
 
   useEffect(() => {
+    if (initial) return;
     let active = true;
     void catalogueStatic.getCatalogue()
       .then((catalogue) => {
         if (active) {
-          const hacks = initial || catalogue.hacks;
-          setHomeData(buildHomeData(hacks, { ...catalogue.counts, hacks: hacks.length }));
+          setFetchedHomeData(buildHomeData(catalogue.hacks, catalogue.counts));
         }
       })
       .catch((error: unknown) => {
         if (active) console.error(error);
       })
       .finally(() => {
-        if (active) setHomeData((current) => current ?? buildHomeData([]));
+        if (active) setFetchedHomeData((current) => current ?? buildHomeData([], null));
       });
     return () => { active = false; };
   }, [initial]);
