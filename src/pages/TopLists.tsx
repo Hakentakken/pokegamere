@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import PageWrapper from "../components/PageWrapper";
@@ -10,6 +10,7 @@ import { useSeo } from "../lib/seo";
 import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
 import {
   fetchPublishedTopLists,
+  PublishedRankingsContext,
   formatTopListDate,
   isMissingTopListsTableError,
   splitTopListItems,
@@ -35,14 +36,16 @@ export default function TopLists() {
     canonicalPath: "/top-5-10",
   });
 
-  const [lists, setLists] = useState<TopListRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initial = useContext(PublishedRankingsContext);
+  const [lists, setLists] = useState<TopListRecord[]>(initial ?? []);
+  const [loading, setLoading] = useState(initial === null);
   const [setupMissing, setSetupMissing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [query, setQuery] = useState("");
   const [filterKind, setFilterKind] = useState<FilterKind>("all");
 
   useEffect(() => {
+    if (initial !== null) return;
     let active = true;
     void fetchPublishedTopLists()
       .then((rows) => {
@@ -64,7 +67,7 @@ export default function TopLists() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initial]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();

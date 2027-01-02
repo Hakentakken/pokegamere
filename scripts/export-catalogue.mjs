@@ -118,7 +118,8 @@ async function fetchCatalogueFromDatabase() {
       select id, created_at, name, platform, description from public.emulators
     ) e), '[]'::jsonb),
     'topLists', coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at desc, t.id asc) from (
-      select id, slug, created_at, updated_at, is_published from public.top_lists where is_published = true
+      select id, slug, created_at, updated_at, is_published, title, description, cover_image, period_label, items
+      from public.top_lists where is_published = true
     ) t), '[]'::jsonb)
   ) as catalogue;`;
   await mkdir(path.dirname(queryPath), { recursive: true });
@@ -366,7 +367,9 @@ async function main() {
   }
   const catalogue = {
     updatedAt: new Date().toISOString(),
-    topLists,
+    topLists: topLists.map(({ id, slug, created_at, updated_at, is_published }) => ({
+      id, slug, created_at, updated_at, is_published,
+    })),
     counts: { hacks: hacks.length, cheats: cheats.length, emulators: emulators.length },
     categories: Object.fromEntries([...categories.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))),
     hacks: hacks.map((hack) => ({
@@ -386,6 +389,17 @@ async function main() {
 
   const stagedDir = await mkdtemp(path.join(publicDir, ".data-stage-"));
   try {
+    const { createServer } = await import("vite");
+    const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, logLevel: "error" });
+    try {
+      const { normalizeTopListRow } = await vite.ssrLoadModule("/src/lib/topListContent.ts");
+      if (topLists.some(row => row.is_published !== true || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug))) {
+        throw new Error("Invalid published ranking record; the previous snapshot remains active.");
+      }
+      await writeJson(stagedDir, "published-rankings.json", topLists.map(normalizeTopListRow));
+    } finally {
+      await vite.close();
+    }
     await writeJson(stagedDir, "catalogue.json", catalogue);
     await writeJson(stagedDir, "cheats/index.json", publicCheats);
     await writeJson(stagedDir, "emulators/index.json", publicEmulators);

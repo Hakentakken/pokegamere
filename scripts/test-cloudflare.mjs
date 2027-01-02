@@ -7,6 +7,16 @@ import { readFile } from 'node:fs/promises';
 
 const catalogue = { hacks: JSON.parse(await readFile('server-dist/cloudflare-catalogue.json', 'utf8')) };
 const snapshots = JSON.parse(await readFile('server-dist/cloudflare-snapshots.json', 'utf8'));
+const rankings = JSON.parse(await readFile('dist/data/published-rankings.json', 'utf8'));
+const rewrites = (await readFile('dist/_redirects', 'utf8')).trim().split(/\r?\n/);
+const publicPaths = new Set(['/', '/hacks', '/cheats', '/top-5-10',
+  ...Object.keys(snapshots.pages).filter(path => path.startsWith('/hacks/')),
+  ...rankings.map(list => {
+    assert.equal(list.is_published, true);
+    assert.match(list.slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    return '/top-5-10/' + list.slug;
+  })]);
+assert.deepEqual(new Set(rewrites), new Set([...publicPaths].map(path => `${path} ${snapshots.pages[path]} 200`)));
 const cheats = JSON.parse(await readFile('public/data/cheats/index.json', 'utf8'));
 function assertCheatsHtml(html) {
   const embedded = html.match(/<script id="pokesmith-cheats" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
@@ -303,7 +313,7 @@ try {
     assert(!html.includes('<div id="root"></div>'), route);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1, route);
     assert(html.includes(`href="https://www.pokesmith.com${route}"`), route);
-    const staticPage = route === '/' || route.startsWith('/hacks/');
+    const staticPage = ['/', '/hacks', '/cheats', '/top-5-10'].includes(route) || route.startsWith('/hacks/') || route.startsWith('/top-5-10/');
     assert.equal(response.headers.get('Cache-Control'), staticPage ? 'public, max-age=0, must-revalidate' : 'public, max-age=0, s-maxage=3600', route);
     assert.equal(response.headers.get('X-Frame-Options'), 'DENY', route);
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', route);
@@ -330,6 +340,7 @@ try {
   assert.equal((await get('/api/catalogue/%E0%A4%A')).status, 400, 'Malformed catalogue IDs return a client error');
   for (const route of ['/admin', '/login']) {
     const response = await get(route);
+    assert(response.headers.get('Content-Security-Policy').includes("script-src 'self'"));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.match(await response.text(), /noindex, nofollow/);
@@ -409,7 +420,7 @@ try {
   assert(updatedCatalogue.hacks.some((row) => row.id === mutationHackId && row.title === updateTitle));
   assert.equal(databaseReads, readsBeforeUpdatedCatalogue + 1, 'Update invalidation forces a fresh catalogue read');
   const updatedListingHtml = await get('/hacks');
-  assert((await updatedListingHtml.text()).includes(updateTitle), 'Invalidated listing HTML contains the updated title');
+  assert.equal(await updatedListingHtml.text(), await readFile(`dist${snapshots.pages['/hacks']}`, 'utf8'), 'Public listing updates atomically at publication');
 
   liveCatalogue = liveCatalogue.filter((row) => row.id !== mutationHackId);
   const deletePurge = await get(invalidationPath, { method: 'POST', headers: invalidationHeaders, body: JSON.stringify({ hackId: mutationHackId, slugs: [newSlug] }) });

@@ -6,6 +6,7 @@ import { SeoContext, SITE_URL, type SeoOptions } from './lib/seo';
 import { findIdBySlug } from './lib/slug';
 import { CheatsContext } from './lib/cheats';
 import cheatsSnapshot from '../public/data/cheats/index.json';
+import { PublishedRankingsContext, type TopListRecord } from './lib/topLists';
 
 // This public credential is already exposed to browsers and remains governed
 // by RLS. It is used for public catalogue reads, never as an admin secret.
@@ -17,7 +18,7 @@ export const publicBackend = {
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 export const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
-export function render(url: string, catalogue: PublicHack[] | null) {
+export function render(url: string, catalogue: PublicHack[] | null, rankings: TopListRecord[] | null = null) {
   const path = new URL(url, SITE_URL).pathname;
   const cheats = path.replace(/\/+$/, '') === '/cheats' ? cheatsSnapshot : null;
   const rows = catalogue || [];
@@ -38,7 +39,9 @@ export function render(url: string, catalogue: PublicHack[] | null) {
     <SeoContext.Provider value={seo}>
       <CatalogueContext.Provider value={catalogue}>
         <CheatsContext.Provider value={cheats}>
-          <StaticRouter location={url}><App /></StaticRouter>
+          <PublishedRankingsContext.Provider value={rankings}>
+            <StaticRouter location={url}><App /></StaticRouter>
+          </PublishedRankingsContext.Provider>
         </CheatsContext.Provider>
       </CatalogueContext.Provider>
     </SeoContext.Provider>,
@@ -66,6 +69,7 @@ export function render(url: string, catalogue: PublicHack[] | null) {
     ${meta.image ? `<meta property="og:image" content="${escapeHtml(meta.image)}"><meta name="twitter:image" content="${escapeHtml(meta.image)}">` : ''}
     ${meta.image && meta.imageAlt ? `<meta property="og:image:alt" content="${escapeHtml(meta.imageAlt)}"><meta name="twitter:image:alt" content="${escapeHtml(meta.imageAlt)}">` : ''}
     ${meta.jsonLd ? `<script id="pokesmith-jsonld" type="application/ld+json">${safeJson(meta.jsonLd)}</script>` : ''}
-    ${cheats !== null ? `<script id="pokesmith-cheats" type="application/json">${safeJson(cheats)}</script>` : ''}`;
+    ${cheats !== null ? `<script id="pokesmith-cheats" type="application/json">${safeJson(cheats)}</script>` : ''}
+    ${rankings !== null ? `<script id="pokesmith-rankings" type="application/json">${safeJson(rankings)}</script>` : ''}`;
   return { status, html, head, data: safeJson(catalogue) };
 }

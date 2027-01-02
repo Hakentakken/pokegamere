@@ -74,14 +74,23 @@ export default function Hacks() {
   const [hacks, setHacks] = useState<Hack[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchParams] = useSearchParams();
-  const [filter, setFilter] = useState(searchParams.get("base") || "All");
-  const [platformFilter, setPlatformFilter] = useState(searchParams.get("platform") || "all");
+  // Static HTML is shared by referral URLs. Apply URL filters after hydration.
+  const [filter, setFilter] = useState(import.meta.env.POKESMITH_STATIC_READS ? "All" : searchParams.get("base") || "All");
+  const [platformFilter, setPlatformFilter] = useState(import.meta.env.POKESMITH_STATIC_READS ? "all" : searchParams.get("platform") || "all");
   const [pagination, setPagination] = useState({ key: "", count: PAGE_SIZE });
   const [sort, setSort] = useState(() => {
+    if (import.meta.env.POKESMITH_STATIC_READS) return "name";
     const requested = searchParams.get("sort");
     return ["name", "rating", "date", "random"].includes(requested || "") ? requested! : "name";
   });
   const randomSeed = searchParams.get("seed") || "default";
+  useEffect(() => {
+    if (!import.meta.env.POKESMITH_STATIC_READS) return;
+    setFilter(searchParams.get("base") || "All");
+    setPlatformFilter(searchParams.get("platform") || "all");
+    const requested = searchParams.get("sort") || "name";
+    setSort(["name", "rating", "date", "random"].includes(requested) ? requested : "name");
+  }, [searchParams]);
   const [query, setQuery] = useState("");
   const [descriptionMatches, setDescriptionMatches] = useState<{ term: string; ids: Set<string> }>({
     term: "",

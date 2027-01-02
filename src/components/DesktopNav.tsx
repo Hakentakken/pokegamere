@@ -52,6 +52,7 @@ export default function DesktopNav({ user, theme, onToggleTheme }: Props) {
       {user ? (
         <NavLink
           to="/admin"
+          reloadDocument
           className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-1.5 text-[13px] font-semibold text-emerald-300 transition hover:bg-emerald-400/20"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -60,6 +61,7 @@ export default function DesktopNav({ user, theme, onToggleTheme }: Props) {
       ) : (
         <NavLink
           to="/login"
+          reloadDocument
           className="rounded-full bg-brand-500 px-5 py-1.5 text-[13px] font-semibold text-oncolor transition duration-300 hover:bg-brand-600 hover:shadow-glow-sm"
         >
           Login

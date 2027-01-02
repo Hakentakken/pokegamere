@@ -105,7 +105,7 @@ export async function getCatalogue(): Promise<CatalogueData> {
     throw new Error("The Cloudflare catalogue is temporarily unavailable; retry shortly.");
   }
   try {
-    const data = await fetchJson<CatalogueData>("/api/catalogue");
+    const data = await fetchJson<CatalogueData>(import.meta.env.POKESMITH_STATIC_READS ? "/data/catalogue.json" : "/api/catalogue");
     if (!hasCatalogueShape(data)) {
       throw new Error("Cloudflare catalogue data has an invalid shape.");
     }
@@ -116,6 +116,11 @@ export async function getCatalogue(): Promise<CatalogueData> {
     }
     return data;
   } catch (apiError) {
+    if (import.meta.env.POKESMITH_STATIC_READS) {
+      if (generation === catalogueGeneration) catalogueRetryAt = Date.now() + 30_000;
+      if (lastGood && Date.now() - lastGoodAt < MAX_STALE_MS) return lastGood;
+      throw apiError;
+    }
     // Local static previews do not run the Cloudflare Worker, and a Worker/API
     // outage should not block public detail pages when the bundled snapshot is
     // available. `/data/catalogue.json` is a public static asset, so this
@@ -163,7 +168,11 @@ export async function getHackDetail(id: string): Promise<HackDetail | null> {
   }
   const generation = catalogueGeneration;
   try {
-    const data = await fetchJson<HackDetail>(`/api/catalogue/${encodeURIComponent(id)}`);
+    const path = import.meta.env.POKESMITH_STATIC_READS
+      ? `/data/hacks/${encodeURIComponent(id)}.json`
+      : `/api/catalogue/${encodeURIComponent(id)}`;
+    const data = await fetchJson<HackDetail>(path);
+    if (data.id !== id) throw new Error("Unexpected catalogue detail ID.");
     const detail = withReviewedContent(withCreatorHostedMedia(data));
     if (generation === catalogueGeneration) {
       detailCache.set(id, { value: detail, fetchedAt: Date.now() });
@@ -177,6 +186,10 @@ export async function getHackDetail(id: string): Promise<HackDetail | null> {
     if (generation === catalogueGeneration && cached && Date.now() - cached.fetchedAt < MAX_STALE_MS) {
       console.warn("Cloudflare hack detail unavailable; using the last in-memory public detail.", requestError);
       return cached.value;
+    }
+    if (import.meta.env.POKESMITH_STATIC_READS) {
+      if (requestError instanceof Error && requestError.message.includes("HTTP 404")) return null;
+      throw requestError;
     }
     try {
       const staticDetail = await fetchJson<HackDetail>(`/data/hacks/${encodeURIComponent(id)}.json`);
@@ -206,7 +219,9 @@ export async function searchDescriptionIds(query: string): Promise<string[]> {
 
   let cache = descriptionIndexCache;
   if (!cache || Date.now() - cache.fetchedAt >= DESCRIPTION_INDEX_TTL_MS) {
-    const response = await fetchJson<DescriptionIndexRow[]>("/api/catalogue/search-index");
+    const response = import.meta.env.POKESMITH_STATIC_READS
+      ? (await getHackCards()).map(row => ({ id: row.id, normalizedDescription: normalizeSearch(row.description || "") }))
+      : await fetchJson<DescriptionIndexRow[]>("/api/catalogue/search-index");
     if (!Array.isArray(response) || response.some((row) =>
       !row || typeof row.id !== "string" || typeof row.normalizedDescription !== "string")) {
       throw new Error("Cloudflare returned an invalid description search index.");

@@ -612,6 +612,9 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
   }
   const snapshot = snapshotPages[pathname]
     || normalizedSnapshotPages.get(pathname.replace(/\/+$/, '').toLowerCase());
+  if (config.snapshotOnly && pathname.startsWith('/top-5-10/') && !snapshot) {
+    return new Response('Ranking not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
   if (config.snapshotOnly && snapshot && !(pathname === '/hacks' && url.search)) {
     const snapshotGeneratedAt = Date.parse(getCatalogueSnapshotUpdatedAt());
     if (!Number.isFinite(snapshotGeneratedAt) || Date.now() - snapshotGeneratedAt > MAX_STALE_SNAPSHOT_MS) {
@@ -700,8 +703,8 @@ async function dynamicResponse(request: Request, config: CatalogueConfig, env: E
       .replace(/<title>[\s\S]*?<\/title>/, '<title>Game details temporarily unavailable | PokéSmith</title>')
       .replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex, follow">')
     : resultHead;
-  const html = htmlTemplate.replace('</head>', `${responseHead}</head>`)
-    .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
+  const html = htmlTemplate.replace('</head>', () => `${responseHead}</head>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
   return new Response(html, { status: responseStatus, headers: {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': responseStatus === 200
@@ -762,7 +765,7 @@ export default {
       const response = cacheable
         ? await cachedPublicResponse(cacheKey, () => dynamicResponse(request, config, env, ctx), ctx)
         : await dynamicResponse(request, config, env, ctx);
-      return withSecurityHeaders(request.method === 'HEAD' ? new Response(null, response) : response);
+      return withSecurityHeaders(request.method === 'HEAD' ? new Response(null, response) : response, /^\/(admin|login)(\/|$)/i.test(url.pathname));
     } catch (error) {
       console.error('Request unavailable:', error instanceof Error ? error.message : 'unknown error');
       return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : 'PokeSmith is temporarily unavailable. Please try again shortly.', {
@@ -772,7 +775,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-function withSecurityHeaders(response: Response) {
+function withSecurityHeaders(response: Response, privatePage = false) {
   const headers = new Headers(response.headers);
   // Prevent Cloudflare's outer edge cache from serving stale HTML whose
   // hashed /assets/* URLs belong to an earlier Worker deployment. HTML is
@@ -781,7 +784,9 @@ function withSecurityHeaders(response: Response) {
   if (contentType.toLowerCase().startsWith('text/html')) {
     headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
   }
-  headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+  headers.set('Content-Security-Policy', privatePage
+    ? "frame-ancestors 'none'; script-src 'self'; object-src 'none'; base-uri 'none'"
+    : "frame-ancestors 'none'");
   headers.set('X-Frame-Options', 'DENY');
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');

@@ -11,6 +11,9 @@ export default defineConfig({
     react(),
   ],
   define: {
+    'import.meta.env.POKESMITH_STATIC_READS': JSON.stringify(
+      process.env.POKESMITH_CATALOGUE_SOURCE === 'snapshot' || process.env.POKESMITH_CATALOGUE_REQUIRE_LIVE === '1'
+    ),
     'import.meta.env.POKESMITH_CATALOGUE_COUNTS': JSON.stringify({
       cheats: catalogue.counts.cheats,
       emulators: catalogue.counts.emulators,

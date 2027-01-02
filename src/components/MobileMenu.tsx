@@ -109,6 +109,7 @@ export default function MobileMenu({
                 {user ? (
                   <Link
                     to="/admin"
+                    reloadDocument
                     onClick={onClose}
                     className="block rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2.5 text-center text-[15px] font-semibold text-emerald-300 transition hover:bg-emerald-400/20"
                   >
@@ -117,6 +118,7 @@ export default function MobileMenu({
                 ) : (
                   <Link
                     to="/login"
+                    reloadDocument
                     onClick={onClose}
                     className="block rounded-lg bg-brand-500 px-3 py-2.5 text-center text-[15px] font-semibold text-oncolor transition hover:bg-brand-600"
                   >

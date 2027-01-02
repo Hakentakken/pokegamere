@@ -135,6 +135,7 @@ export default function Admin() {
     robots: "noindex, nofollow",
   });
   const [loading, setLoading] = useState(true);
+  const [ownerVerified, setOwnerVerified] = useState(false);
   const [savingHack, setSavingHack] = useState(false);
   const savingHackRef = useRef(false);
   const [activeTab, setActiveTab] = useState("hack");
@@ -248,10 +249,11 @@ export default function Admin() {
       try {
         const { data, error } = await supabase.auth.getUser();
         if (error) throw error;
-        if (!data.user) {
-          window.location.href = "/login";
+        if (!data.user || !data.user.email_confirmed_at || data.user.id !== "b7e46c33-d53d-40fb-bd86-5df51a7cc1a4") {
+          window.location.replace("/login");
           return;
         }
+        setOwnerVerified(true);
         await fetchAll();
       } catch (error) {
         setLoadError(error instanceof Error ? error.message : "The admin data could not be loaded.");
@@ -656,6 +658,10 @@ export default function Admin() {
         </p>
       </div>
     );
+  }
+
+  if (!ownerVerified) {
+    return <p role="alert" className="shell py-24">{loadError || "Admin sign-in required."}</p>;
   }
 
   // ---- SHARED INPUT STYLES ----

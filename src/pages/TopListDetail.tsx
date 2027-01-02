@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import PageWrapper from "../components/PageWrapper";
@@ -11,6 +11,7 @@ import { useSeo } from "../lib/seo";
 import { DUR, EASE, useReducedMotionSafe } from "../lib/motion";
 import {
   fetchTopListBySlug,
+  PublishedRankingsContext,
   formatTopListDate,
   isMissingTopListsTableError,
   splitTopListItems,
@@ -29,9 +30,11 @@ export default function TopListDetail() {
   const { slug } = useParams();
   const reduced = useReducedMotionSafe();
 
-  const [list, setList] = useState<TopListRecord | null>(null);
-  const [loading, setLoading] = useState(Boolean(slug));
-  const [notFound, setNotFound] = useState(!slug);
+  const initial = useContext(PublishedRankingsContext);
+  const seeded = initial?.find(row => row.slug === slug);
+  const [list, setList] = useState<TopListRecord | null>(seeded ?? null);
+  const [loading, setLoading] = useState(Boolean(slug) && initial === null);
+  const [notFound, setNotFound] = useState(!slug || (initial !== null && !seeded));
   const [errorMsg, setErrorMsg] = useState("");
 
   useSeo({
@@ -43,7 +46,7 @@ export default function TopListDetail() {
   });
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || initial !== null) return;
     let active = true;
 
     void fetchTopListBySlug(slug)
@@ -69,7 +72,7 @@ export default function TopListDetail() {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, initial]);
 
   if (loading) {
     return (

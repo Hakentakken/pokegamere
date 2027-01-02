@@ -5,6 +5,8 @@
 --   - Anonymous & signed-in visitors can only SELECT rows where is_published = true.
 --   - Signed-in admins (authenticated role) can create, edit, view drafts, and delete.
 
+begin;
+
 create table if not exists public.top_lists (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -39,7 +41,7 @@ create trigger top_lists_set_updated_at
 
 alter table public.top_lists enable row level security;
 
-revoke all on table public.top_lists from public;
+revoke all on table public.top_lists from public, anon, authenticated;
 grant select on table public.top_lists to anon;
 grant select, insert, update, delete on table public.top_lists to authenticated;
 
@@ -51,30 +53,16 @@ create policy "Public can read published top lists"
   using (is_published = true);
 
 drop policy if exists "Authenticated can read all top lists" on public.top_lists;
-create policy "Authenticated can read all top lists"
-  on public.top_lists
-  for select
-  to authenticated
-  using (true);
-
 drop policy if exists "Authenticated can insert top lists" on public.top_lists;
-create policy "Authenticated can insert top lists"
-  on public.top_lists
-  for insert
-  to authenticated
-  with check (true);
-
 drop policy if exists "Authenticated can update top lists" on public.top_lists;
-create policy "Authenticated can update top lists"
-  on public.top_lists
-  for update
-  to authenticated
-  using (true)
-  with check (true);
-
 drop policy if exists "Authenticated can delete top lists" on public.top_lists;
-create policy "Authenticated can delete top lists"
+-- Same immutable auth user ID as the existing production catalogue and storage policies.
+drop policy if exists "Owner can manage top lists" on public.top_lists;
+create policy "Owner can manage top lists"
   on public.top_lists
-  for delete
+  for all
   to authenticated
-  using (true);
+  using ((select auth.uid()) = 'b7e46c33-d53d-40fb-bd86-5df51a7cc1a4'::uuid)
+  with check ((select auth.uid()) = 'b7e46c33-d53d-40fb-bd86-5df51a7cc1a4'::uuid);
+
+commit;
