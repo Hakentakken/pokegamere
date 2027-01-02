@@ -43,7 +43,12 @@ try {
     }
     const result = render(route, data);
     if (result.status !== 200 || result.location) throw new Error(`Cannot pre-render ${route}`);
-    const html = template.replace('</head>', `${result.head}</head>`)
+    // Asset rewrites only accept relative paths. Forward apex homepage visitors
+    // before hydration, retaining referral parameters and fragment links.
+    const canonicalHostScript = route === '/'
+      ? '<script>if(location.hostname==="pokesmith.com")location.replace("https://www.pokesmith.com/"+location.search+location.hash)</script>'
+      : '';
+    const html = template.replace('<head>', '<head>' + canonicalHostScript).replace('</head>', `${result.head}</head>`)
       .replace('<div id="root"></div>', `<div id="root">${result.html}</div><script id="pokesmith-data" type="application/json">${result.data}</script>`);
     const asset = route === '/' ? '/_render/home.html' : `/_render/${i}.html`;
     await writeFile('dist' + asset, html);
